@@ -52,15 +52,15 @@
 </script>
 
 <details class="save-pin" bind:this={details}>
-  <summary
-    ><Icon name="heart" size={14} />{m().favorites.save.summary}<Icon
+  <summary>
+    <Icon name="heart" size={14} />{m().favorites.save.summary}<Icon
       name="down"
       size={13}
-    /></summary
-  >
+    />
+  </summary>
   <div class="save-pin-body">
-    <label class="field"
-      ><span>{m().favorites.save.name}</span><input
+    <label class="field">
+      <span>{m().favorites.save.name}</span><input
         aria-label={m().favorites.save.name}
         aria-describedby={helpId}
         bind:value={label}
@@ -75,8 +75,8 @@
         readonly={saving}
         maxlength="80"
         placeholder={m().favorites.save.placeholder}
-      /></label
-    >
+      />
+    </label>
     <p class="field-help" id={helpId}>{m().favorites.save.help}</p>
     <!-- Off via aria-disabled, not disabled: a pressed save keeps focus
          here while it runs, and the tooltip names why it is off. -->
@@ -86,19 +86,21 @@
       onclick={() => canSave && onSave(false)}
       aria-disabled={canSave ? undefined : 'true'}
       title={reason}
-      ><Icon name="heart" size={13} />{saving
+    >
+      <Icon name="heart" size={13} />{saving
         ? m().favorites.save.saving
         : editing
           ? m().favorites.save.update
-          : m().favorites.save.save}</button
-    >
+          : m().favorites.save.save}
+    </button>
     {#if editing}<button
         type="button"
         class="text-button copy-template"
         onclick={() => canSave && onSave(true)}
         aria-disabled={canSave ? undefined : 'true'}
         title={reason}
-        >{m().favorites.save.saveAsNew}<Icon name="plus" size={13} /></button
-      >{/if}
+      >
+        {m().favorites.save.saveAsNew}<Icon name="plus" size={13} />
+      </button>{/if}
   </div>
 </details>

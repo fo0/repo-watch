@@ -72,10 +72,13 @@
       class="brand-home"
       title={m().shell.appBar.home}
       onclick={() => onHome()}
-      ><span class="brand-icon"><Icon name="tray" size={16} /></span><span
-        class="brand-name">RepoWatch</span
-      ></button
     >
+      <span class="brand-icon"><Icon name="tray" size={16} /></span><span
+        class="brand-name"
+      >
+        RepoWatch
+      </span>
+    </button>
   </h1>
   <div class="app-bar-actions">
     <AccountMenu
@@ -99,14 +102,17 @@
       onclick={() => !refreshing && onRefresh()}
       disabled={!canRefresh}
       aria-disabled={refreshing ? 'true' : undefined}
-      ><Icon name="refresh" size={17} /></button
-    ><button
+    >
+      <Icon name="refresh" size={17} />
+    </button><button
       class="icon-button"
       aria-label={m().shell.appBar.settings}
       aria-keyshortcuts="Control+,"
       title={m().shell.appBar.settings}
       onclick={() => onSettings()}
-      disabled={!ready}><Icon name="settings" size={17} /></button
+      disabled={!ready}
     >
+      <Icon name="settings" size={17} />
+    </button>
   </div>
 </header>

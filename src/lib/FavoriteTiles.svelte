@@ -73,23 +73,28 @@
         title={can.openReason ??
           `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}${moment ? ` · ${moment.summary}` : ''}`}
         aria-disabled={can.canOpen ? undefined : 'true'}
-        ><strong class="pin-repo">{short}</strong><span class="pin-rest"
-          ><span class="pin-label">{pin.label}</span
-          >{#if moment && !last?.active}<time
+      >
+        <strong class="pin-repo">{short}</strong><span class="pin-rest">
+          <span class="pin-label">
+            {pin.label}
+          </span>{#if moment && !last?.active}<time
               class="pin-last"
-              datetime={moment.datetime}>{moment.relative}</time
-            >{/if}</span
-        >{#if last?.active}<span class="pin-running" data-tone="run"
-            ><Icon name="spinner" size={11} class="pin-spinner" /><Icon
+              datetime={moment.datetime}
+            >
+              {moment.relative}
+            </time>{/if}
+        </span>{#if last?.active}<span class="pin-running" data-tone="run">
+            <Icon name="spinner" size={11} class="pin-spinner" /><Icon
               name="activity"
               size={11}
-            /><span class="pin-running-word">{m().favorites.tiles.running}</span
-            ></span
-          >{/if}</button
-      >
-      <span class="branch-chip"
-        ><Icon name="branch" size={11} /><span>{pin.ref}</span></span
-      >
+            /><span class="pin-running-word">
+              {m().favorites.tiles.running}
+            </span>
+          </span>{/if}
+      </button>
+      <span class="branch-chip">
+        <Icon name="branch" size={11} /><span>{pin.ref}</span>
+      </span>
       {#if uncertain}{#if help}<UncertainStartHelp
             id={`uncertain-help-${pin.id}`}
             name={names.uncertain}
@@ -98,16 +103,19 @@
             class="pin-warning"
             title={m().dispatch.uncertain.title}
             role="img"
-            aria-label={names.uncertain}><Icon name="warning" size={13} /></span
-          >{/if}{/if}
+            aria-label={names.uncertain}
+          >
+            <Icon name="warning" size={13} />
+          </span>{/if}{/if}
       <button
         class="icon-button small pin-edit"
         onclick={() => can.canOpen && onEdit(pin)}
         aria-disabled={can.canOpen ? undefined : 'true'}
         aria-label={names.edit}
         title={can.openReason ?? m().favorites.tiles.edit}
-        ><Icon name="settings" size={14} /></button
       >
+        <Icon name="settings" size={14} />
+      </button>
       <button
         class="icon-button small pin-heart"
         data-pin-remove
@@ -115,8 +123,9 @@
         title={m().favorites.tiles.remove}
         aria-disabled={can.canRemove ? undefined : 'true'}
         onclick={() => can.canRemove && onRemove(pin.id)}
-        ><Icon name="heart" size={14} /></button
       >
+        <Icon name="heart" size={14} />
+      </button>
       <!-- Starts at once when the stored request is complete; otherwise the
            start dialog opens with the favorite section to complete it. A
            held key or the second click of a double-click never starts again;
@@ -131,8 +140,9 @@
         aria-disabled={can.canStart ? undefined : 'true'}
         aria-label={names.start}
         title={can.reason ?? m().favorites.tiles.start}
-        ><Icon name="play" size={12} /></button
       >
+        <Icon name="play" size={12} />
+      </button>
     </li>
   {/each}
 </ul>

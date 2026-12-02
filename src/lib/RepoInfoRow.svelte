@@ -37,13 +37,15 @@
   <span class="sr-only">{m().repos.info.defaultBranch}</span><span
     class="branch-chip"
     title={m().repos.info.defaultBranchTitle(repo.defaultBranch)}
-    ><Icon name="branch" size={11} /><span>{repo.defaultBranch}</span></span
-  >{#if repo.pushedAt}<time
+  >
+    <Icon name="branch" size={11} /><span>{repo.defaultBranch}</span>
+  </span>{#if repo.pushedAt}<time
       class="repository-when"
       datetime={repo.pushedAt}
       title={`${m().repos.lastPush}: ${dateTime(repo.pushedAt)}${demo ? m().common.demoTime : ''}`}
-      >{m().repos.pushPrefix}{relativeTime(repo.pushedAt, $minuteClock)}</time
-    >{/if}{#if url}<a
+    >
+      {m().repos.pushPrefix}{relativeTime(repo.pushedAt, $minuteClock)}
+    </time>{/if}{#if url}<a
       class="repository-github"
       href={url}
       target="_blank"
@@ -53,12 +55,16 @@
       onclick={open}
       onauxclick={(event) => {
         if (event.button === 1) open(event);
-      }}><Icon name="external" size={12} />GitHub</a
-    >{:else}<button
+      }}
+    >
+      <Icon name="external" size={12} />GitHub
+    </a>{:else}<button
       type="button"
       class="repository-github"
       aria-label={m().repos.openOnGitHub(name)}
       title={demo ? m().repos.demoRepoNoLink : m().repos.repoNoLink}
-      disabled><Icon name="external" size={12} />GitHub</button
-    >{/if}
+      disabled
+    >
+      <Icon name="external" size={12} />GitHub
+    </button>{/if}
 </div>

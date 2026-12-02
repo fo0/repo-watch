@@ -61,11 +61,11 @@
   {#if maximized}<h2 {id} class="page-title" tabindex="-1" data-focus-landing>
       {@render heading()}
     </h2>{:else}<h2 {id}>{@render heading()}</h2>{/if}
-  {#if count !== undefined}<span class="section-count"
-      ><span aria-hidden="true">{count}</span><span class="sr-only"
-        >{sectionCount(page, count)}</span
-      ></span
-    >{/if}
+  {#if count !== undefined}<span class="section-count">
+      <span aria-hidden="true">{count}</span><span class="sr-only">
+        {sectionCount(page, count)}
+      </span>
+    </span>{/if}
   <!-- One toggle in one place: the overview's maximize button becomes the
        page's back arrow. Only the overview's carries `data-maximize`, where
        focus returns when a page closes. -->
@@ -75,15 +75,18 @@
         aria-label={m().shell.sections.back}
         aria-keyshortcuts={`Escape Control+${key}`}
         title={m().shell.sections.backTitle}
-        onclick={() => onMinimize()}><Icon name="back" size={15} /></button
-      >{:else}<button
+        onclick={() => onMinimize()}
+      >
+        <Icon name="back" size={15} />
+      </button>{:else}<button
         class="icon-button section-maximize"
         data-maximize={page}
         aria-label={m().shell.sections.maximize(title)}
         aria-keyshortcuts={`Control+${key}`}
         title={m().shell.sections.maximizeTitle(key)}
         onclick={() => onMaximize?.()}
-        ><Icon name="maximize" size={15} /></button
-      >{/if}
+      >
+        <Icon name="maximize" size={15} />
+      </button>{/if}
   </span>
 </div>

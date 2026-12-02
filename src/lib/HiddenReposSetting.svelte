@@ -27,10 +27,13 @@
           <span
             class="hidden-name"
             title={`${entry.owner}/${entry.name} · ${login(entry.accountId)}`}
-            ><span class="repository-owner">{entry.owner}</span><span
-              class="repository-slash">/</span
-            ><span class="repository-short">{entry.name}</span></span
-          ><button
+          >
+            <span class="repository-owner">{entry.owner}</span><span
+              class="repository-slash"
+            >
+              /
+            </span><span class="repository-short">{entry.name}</span>
+          </span><button
             type="button"
             class="secondary-button compact"
             aria-pressed={staged}
@@ -39,9 +42,10 @@
             )}
             title={`${entry.owner}/${entry.name}`}
             onclick={() => choice.toggle(entry)}
-            >{#if staged}<Icon name="check" size={12} />{/if}{m().settings
-              .hidden.show}</button
           >
+            {#if staged}<Icon name="check" size={12} />{/if}{m().settings.hidden
+              .show}
+          </button>
         </li>
       {/each}
     </ul>{:else}<p class="hidden-empty">{m().settings.hidden.none}</p>{/if}

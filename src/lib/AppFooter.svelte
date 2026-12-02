@@ -58,27 +58,30 @@
       class:offline={connectivity === 'offline'}
       class:forbidden={connectivity === 'forbidden'}
     ></span>
-    <span class="connection-copy"
-      ><span class="demo-tag">{demo ? 'Demo' : 'GitHub'}</span><span
-        aria-hidden="true">·</span
-      ><span>{status}</span></span
-    >
+    <span class="connection-copy">
+      <span class="demo-tag">{demo ? 'Demo' : 'GitHub'}</span><span
+        aria-hidden="true"
+      >
+        ·
+      </span><span>{status}</span>
+    </span>
   </div>
-  {#if stale}<span class="footer-stale"
-      >{demo ? text.staleDemo : text.stale}</span
-    >{/if}
+  {#if stale}<span class="footer-stale">
+      {demo ? text.staleDemo : text.stale}
+    </span>{/if}
   <button
     onclick={() => !refreshing && onRefresh()}
     disabled={!canRefresh}
     aria-disabled={refreshing ? 'true' : undefined}
     title={demo ? text.refreshDemo : text.refreshLive}
     aria-label={!refreshing && stamp ? text.refreshStamp(stamp) : undefined}
-    >{refreshing
+  >
+    {refreshing
       ? text.refreshing
       : stamp
         ? stamp
         : canRefresh
           ? text.reload
-          : text.loading}<Icon name="refresh" size={12} /></button
-  >
+          : text.loading}<Icon name="refresh" size={12} />
+  </button>
 </footer>

@@ -61,8 +61,10 @@
     class="row-warning"
     role="img"
     aria-label={label}
-    title={label}><Icon name="warning" size={12} /></span
-  >{/snippet}
+    title={label}
+  >
+    <Icon name="warning" size={12} />
+  </span>{/snippet}
 
 {#snippet dot()}<span class="meta-dot" aria-hidden="true">·</span>{/snippet}
 
@@ -70,8 +72,9 @@
     class="repository-when"
     datetime={at}
     title={`${label}: ${dateTime(at)}${demo ? m().common.demoTime : ''}`}
-    >{prefix}{relativeTime(at, $minuteClock)}</time
-  >{/snippet}
+  >
+    {prefix}{relativeTime(at, $minuteClock)}
+  </time>{/snippet}
 
 <!-- A repository the search found outside the automatic ones shows its
      name and last push only; its toggle loads its workflows, then it is a
@@ -103,17 +106,19 @@
           onclick={() => (group.loaded || loading ? onToggle(id) : onOpen(id))}
         >
           <span class="repository-copy">
-            <span class="repository-title"
-              ><strong class="repository-name" title={fullRepo(group.repo)}
-                ><span class="repository-owner">{group.repo.owner}</span><span
-                  class="repository-slash">/</span
-                ><span class="repository-short">{group.repo.name}</span></strong
-              >{#if repoLocked}{@render warning(
+            <span class="repository-title">
+              <strong class="repository-name" title={fullRepo(group.repo)}>
+                <span class="repository-owner">{group.repo.owner}</span><span
+                  class="repository-slash"
+                >
+                  /
+                </span><span class="repository-short">{group.repo.name}</span>
+              </strong>{#if repoLocked}{@render warning(
                   m().repos.list.repoUncertain,
-                )}{/if}</span
-            >
-            <small class="repository-meta"
-              >{#if !group.loaded}{#if group.repo.pushedAt}{@render when(
+                )}{/if}
+            </span>
+            <small class="repository-meta">
+              {#if !group.loaded}{#if group.repo.pushedAt}{@render when(
                     group.repo.pushedAt,
                     m().repos.lastPush,
                     m().repos.pushPrefix,
@@ -122,33 +127,37 @@
                      lists the workflows. --><span
                   class="repository-count"
                   class:sr-only={!!group.last}
-                  >{m().repos.list.workflows(group.workflows.length)}</span
-                >{#if status}{#if !group.last}{@render dot()}{/if}<span
+                >
+                  {m().repos.list.workflows(group.workflows.length)}
+                </span>{#if status}{#if !group.last}{@render dot()}{/if}<span
                     class="repository-status"
                     data-tone={status.tone}
                     title={status.tone === 'stuck'
                       ? m().runs.row.stuckHint
                       : undefined}
-                    ><Icon name={TONE_ICON[status.tone]} size={12} /><span
-                      >{status.label}</span
-                    ></span
-                  >{:else if !group.last}{@render dot()}<span
+                  >
+                    <Icon name={TONE_ICON[status.tone]} size={12} /><span>
+                      {status.label}
+                    </span>
+                  </span>{:else if !group.last}{@render dot()}<span
                     class="repository-status"
-                    ><span>{m().repos.list.noRunsYet}</span></span
-                  >{/if}{#if group.repo.permission !== 'write'}<span
+                  >
+                    <span>{m().repos.list.noRunsYet}</span>
+                  </span>{/if}{#if group.repo.permission !== 'write'}<span
                     class="repository-tag"
-                    >{group.repo.permission === 'read'
+                  >
+                    {group.repo.permission === 'read'
                       ? m().repos.list.readOnly
-                      : m().repos.list.noAccess}</span
-                  >{/if}{#if group.last}<span class="repository-last"
-                    ><span
-                      >{@render dot()}{@render when(
+                      : m().repos.list.noAccess}
+                  </span>{/if}{#if group.last}<span class="repository-last">
+                    <span>
+                      {@render dot()}{@render when(
                         group.last.at,
                         m().repos.list.lastRun,
-                      )}</span
-                    ></span
-                  >{/if}{/if}</small
-            >
+                      )}
+                    </span>
+                  </span>{/if}{/if}
+            </small>
           </span>
           {#if group.loaded}<RunStrip cells={group.recent} />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
@@ -204,20 +213,22 @@
                 disabled={!can.canOpen}
               >
                 <span class="action-dot"></span>
-                <span
-                  ><strong
-                    >{workflow.name}{#if locked.length}{@render warning(
+                <span>
+                  <strong>
+                    {workflow.name}{#if locked.length}{@render warning(
                         `${m().repos.list.uncertain} · ${locked.join(', ')}`,
-                      )}{/if}</strong
-                  ><small
-                    >{detail}{#if last && moment}&nbsp;·&nbsp;{#if last.active}<span
+                      )}{/if}
+                  </strong><small>
+                    {detail}{#if last && moment}&nbsp;·&nbsp;{#if last.active}<span
                           class="tone-dot action-running"
-                          data-tone="run">{m().repos.list.running}</span
-                        >{:else}<time datetime={moment.datetime}
-                          >{moment.relative}</time
-                        >{/if}{/if}</small
-                  ></span
-                >
+                          data-tone="run"
+                        >
+                          {m().repos.list.running}
+                        </span>{:else}<time datetime={moment.datetime}>
+                          {moment.relative}
+                        </time>{/if}{/if}
+                  </small>
+                </span>
               </button>
               <button
                 class="icon-button favorite-button"

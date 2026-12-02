@@ -80,8 +80,8 @@
 
 <!-- On the overview the field is where focus lands when nothing better is
      left; a maximized section lands on its title instead. -->
-<label class="search-field"
-  ><Icon name="search" size={17} /><input
+<label class="search-field">
+  <Icon name="search" size={17} /><input
     bind:this={input}
     aria-label={labels.label}
     aria-keyshortcuts="/ Control+F"
@@ -96,6 +96,8 @@
         query = '';
         // The button goes with the query; focus stays in the field.
         input?.focus();
-      }}><Icon name="close" size={14} /></button
-    >{:else}<kbd title={shortcutHint()}>/</kbd>{/if}</label
->
+      }}
+    >
+      <Icon name="close" size={14} />
+    </button>{:else}<kbd title={shortcutHint()}>/</kbd>{/if}
+</label>

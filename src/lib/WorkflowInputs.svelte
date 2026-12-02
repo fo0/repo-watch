@@ -41,26 +41,28 @@
 </script>
 
 {#if inputs.length}<div class="input-heading">
-    <span>{m().dispatch.inputs.heading}</span><span
-      >{m().dispatch.inputs.count(inputs.length)}</span
-    >
+    <span>{m().dispatch.inputs.heading}</span><span>
+      {m().dispatch.inputs.count(inputs.length)}
+    </span>
   </div>{/if}
 {#each inputs as input (input.name)}
-  {#if input.type === 'boolean'}<label class="boolean-field"
-      ><span><strong>{input.label}</strong><small>{types.boolean}</small></span
-      ><input
+  {#if input.type === 'boolean'}<label class="boolean-field">
+      <span>
+        <strong>{input.label}</strong><small>{types.boolean}</small>
+      </span><input
         type="checkbox"
         aria-label={input.label}
         checked={values[input.name] === true}
         onchange={(event) => onChange(input.name, event.currentTarget.checked)}
         {disabled}
-      /><span class="switch" aria-hidden="true"></span></label
-    >
-  {:else}<label class="field"
-      ><span
-        >{input.label}{#if input.required}<span class="required">*</span
-          >{/if}<small>{types[input.type]}</small></span
-      >{#if input.type === 'choice' || input.type === 'environment'}<select
+      /><span class="switch" aria-hidden="true"></span>
+    </label>
+  {:else}<label class="field">
+      <span>
+        {input.label}{#if input.required}<span class="required">
+            *
+          </span>{/if}<small>{types[input.type]}</small>
+      </span>{#if input.type === 'choice' || input.type === 'environment'}<select
           aria-label={input.label}
           aria-required={input.required ? 'true' : undefined}
           aria-invalid={invalidFlag(input)}
@@ -68,12 +70,15 @@
           value={text(input)}
           onchange={(event) => onChange(input.name, event.currentTarget.value)}
           {disabled}
-          >{#if !input.required}<option value=""
-              >{m().dispatch.inputs.unset}</option
-            >{/if}{#each input.options as option, index (index)}<option
-              value={option}>{option}</option
-            >{/each}</select
-        >{:else if input.type === 'number'}<input
+        >
+          {#if !input.required}<option value="">
+              {m().dispatch.inputs.unset}
+            </option>{/if}{#each input.options as option, index (index)}<option
+              value={option}
+            >
+              {option}
+            </option>{/each}
+        </select>{:else if input.type === 'number'}<input
           type="number"
           aria-label={input.label}
           aria-required={input.required ? 'true' : undefined}
@@ -96,7 +101,9 @@
           {disabled}
         />{/if}{#if input.note}<small
           class="field-help"
-          id={`input-note-${input.name}`}>{input.note}</small
-        >{/if}</label
-    >{/if}
+          id={`input-note-${input.name}`}
+        >
+          {input.note}
+        </small>{/if}
+    </label>{/if}
 {/each}
