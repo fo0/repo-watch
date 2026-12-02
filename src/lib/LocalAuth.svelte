@@ -135,15 +135,17 @@
           type="button"
           class="text-button rescan"
           aria-disabled={phase !== 'done' ? 'true' : undefined}
-          onclick={rescan}>{m().accounts.local.rescan}</button
-        >{/if}
+          onclick={rescan}
+        >
+          {m().accounts.local.rescan}
+        </button>{/if}
     {/if}
   </div>
 </div>
 <div class="modal-actions">
-  <button type="button" class="secondary-button" onclick={onBack}
-    >{m().common.back}</button
-  ><!-- One element for every phase, off via aria-disabled: it keeps focus. --><button
+  <button type="button" class="secondary-button" onclick={onBack}>
+    {m().common.back}
+  </button><!-- One element for every phase, off via aria-disabled: it keeps focus. --><button
     type="button"
     class="primary-button"
     aria-disabled={blocked ? 'true' : undefined}
@@ -152,12 +154,13 @@
       : undefined}
     aria-describedby={chosen ? 'local-consent' : undefined}
     onclick={primary}
-    >{phase === 'scanning'
+  >
+    {phase === 'scanning'
       ? m().accounts.connect.checking
       : phase === 'importing'
         ? m().accounts.local.importing
         : usable.length
           ? m().accounts.local.import
-          : m().accounts.local.rescan}</button
-  >
+          : m().accounts.local.rescan}
+  </button>
 </div>

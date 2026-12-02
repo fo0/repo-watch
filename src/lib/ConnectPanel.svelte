@@ -83,9 +83,9 @@
       />
     </div>
     <div class="modal-actions">
-      <button type="button" class="secondary-button" onclick={onClose}
-        >{m().common.cancel}</button
-      >
+      <button type="button" class="secondary-button" onclick={onClose}>
+        {m().common.cancel}
+      </button>
       <button type="submit" class="primary-button">{m().common.next}</button>
     </div>
   </form>
@@ -95,8 +95,8 @@
       <h3 id="connect-step-title" tabindex="-1" bind:this={heading}>
         {m().accounts.connect.token}
       </h3>
-      <label class="field"
-        ><span>{m().accounts.connect.exampleToken}</span><input
+      <label class="field">
+        <span>{m().accounts.connect.exampleToken}</span><input
           type="password"
           aria-label={m().accounts.connect.exampleToken}
           aria-describedby="token-permissions"
@@ -107,24 +107,25 @@
           placeholder="demo-token"
           oninput={(event) =>
             (hasToken = event.currentTarget.value.trim().length > 0)}
-        /></label
-      >
+        />
+      </label>
       <TokenPermissions />
       {#if tokenError}<div class="alert warning" role="alert">
           {tokenError}
         </div>{/if}
     </div>
     <div class="modal-actions">
-      <button type="button" class="secondary-button" onclick={back}
-        >{m().common.back}</button
-      >
+      <button type="button" class="secondary-button" onclick={back}>
+        {m().common.back}
+      </button>
       <button
         type="submit"
         class="primary-button"
         aria-disabled={hasToken ? undefined : 'true'}
         title={hasToken ? undefined : m().accounts.connect.enterToken}
-        >{m().accounts.connect.connect}</button
       >
+        {m().accounts.connect.connect}
+      </button>
     </div>
   </form>
 {:else}
@@ -140,8 +141,9 @@
       type="button"
       class="secondary-button"
       onclick={() => (step === 'checking' ? cancel() : onClose())}
-      >{m().common.cancel}</button
     >
+      {m().common.cancel}
+    </button>
     <button
       type="button"
       class="primary-button"
@@ -149,9 +151,8 @@
       onclick={() => {
         if (step === 'cancelled') step = 'token';
       }}
-      >{step === 'checking'
-        ? m().accounts.connect.checking
-        : m().common.retry}</button
     >
+      {step === 'checking' ? m().accounts.connect.checking : m().common.retry}
+    </button>
   </div>
 {/if}

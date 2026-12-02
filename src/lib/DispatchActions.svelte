@@ -25,9 +25,9 @@
 </script>
 
 {#if starting}<p class="dialog-alert subtle" id="start-continues" role="status">
-    <Icon name="refresh" size={14} /><span
-      >{m().dispatch.actions.continues}</span
-    >
+    <Icon name="refresh" size={14} /><span>
+      {m().dispatch.actions.continues}
+    </span>
   </p>{/if}
 <div class="modal-actions">
   <button
@@ -35,20 +35,22 @@
     class="secondary-button"
     onclick={() => onClose()}
     aria-describedby={starting ? 'start-continues' : undefined}
-    >{finished || starting ? m().common.close : m().common.cancel}</button
-  ><!-- Off via aria-disabled, not disabled: the running start keeps focus
+  >
+    {finished || starting ? m().common.close : m().common.cancel}
+  </button><!-- Off via aria-disabled, not disabled: the running start keeps focus
        here instead of dropping it to <body> inside the dialog. --><button
     type="button"
     class="primary-button"
     onclick={() => !starting && canStart && onStart()}
     aria-disabled={starting || !canStart ? 'true' : undefined}
     title={starting || !canStart ? (reason ?? undefined) : undefined}
-    >{starting
+  >
+    {starting
       ? demo
         ? m().dispatch.actions.simulating
         : m().dispatch.actions.starting
       : demo
         ? m().dispatch.actions.simulate
-        : m().dispatch.actions.start}<Icon name="play" size={14} /></button
-  >
+        : m().dispatch.actions.start}<Icon name="play" size={14} />
+  </button>
 </div>

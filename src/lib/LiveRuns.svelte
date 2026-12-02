@@ -57,20 +57,21 @@
         title={m().common.showInHistory}
         onclick={() => onShow(run.id)}
       >
-        <span class="status-tile" data-tone={tone}
-          ><Icon name={TONE_ICON[tone]} size={13} /></span
-        >
+        <span class="status-tile" data-tone={tone}>
+          <Icon name={TONE_ICON[tone]} size={13} />
+        </span>
         <!-- The repository leads: every repository may name its workflow
              „Release“. The owner is in its tooltip and the accessible name. -->
-        <span class="live-title"
-          ><strong title={repo}>{shortRepo(repo)}</strong><span
+        <span class="live-title">
+          <strong title={repo}>{shortRepo(repo)}</strong><span
             class="live-workflow"
-            >· {run.name}<span class="live-number">#{run.id}</span></span
-          ></span
-        >
-        <span class="branch-chip"
-          ><Icon name="branch" size={11} /><span>{run.branch}</span></span
-        >
+          >
+            · {run.name}<span class="live-number">#{run.id}</span>
+          </span>
+        </span>
+        <span class="branch-chip">
+          <Icon name="branch" size={11} /><span>{run.branch}</span>
+        </span>
         <span class="live-elapsed">{elapsed}</span>
       </button>
       {#if canCancel(run)}<button
@@ -90,15 +91,16 @@
               : text.run}
           onclick={() => press(run)}
           onblur={() => confirm.is(run.id) && confirm.disarm()}
-          >{#if stopping}<Icon
+        >
+          {#if stopping}<Icon
               name="spinner"
               size={13}
               class="cancel-spinner"
             />{:else if confirm.is(run.id)}{text.armed}{:else}<Icon
               name="stop"
               size={15}
-            />{/if}</button
-        >{/if}
+            />{/if}
+        </button>{/if}
     </li>
   {/each}
 </ul>

@@ -21,9 +21,9 @@
         aria-label={m().settings.owners.account(row.login)}
       >
         <!-- The account only tells rows apart when there are several. -->
-        {#if rows.length > 1}<span class="owner-account" title={row.login}
-            >{row.login}</span
-          >{/if}
+        {#if rows.length > 1}<span class="owner-account" title={row.login}>
+            {row.login}
+          </span>{/if}
         {#each row.owners as owner (owner)}
           {@const watched = choice.has(row, owner)}
           {@const locked = choice.locked(row, owner)}
@@ -38,8 +38,9 @@
                 ? m().settings.owners.watched(owner)
                 : m().settings.owners.ignored(owner)}
             onclick={() => choice.toggle(row, owner)}
-            >{#if watched}<Icon name="check" size={12} />{/if}{owner}</button
           >
+            {#if watched}<Icon name="check" size={12} />{/if}{owner}
+          </button>
         {/each}
       </div>
     {/each}

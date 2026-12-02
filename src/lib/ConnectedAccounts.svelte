@@ -83,8 +83,10 @@
       </label>
       {#if account.id === activeAccountId}<span
           class="account-tag"
-          id={`account-tag-${account.id}`}>{m().accounts.connected.active}</span
-        >{/if}
+          id={`account-tag-${account.id}`}
+        >
+          {m().accounts.connected.active}
+        </span>{/if}
       {#if confirming !== account.id}<button
           type="button"
           class="text-button danger-text"
@@ -93,8 +95,10 @@
           onclick={() => (confirming = account.id)}
           aria-label={m().accounts.connected.disconnectAccount(
             accountTitle(account),
-          )}>{m().accounts.connected.disconnect}</button
-        >{/if}
+          )}
+        >
+          {m().accounts.connected.disconnect}
+        </button>{/if}
       {#if confirming === account.id}<InlineConfirm
           id={`disconnect-${account.id}`}
           title={m().accounts.connected.confirmTitle(accountTitle(account))}

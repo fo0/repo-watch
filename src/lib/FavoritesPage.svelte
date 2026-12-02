@@ -64,8 +64,7 @@
     }}
   />
 {:else}<div class="empty-pins">
-    <Icon name="heart" size={18} /><span
-      >{m().favorites.page.empty}<small>{m().favorites.page.emptyHint}</small
-      ></span
-    >
+    <Icon name="heart" size={18} /><span>
+      {m().favorites.page.empty}<small>{m().favorites.page.emptyHint}</small>
+    </span>
   </div>{/if}

@@ -154,8 +154,10 @@
     aria-label={m().repos.menu.actionsFor(name)}
     title={m().repos.menu.actionsTitle}
     onclick={() => (open ? (open = false) : show('first'))}
-    onkeydown={onTriggerKey}><Icon name="more" size={16} /></button
+    onkeydown={onTriggerKey}
   >
+    <Icon name="more" size={16} />
+  </button>
   {#if open}
     <!-- tabindex="-1": a press on the padding focuses the menu
          itself, so focusout does not close it. -->
@@ -180,8 +182,10 @@
             onauxclick={(event) => {
               if (event.button === 1)
                 run(() => openRunLink(event, runUrl, native, linkError));
-            }}><Icon name="external" size={16} />{m().repos.menu.openLastRun}</a
-          >{:else}<button
+            }}
+          >
+            <Icon name="external" size={16} />{m().repos.menu.openLastRun}
+          </a>{:else}<button
             type="button"
             class="menu-item"
             role="menuitem"
@@ -190,9 +194,9 @@
             title={demo
               ? m().repos.menu.demoRunNoLink
               : m().repos.menu.runNoLink}
-            ><Icon name="external" size={16} />{m().repos.menu
-              .openLastRun}</button
-          >{/if}{/if}
+          >
+            <Icon name="external" size={16} />{m().repos.menu.openLastRun}
+          </button>{/if}{/if}
       <button
         type="button"
         class="menu-item"
@@ -205,8 +209,9 @@
             ? m().repos.demoRepoNoLink
             : m().repos.repoNoLink}
         onclick={() => run(copy)}
-        ><Icon name="copy" size={16} />{m().repos.menu.copyLink}</button
       >
+        <Icon name="copy" size={16} />{m().repos.menu.copyLink}
+      </button>
       <button
         type="button"
         class="menu-item"
@@ -214,10 +219,11 @@
         tabindex="-1"
         title={hidden ? m().repos.menu.showTitle : m().repos.menu.hideTitle}
         onclick={() => run(() => onHide(!hidden))}
-        ><Icon name={hidden ? 'eye' : 'eyeOff'} size={16} />{hidden
-          ? m().repos.menu.show
-          : m().repos.menu.hide}</button
       >
+        <Icon name={hidden ? 'eye' : 'eyeOff'} size={16} />{hidden
+          ? m().repos.menu.show
+          : m().repos.menu.hide}
+      </button>
     </div>
   {/if}
 </div>

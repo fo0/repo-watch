@@ -84,11 +84,9 @@
     class="text-button"
     onclick={() => !checking && onCheckStatus()}
     aria-disabled={checking ? 'true' : undefined}
-    >{m().dispatch.uncertain.checkStatus}<Icon
-      name="refresh"
-      size={12}
-    /></button
-  >{#if releasable}<ReleaseLock
+  >
+    {m().dispatch.uncertain.checkStatus}<Icon name="refresh" size={12} />
+  </button>{#if releasable}<ReleaseLock
       {releasing}
       {claim}
       {onRelease}
@@ -105,15 +103,15 @@
   >
     <Icon name={outcome.state === 'accepted' ? 'check' : 'warning'} size={18} />
     <div>
-      <strong
-        >{outcome.state === 'accepted'
+      <strong>
+        {outcome.state === 'accepted'
           ? demo
             ? m().dispatch.outcome.acceptedDemo
             : m().dispatch.outcome.accepted
           : outcome.state === 'uncertain'
             ? m().dispatch.uncertain.title
-            : m().dispatch.outcome.rejected}</strong
-      >
+            : m().dispatch.outcome.rejected}
+      </strong>
       <p>{outcome.message}</p>
       {#if outcome.state === 'accepted' && outcome.runId}
         {@const runId = outcome.runId}
@@ -127,11 +125,9 @@
           type="button"
           class="text-button"
           onclick={() => onShowRun(runId)}
-          >{m().dispatch.outcome.showInHistory}<Icon
-            name="arrow"
-            size={13}
-          /></button
         >
+          {m().dispatch.outcome.showInHistory}<Icon name="arrow" size={13} />
+        </button>
       {/if}
       {#if outcome.state === 'uncertain'}{@render checkStatus()}{/if}
     </div>
