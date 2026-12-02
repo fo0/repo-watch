@@ -98,14 +98,12 @@
       <ConnectMethods bind:value={method} />
     </div>
     <div class="modal-actions">
-      <button type="button" class="secondary-button" onclick={onClose}
-        >{m().common.cancel}</button
-      >
-      <button type="submit" class="primary-button"
-        >{method === 'local'
-          ? m().accounts.connect.checkLocal
-          : m().common.next}</button
-      >
+      <button type="button" class="secondary-button" onclick={onClose}>
+        {m().common.cancel}
+      </button>
+      <button type="submit" class="primary-button">
+        {method === 'local' ? m().accounts.connect.checkLocal : m().common.next}
+      </button>
     </div>
   </form>
 {:else if step === 'local'}
@@ -121,8 +119,8 @@
       <h3 id="connect-step-title" tabindex="-1" bind:this={heading}>
         {m().accounts.connect.token}
       </h3>
-      <label class="field"
-        ><span>{m().accounts.connect.githubToken}</span><input
+      <label class="field">
+        <span>{m().accounts.connect.githubToken}</span><input
           type="password"
           aria-label={m().accounts.connect.githubToken}
           aria-describedby="token-permissions"
@@ -133,25 +131,24 @@
           readonly={busy}
           oninput={(event) =>
             (hasToken = event.currentTarget.value.trim().length > 0)}
-        /></label
-      >
+        />
+      </label>
       <TokenPermissions />
       {#if error}<div class="alert danger" role="alert">{error}</div>{/if}
     </div>
     <div class="modal-actions">
-      <button type="button" class="secondary-button" onclick={back}
-        >{m().common.back}</button
-      >
+      <button type="button" class="secondary-button" onclick={back}>
+        {m().common.back}
+      </button>
       <!-- Off via aria-disabled: a running check keeps focus here. -->
       <button
         type="submit"
         class="primary-button"
         aria-disabled={busy || !hasToken ? 'true' : undefined}
         title={busy || hasToken ? undefined : m().accounts.connect.enterToken}
-        >{busy
-          ? m().accounts.connect.checking
-          : m().accounts.connect.connect}</button
       >
+        {busy ? m().accounts.connect.checking : m().accounts.connect.connect}
+      </button>
     </div>
   </form>
 {/if}

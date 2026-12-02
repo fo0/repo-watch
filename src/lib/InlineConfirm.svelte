@@ -70,9 +70,9 @@
   <p>
     <strong id={`${id}-title`}>{title}</strong>
     <span id={`${id}-text`}>{text}</span>
-    {#if warning}<span class="inline-confirm-warning" id={`${id}-warning`}
-        >{warning}</span
-      >{/if}
+    {#if warning}<span class="inline-confirm-warning" id={`${id}-warning`}>
+        {warning}
+      </span>{/if}
   </p>
   <div class="inline-confirm-actions">
     <button
@@ -80,14 +80,17 @@
       class="secondary-button"
       bind:this={cancel}
       aria-disabled={busy ? 'true' : undefined}
-      onclick={unlessBusy(onCancel)}>{cancelLabel ?? m().common.cancel}</button
+      onclick={unlessBusy(onCancel)}
     >
+      {cancelLabel ?? m().common.cancel}
+    </button>
     <button
       type="button"
       class={tone === 'danger' ? 'danger-button' : 'secondary-button compact'}
       aria-disabled={busy ? 'true' : undefined}
       onclick={unlessBusy(onConfirm)}
-      >{busy && busyLabel ? busyLabel : confirmLabel}</button
     >
+      {busy && busyLabel ? busyLabel : confirmLabel}
+    </button>
   </div>
 </div>

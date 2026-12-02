@@ -69,11 +69,9 @@
       data-focus-key={`more:${page}`}
       aria-label={m().shell.sections.moreLabel[page](hidden)}
       onclick={() => void view.showMore(page)}
-      >{m().shell.sections.more(hidden)}<Icon
-        name="maximize"
-        size={12}
-      /></button
-    >{/if}
+    >
+      {m().shell.sections.more(hidden)}<Icon name="maximize" size={12} />
+    </button>{/if}
 {/snippet}
 
 {#if setup}<EmptyState icon="tray" iconSize={25} {...setup} />

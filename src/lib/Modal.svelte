@@ -49,8 +49,10 @@
       <button
         class="icon-button"
         aria-label={m().shell.closeDialog}
-        onclick={() => onClose()}><Icon name="close" size={19} /></button
+        onclick={() => onClose()}
       >
+        <Icon name="close" size={19} />
+      </button>
     </div>
     {@render children()}
   </div>

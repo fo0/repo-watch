@@ -31,6 +31,8 @@
     {title}
     {count}
     icon={SECTION_ICONS[page]}
-    onMinimize={onBack}>{@render children?.()}</SectionHeader
+    onMinimize={onBack}
   >
+    {@render children?.()}
+  </SectionHeader>
 </header>

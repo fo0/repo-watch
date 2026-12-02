@@ -78,9 +78,9 @@
   <div class="update-row">
     <div class="update-version">
       <strong>{m().updates.version(currentVersion)}</strong>
-      {#if native && checkedAt !== null}<span
-          >{m().updates.lastChecked(clockTime(checkedAt))}</span
-        >{/if}
+      {#if native && checkedAt !== null}<span>
+          {m().updates.lastChecked(clockTime(checkedAt))}
+        </span>{/if}
     </div>
     <!-- The icon spins while the check runs, like the app bar's refresh.
          Off via aria-disabled: a pressed check keeps focus here. -->
@@ -89,8 +89,9 @@
         class:spinning={phase === 'checking'}
         aria-disabled={busy ? 'true' : undefined}
         onclick={() => !busy && onCheck()}
-        ><Icon name="refresh" size={14} />{m().updates.check}</button
-      >{/if}
+      >
+        <Icon name="refresh" size={14} />{m().updates.check}
+      </button>{/if}
   </div>
   {#if !native}
     <p class="update-line">{m().updates.demo}</p>
@@ -101,8 +102,9 @@
   {:else if info}
     <div class="update-release">
       <p class="update-title">
-        <strong>{m().updates.available(info.version)}</strong
-        >{#if published}<span>{published}</span>{/if}
+        <strong>
+          {m().updates.available(info.version)}
+        </strong>{#if published}<span>{published}</span>{/if}
       </p>
       {#if bullets.length}<ul
           class="update-notes"
@@ -122,11 +124,11 @@
         >
           {#if phase === 'downloading'}
             <div class="update-progress" role="status">
-              <label for="update-download"
-                >{m().updates.downloading}{percent === undefined
+              <label for="update-download">
+                {m().updates.downloading}{percent === undefined
                   ? ''
-                  : ` ${percent} %`}</label
-              >
+                  : ` ${percent} %`}
+              </label>
               {#if percent === undefined}<progress id="update-download"
                 ></progress>{:else}<progress
                   id="update-download"
@@ -151,8 +153,9 @@
           disabled={busy}
           onclick={install}
           bind:this={installButton}
-          >{error ? m().common.retry : m().updates.install}</button
         >
+          {error ? m().common.retry : m().updates.install}
+        </button>
       {/if}
     </div>
   {/if}

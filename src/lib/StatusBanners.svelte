@@ -54,27 +54,26 @@
     class="alert subtle notice-banner"
     role="status"
   >
-    <Icon name="refresh" size={16} /><span
-      >{m().shell.banners.update(update.version)}</span
-    ><button class="text-button" onclick={() => onShowUpdate()}
-      >{m().shell.banners.view}</button
-    ><button
+    <Icon name="refresh" size={16} /><span>
+      {m().shell.banners.update(update.version)}
+    </span><button class="text-button" onclick={() => onShowUpdate()}>
+      {m().shell.banners.view}
+    </button><button
       class="icon-button small"
       aria-label={m().shell.banners.closeHint}
       onclick={(event) => dismissUpdate(event, update.version)}
-      ><Icon name="close" size={13} /></button
     >
+      <Icon name="close" size={13} />
+    </button>
   </div>{/if}
 {#if snapshot?.stale || snapshot?.connectivity === 'forbidden' || (!demo && snapshot?.message && snapshot.accounts.length > 0)}<div
     class="alert warning"
     role="status"
   >
-    <Icon name="warning" size={16} /><span
-      >{snapshot.message ??
-        (demo
-          ? m().shell.banners.demoUnavailable
-          : m().shell.banners.stale)}</span
-    >
+    <Icon name="warning" size={16} /><span>
+      {snapshot.message ??
+        (demo ? m().shell.banners.demoUnavailable : m().shell.banners.stale)}
+    </span>
   </div>{/if}
 {#if error}<div class="alert danger" role="alert">
     <Icon name="warning" size={16} /><span>{error}</span>

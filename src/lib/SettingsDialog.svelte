@@ -228,14 +228,15 @@
         aria-controls="settings-panel"
         tabindex={tab === item ? 0 : -1}
         onclick={() => (tab = item)}
-        >{settingsTabLabel(item)}{#if badges[item]}<span
+      >
+        {settingsTabLabel(item)}{#if badges[item]}<span
             class="tab-update-dot"
             data-tone={badges[item]?.tone}
             role="img"
             aria-label={badges[item]?.text}
             title={badges[item]?.text}
-          ></span>{/if}</button
-      >
+          ></span>{/if}
+      </button>
     {/each}
   </div>
   <div
@@ -296,15 +297,18 @@
       type="button"
       class="secondary-button"
       disabled={saving}
-      onclick={() => onClose()}>{m().common.cancel}</button
-    ><!-- Off via aria-disabled: it keeps focus while saving. --><button
+      onclick={() => onClose()}
+    >
+      {m().common.cancel}
+    </button><!-- Off via aria-disabled: it keeps focus while saving. --><button
       type="button"
       class="primary-button"
       aria-disabled={saveBlocked ? 'true' : undefined}
       title={invalidReason ??
         (dirty || saving ? undefined : m().settings.dialog.noChanges)}
       onclick={() => void save()}
-      >{saving ? m().common.saving : m().common.save}</button
     >
+      {saving ? m().common.saving : m().common.save}
+    </button>
   </div>
 </Modal>

@@ -150,40 +150,38 @@
 <div class="browser-auth" aria-live="polite">
   {#if status.state === 'starting'}
     <p role="status">{m().accounts.browser.preparing}</p>
-    <button type="button" class="secondary-button" onclick={cancel}
-      >{m().accounts.browser.cancel}</button
-    >
+    <button type="button" class="secondary-button" onclick={cancel}>
+      {m().accounts.browser.cancel}
+    </button>
   {:else if status.state === 'awaitingAuthorization'}
     <h4>{m().accounts.browser.confirmHeading}</h4>
     <p>
-      {m().accounts.browser.enterCodeBefore}<strong
-        >github.com/login/device</strong
-      >{m().accounts.browser.enterCodeAfter}
+      {m().accounts.browser.enterCodeBefore}<strong>
+        github.com/login/device
+      </strong>{m().accounts.browser.enterCodeAfter}
     </p>
     <div class="auth-code">
       <span>{m().accounts.browser.code}</span><code>{status.userCode}</code>
-      <button type="button" class="text-button" onclick={copyCode}
-        >{copied
-          ? m().accounts.browser.copied
-          : m().accounts.browser.copy}</button
-      >
-      <small
-        >{m().accounts.browser.validUntil(
+      <button type="button" class="text-button" onclick={copyCode}>
+        {copied ? m().accounts.browser.copied : m().accounts.browser.copy}
+      </button>
+      <small>
+        {m().accounts.browser.validUntil(
           new Date((status.expiresAt ?? 0) * 1000).toLocaleTimeString(
             intlLocale(),
             { hour: '2-digit', minute: '2-digit' },
           ),
-        )}</small
-      >
+        )}
+      </small>
     </div>
     <p class="field-help">{m().accounts.browser.waiting}</p>
     <div class="browser-actions">
-      <button type="button" class="secondary-button" onclick={openBrowser}
-        >{m().accounts.browser.reopen}<Icon name="external" size={14} /></button
-      >
-      <button type="button" class="text-button" onclick={cancel}
-        >{m().accounts.browser.cancel}</button
-      >
+      <button type="button" class="secondary-button" onclick={openBrowser}>
+        {m().accounts.browser.reopen}<Icon name="external" size={14} />
+      </button>
+      <button type="button" class="text-button" onclick={cancel}>
+        {m().accounts.browser.cancel}
+      </button>
     </div>
   {:else}
     {#if status.state === 'cancelled'}<p role="status">
@@ -220,11 +218,9 @@
         class="text-button"
         disabled={busy || disabled}
         onclick={install}
-        >{m().accounts.browser.install}<Icon
-          name="external"
-          size={14}
-        /></button
       >
+        {m().accounts.browser.install}<Icon name="external" size={14} />
+      </button>
     {/if}
   {/if}
   {#if message}<div class="alert warning" role="alert">{message}</div>{/if}

@@ -79,12 +79,16 @@
     onclick={open}
     onauxclick={openAux}
     target="_blank"
-    rel="noopener noreferrer"><Icon name="external" size={13} />{label}</a
-  >{:else}<a
+    rel="noopener noreferrer"
+  >
+    <Icon name="external" size={13} />{label}
+  </a>{:else}<a
     class="detail-link"
     href={url}
     onclick={open}
     onauxclick={openAux}
     target="_blank"
-    rel="noopener noreferrer">{label}<Icon name="external" size={13} /></a
-  >{/if}
+    rel="noopener noreferrer"
+  >
+    {label}<Icon name="external" size={13} />
+  </a>{/if}

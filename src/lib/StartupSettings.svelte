@@ -77,22 +77,24 @@
           class="secondary-button"
           aria-disabled={autostart.busy ? 'true' : undefined}
           onclick={autostart.read}
-          ><Icon name="refresh" size={14} />{m().settings.startup
-            .checkStatus}</button
         >
+          <Icon name="refresh" size={14} />{m().settings.startup.checkStatus}
+        </button>
         {#if vetoed}
           <button
             class="secondary-button"
             disabled={autostart.busy}
             onclick={autostart.openWindowsSettings}
-            >{m().settings.startup.openWindows}</button
           >
+            {m().settings.startup.openWindows}
+          </button>
           {#if autostart.current?.registered}<button
               class="text-button"
               aria-disabled={autostart.busy ? 'true' : undefined}
               onclick={() => !autostart.busy && autostart.remove()}
-              >{m().settings.startup.removeEntry}</button
-            >{/if}
+            >
+              {m().settings.startup.removeEntry}
+            </button>{/if}
         {/if}
       </div>
     {/if}

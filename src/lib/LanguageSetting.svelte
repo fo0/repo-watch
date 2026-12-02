@@ -50,9 +50,9 @@
           checked={value === option.value}
           onchange={() => choose(option.value)}
         />
-        <span lang={option.value === 'system' ? undefined : option.value}
-          >{option.label}</span
-        >
+        <span lang={option.value === 'system' ? undefined : option.value}>
+          {option.label}
+        </span>
       </label>
     {/each}
   </div>

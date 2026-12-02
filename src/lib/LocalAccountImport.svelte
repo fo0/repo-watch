@@ -58,9 +58,9 @@
         disabled={disabled || !importable(account)}
         bind:group={selected}
       />
-      <span
-        ><strong>{account.login}</strong><small>{source(account)}</small></span
-      >
+      <span>
+        <strong>{account.login}</strong><small>{source(account)}</small>
+      </span>
     </label>
   {/each}
 </div>
