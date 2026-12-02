@@ -112,9 +112,9 @@
           class="add-button"
           onclick={() => modals.openDispatch()}
           disabled={!panel.repos.length}
-          ><Icon name="play" size={12} />{m().shell.overview
-            .startWorkflow}</button
-        >{/if}
+        >
+          <Icon name="play" size={12} />{m().shell.overview.startWorkflow}
+        </button>{/if}
     </SectionPage>
   {/key}{/if}
 <div class="content" bind:this={content}>

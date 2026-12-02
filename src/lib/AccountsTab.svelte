@@ -75,8 +75,9 @@
       class="primary-button"
       bind:this={connectButton}
       onclick={() => onConnect()}
-      >{m().accounts.tab.connectGithub}<Icon name="plus" size={14} /></button
     >
+      {m().accounts.tab.connectGithub}<Icon name="plus" size={14} />
+    </button>
   </section>
 {:else if native}
   <section
@@ -97,9 +98,9 @@
       {onChoose}
       onDisconnect={disconnect}
     />
-    <button class="secondary-button add-account" onclick={() => onConnect()}
-      ><Icon name="plus" size={14} />{m().accounts.tab.add}</button
-    >
+    <button class="secondary-button add-account" onclick={() => onConnect()}>
+      <Icon name="plus" size={14} />{m().accounts.tab.add}
+    </button>
   </section>
 {/if}
 {#if demo}
@@ -111,26 +112,27 @@
         <strong>{m().accounts.tab.demoMode}</strong>
         <p>{m().accounts.tab.demoHint}</p>
       </div>
-      <button class="text-button" onclick={() => onConnect()}
-        >{m().accounts.tab.add}<Icon name="chevron" size={13} /></button
-      >
+      <button class="text-button" onclick={() => onConnect()}>
+        {m().accounts.tab.add}<Icon name="chevron" size={13} />
+      </button>
     </div>
   </div>
   <div class="settings-section">
-    <label class="field"
-      ><span>{m().accounts.tab.scenario}</span><select
+    <label class="field">
+      <span>{m().accounts.tab.scenario}</span><select
         aria-label={m().accounts.tab.scenario}
         value={scenario}
         onchange={(event) => chooseScenario(event.currentTarget.value)}
-        >{#each SCENARIOS as item (item)}<option value={item}
-            >{m().accounts.tab.scenarios[item]}</option
-          >{/each}</select
-      ></label
-    >
-    <button class="reset-button" onclick={() => onReset()} disabled={busy}
-      ><Icon name="refresh" size={13} />{m().accounts.tab.reset}<span
-        >{m().accounts.tab.resetHint}</span
-      ></button
-    >
+      >
+        {#each SCENARIOS as item (item)}<option value={item}>
+            {m().accounts.tab.scenarios[item]}
+          </option>{/each}
+      </select>
+    </label>
+    <button class="reset-button" onclick={() => onReset()} disabled={busy}>
+      <Icon name="refresh" size={13} />{m().accounts.tab.reset}<span>
+        {m().accounts.tab.resetHint}
+      </span>
+    </button>
   </div>
 {/if}

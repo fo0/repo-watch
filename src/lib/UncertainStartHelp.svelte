@@ -140,9 +140,9 @@
   onpointerenter={enter}
   onpointerleave={leave}
 >
-  <strong
-    ><Icon name="warning" size={14} />{m().dispatch.uncertain.title}</strong
-  >
+  <strong>
+    <Icon name="warning" size={14} />{m().dispatch.uncertain.title}
+  </strong>
   <p>{m().dispatch.uncertain.help.text}</p>
   <p>{m().dispatch.uncertain.help.next}</p>
   <p class="tip-mode">

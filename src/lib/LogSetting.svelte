@@ -35,7 +35,9 @@
     {#if native}<button
         type="button"
         class="secondary-button"
-        onclick={onOpenFolder}>{m().settings.log.openFolder}</button
-      >{/if}
+        onclick={onOpenFolder}
+      >
+        {m().settings.log.openFolder}
+      </button>{/if}
   </div>
 </section>

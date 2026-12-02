@@ -195,11 +195,9 @@
   >
     <div class="modal-body dispatch-body">
       <div class="simulation-note">
-        <Icon name="shield" size={15} /><span
-          >{demo
-            ? m().dispatch.dialog.demoNote
-            : m().dispatch.dialog.liveNote}</span
-        >
+        <Icon name="shield" size={15} /><span>
+          {demo ? m().dispatch.dialog.demoNote : m().dispatch.dialog.liveNote}
+        </span>
       </div>
       <DispatchTargetFields
         repos={panel.repos}
@@ -235,11 +233,11 @@
           <Icon name="shield" size={16} /><span>{form.validation}</span>
         </div>{/if}
       {#if panel.blocked}<div class="alert warning" role="status">
-          <Icon name="warning" size={16} /><span
-            >{snapshot?.connectivity === 'offline'
+          <Icon name="warning" size={16} /><span>
+            {snapshot?.connectivity === 'offline'
               ? m().dispatch.dialog.offline
-              : m().dispatch.dialog.forbidden}</span
-          >
+              : m().dispatch.dialog.forbidden}
+          </span>
         </div>{/if}
       <SavePinPanel
         open={!!seed.favorite}

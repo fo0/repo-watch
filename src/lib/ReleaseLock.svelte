@@ -61,8 +61,10 @@
     type="button"
     class="text-button"
     bind:this={ask}
-    onclick={open}>{m().dispatch.uncertain.release.ask}</button
-  >{#if error}<p class="release-error" role="alert">
+    onclick={open}
+  >
+    {m().dispatch.uncertain.release.ask}
+  </button>{#if error}<p class="release-error" role="alert">
       {error}
     </p>{/if}{:else}<InlineConfirm
     id={`release-${uid}`}

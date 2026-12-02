@@ -82,11 +82,13 @@
       class="text-button"
       disabled={panel.settingsBusy}
       onclick={() => void attempt(panel.manageInstallation)}
-      >{m().repos.page.manageAccess}<Icon name="external" size={14} /></button
-    ><button
+    >
+      {m().repos.page.manageAccess}<Icon name="external" size={14} />
+    </button><button
       class="text-button"
       disabled={panel.settingsBusy}
       onclick={() => void attempt(panel.refreshAccess)}
-      >{m().repos.page.refreshAccess}<Icon name="refresh" size={14} /></button
     >
+      {m().repos.page.refreshAccess}<Icon name="refresh" size={14} />
+    </button>
   </div>{/if}

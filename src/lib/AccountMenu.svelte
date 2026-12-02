@@ -119,14 +119,15 @@
     aria-checked={checked}
     tabindex="-1"
     onclick={() => choose(value)}
-    ><span class="avatar" class:current={checked} aria-hidden="true"
-      >{initialLetter}</span
-    ><span class="menu-item-label">{name}</span>{#if checked}<Icon
+  >
+    <span class="avatar" class:current={checked} aria-hidden="true">
+      {initialLetter}
+    </span><span class="menu-item-label">{name}</span>{#if checked}<Icon
         name="check"
         size={15}
         class="menu-check"
-      />{/if}</button
-  >
+      />{/if}
+  </button>
 {/snippet}
 
 <div class="account-menu">
@@ -151,18 +152,20 @@
       {disabled}
       onclick={() => (open ? (open = false) : show('first'))}
       onkeydown={onTriggerKey}
-      ><span class="avatar" class:current={!!letter} aria-hidden="true"
-        >{#if letter}{letter}{:else}<Icon
+    >
+      <span class="avatar" class:current={!!letter} aria-hidden="true">
+        {#if letter}{letter}{:else}<Icon
             name="github"
             size={13}
-          />{/if}{#if presence}<span class={`presence ${presence}`}
-          ></span>{/if}</span
-      ><span class="account-name">{label}</span><Icon
+          />{/if}{#if presence}<span class={`presence ${presence}`}></span>{/if}
+      </span><span class="account-name">{label}</span><Icon
         name="down"
         size={14}
         class="account-caret"
-      /></button
-    >{#if reason}<span id={`${id}-reason`} class="sr-only">{reason}</span>{/if}
+      />
+    </button>{#if reason}<span id={`${id}-reason`} class="sr-only">
+        {reason}
+      </span>{/if}
   </div>
   {#if open}
     <!-- tabindex="-1": a press on the label, separator or padding focuses the
@@ -198,16 +201,18 @@
         role="menuitem"
         tabindex="-1"
         onclick={() => run(onConnect)}
-        ><Icon name="userPlus" size={16} />{m().accounts.menu.connect}</button
       >
+        <Icon name="userPlus" size={16} />{m().accounts.menu.connect}
+      </button>
       <button
         type="button"
         class="menu-item"
         role="menuitem"
         tabindex="-1"
         onclick={() => run(onManage)}
-        ><Icon name="settings" size={16} />{m().accounts.menu.manage}</button
       >
+        <Icon name="settings" size={16} />{m().accounts.menu.manage}
+      </button>
     </div>
   {/if}
 </div>

@@ -128,31 +128,32 @@
         ? undefined
         : `${label}, ${m().common.count.runs(runCount)}`}
       onclick={() => onFilter(item.id)}
-      >{#if item.tone}<span class="tone-dot" data-tone={item.tone}
-        ></span>{/if}{label}{#if runCount !== undefined}<b>{runCount}</b
-        >{/if}</button
     >
+      {#if item.tone}<span class="tone-dot" data-tone={item.tone}
+        ></span>{/if}{label}{#if runCount !== undefined}<b>{runCount}</b>{/if}
+    </button>
   {/each}
 </div>
 {#each groups as group, index (group.id)}
   <div class="section-header">
     <h3 id={`runs-${group.id}`}>{group.title}</h3>
-    <span class="section-count"
-      ><span aria-hidden="true">{group.runs.length}</span><span class="sr-only"
-        >{m().common.count.runs(group.runs.length)}</span
-      ></span
-    >
-    {#if index === 0}<span class="section-actions"
-        ><button
+    <span class="section-count">
+      <span aria-hidden="true">{group.runs.length}</span><span class="sr-only">
+        {m().common.count.runs(group.runs.length)}
+      </span>
+    </span>
+    {#if index === 0}<span class="section-actions">
+        <button
           class="icon-button info-button"
           aria-expanded={showNote}
           aria-controls="history-note"
           aria-label={text.note}
           title={text.note}
           onclick={() => (showNote = !showNote)}
-          ><Icon name="info" size={15} /></button
-        ></span
-      >{/if}
+        >
+          <Icon name="info" size={15} />
+        </button>
+      </span>{/if}
   </div>
   {#if index === 0}<p class="history-note" id="history-note" hidden={!showNote}>
       <span class="tone-dot" data-tone="run"></span>{text.noteLive}<br
