@@ -80,9 +80,12 @@ the same. Uninstalling removes the Run value through an NSIS post-uninstall
 hook (`src-tauri/windows/hooks.nsh`), but only when it still starts the
 uninstalled installation (`"<install dir>\<exe>" --autostart`); a value for
 another path stays. An in-app update runs the old uninstaller with `/UPDATE`,
-which keeps the value. If the value survived because the executable was already
-gone or moved, remove only that identified RepoWatch Run value yourself in an
-authorized Windows session. Do not delete the Run key or unrelated entries. No claim is made about which version a
+which keeps the value. A manual upgrade that keeps the installer's default
+**Uninstall before installing** runs it without `/UPDATE` and removes the value
+too; enable startup again afterwards. If the value survived because the
+executable was already gone or moved, remove only that identified RepoWatch Run
+value yourself in an authorized Windows session. Do not delete the Run key or
+unrelated entries. No claim is made about which version a
 particular user's computer currently has installed.
 
 ## Verification and remaining acceptance
@@ -107,8 +110,8 @@ window flash; open/close/hide via tray and a second manual launch; launch a seco
 `--autostart` instance with the panel both open and hidden; disable/re-enable in
 Task Manager and verify refresh; remove in the app and confirm the Run value is
 gone; test an in-place upgrade and stable-path restart and confirm the Run
-value survives it; uninstall with startup enabled and confirm the value is gone. Also confirm the tray
-icon after Explorer restart and check any enterprise startup restrictions.
+value survives it; uninstall with startup enabled and confirm the value is gone.
+Also confirm the tray icon after Explorer restart and check any enterprise startup restrictions.
 Mocks, Linux builds and isolated Windows registry tests do not establish these
 interactive login/installer outcomes. No setting on a user's PC is changed by
 this implementation or its automated checks.
