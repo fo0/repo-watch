@@ -274,7 +274,10 @@ async function walk(theme) {
 
   const settings = await openSettings(page, 'App');
   await expect(
-    settings.getByRole('radio', { name: 'System', exact: true }),
+    // „Sprache“ has a „System“ choice too; this one is the theme's.
+    settings
+      .getByRole('radiogroup', { name: 'Darstellung' })
+      .getByRole('radio', { name: 'System', exact: true }),
   ).toBeChecked();
   await capture(
     'darstellung',

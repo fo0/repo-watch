@@ -78,7 +78,7 @@ export function assertLocalOnly(requests) {
 
 /**
  * Shows a panel page the way a user gets there: back to the overview (a
- * section page's minimize button), then a section's maximize button.
+ * section page's back arrow), then a section's maximize button.
  * @param {Page} page
  * @param {PanelPage} name
  */
@@ -89,7 +89,7 @@ export async function openPage(page, name) {
   if (current !== 'overview')
     await page
       .locator('.page-header')
-      .getByRole('button', { name: / verkleinern$/ })
+      .getByRole('button', { name: 'Zurück zur Übersicht', exact: true })
       .click();
   const maximize = {
     runs: 'Läuft gerade maximieren',
