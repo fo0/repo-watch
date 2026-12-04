@@ -227,6 +227,25 @@ test('„Status prüfen“ keeps focus while Windows is read', async ({ page }) 
   expect((await readCalls(page, 'autostart_status')).length).toBe(2);
 });
 
+test('„Windows-Autostart öffnen“ keeps focus while the return re-reads Windows', async ({
+  page,
+}) => {
+  const mock = await setup(page, 'disabledByWindows');
+  await mock.configure({ readDelay: 350 });
+  const open = page.getByRole('button', { name: 'Windows-Autostart öffnen' });
+  const panel = page.locator('.startup-panel');
+  await open.focus();
+  await page.keyboard.press('Enter');
+  await expect
+    .poll(async () => (await readCalls(page, 'open_startup_settings')).length)
+    .toBe(1);
+  // Coming back from the Windows settings focuses the window: a fresh read.
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(panel).toHaveAttribute('aria-busy', 'true');
+  await expect(panel).toHaveAttribute('aria-busy', 'false');
+  await expect(open).toBeFocused();
+});
+
 test('foreign registrations cannot be edited; future Windows formats stay unknown', async ({
   page,
 }) => {

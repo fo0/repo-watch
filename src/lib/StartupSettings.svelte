@@ -71,8 +71,9 @@
       </p>{/if}
     {#if autostart.loaded && !autostart.editable}
       <div class="startup-actions" bind:this={actions}>
-        <!-- The read and the removal turn their own button off via
-             aria-disabled, so a keyboard press keeps focus there. -->
+        <!-- The repair buttons are off via aria-disabled while Windows is
+             read, so the button pressed last keeps focus — also when the
+             return from the Windows settings re-reads on window focus. -->
         <button
           class="secondary-button"
           aria-disabled={autostart.busy ? 'true' : undefined}
@@ -83,8 +84,8 @@
         {#if vetoed}
           <button
             class="secondary-button"
-            disabled={autostart.busy}
-            onclick={autostart.openWindowsSettings}
+            aria-disabled={autostart.busy ? 'true' : undefined}
+            onclick={() => !autostart.busy && autostart.openWindowsSettings()}
           >
             {m().settings.startup.openWindows}
           </button>
