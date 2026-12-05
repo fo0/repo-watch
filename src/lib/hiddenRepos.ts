@@ -20,6 +20,23 @@ export function isHidden(
   );
 }
 
+/** `owner/name` lower-cased: the order of the settings list. */
+const sortKey = (entry: HiddenRepo) =>
+  `${entry.owner}/${entry.name}`.toLowerCase();
+
+/**
+ * Hidden repositories by `owner/name`, case-insensitively, for Settings →
+ * App; same-named entries of two accounts keep their stored order. The
+ * stored list keeps hiding order.
+ */
+export function sortedHidden(hidden: readonly HiddenRepo[]): HiddenRepo[] {
+  return [...hidden].sort((a, b) => {
+    const left = sortKey(a);
+    const right = sortKey(b);
+    return left < right ? -1 : left > right ? 1 : 0;
+  });
+}
+
 const valid = (entry: unknown): entry is HiddenRepo =>
   !!entry &&
   typeof entry === 'object' &&
