@@ -6,7 +6,7 @@
   import type { Snapshot } from './types';
 
   // „Einblenden“ only stages a row; the dialog's „Speichern“ shows it again.
-  // Rows are sorted by `owner/name`, so one is easy to find in a long list.
+  // Rows are sorted by owner, then name, so one is easy to find.
   let {
     snapshot,
     choice,

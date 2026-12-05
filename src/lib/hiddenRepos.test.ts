@@ -231,12 +231,14 @@ describe('sortedHidden', () => {
     name,
   });
 
-  it('orders by owner/name case-insensitively and keeps the stored list', () => {
+  it('orders by owner, then name, case-insensitively and keeps the stored list', () => {
     const stored: HiddenRepo[] = [
       entry('work', 'zeta', 'api'),
       entry('work', 'Alpha', 'web'),
       entry('personal', 'alpha', 'Api'),
       entry('work', 'alpha', 'api'),
+      // Owner before name: `alpha-labs` follows every `alpha` repository.
+      entry('work', 'alpha-labs', 'app'),
     ];
     const copy = structuredClone(stored);
     expect(
@@ -248,6 +250,7 @@ describe('sortedHidden', () => {
       'personal:alpha/Api',
       'work:alpha/api',
       'work:Alpha/web',
+      'work:alpha-labs/app',
       'work:zeta/api',
     ]);
     expect(stored).toEqual(copy);
