@@ -60,6 +60,22 @@ test.describe('demo', () => {
     await expect(button).toHaveAccessibleName(/abbrechen$/);
   });
 
+  test('Escape disarms an armed stop button and keeps focus on it', async ({
+    page,
+  }) => {
+    const button = stop(page, 8402);
+    await button.click();
+    await expect(button).toHaveText('Abbrechen?');
+    await page.keyboard.press('Escape');
+    // Well under ARM_MS (4 s), so the timeout cannot be what disarms it.
+    await expect(button).not.toHaveText('Abbrechen?', { timeout: 1000 });
+    await expect(button).toHaveAccessibleName(/abbrechen$/);
+    await expect(button).toBeFocused();
+    // Disarmed, the next click arms again instead of cancelling.
+    await button.click();
+    await expect(button).toHaveText('Abbrechen?');
+  });
+
   test('an open run’s details in the Verlauf offer „Run abbrechen“', async ({
     page,
   }) => {
