@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDemoBridge, type Bridge, type PreferenceStorage } from './demo';
 import { HiddenChoice } from './hiddenChoice.svelte';
-import { HIDDEN_KEY, isHidden } from './hiddenRepos';
+import { HIDDEN_KEY, isHidden, sortedHidden } from './hiddenRepos';
 import { UNDO_TIMEOUT } from './favorites.svelte';
 import { Panel } from './panel.svelte';
 import { repositoryActivity } from './repoActivity';
@@ -220,5 +220,39 @@ describe('HiddenChoice', () => {
       }),
     ).rejects.toThrow('Repository nicht gefunden.');
     expect([choice.has(rows[0]!), choice.has(rows[1]!)]).toEqual([false, true]);
+  });
+});
+
+describe('sortedHidden', () => {
+  const entry = (accountId: string, owner: string, name: string) => ({
+    accountId,
+    repoId: `${owner}/${name}`,
+    owner,
+    name,
+  });
+
+  it('orders by owner, then name, case-insensitively and keeps the stored list', () => {
+    const stored: HiddenRepo[] = [
+      entry('work', 'zeta', 'api'),
+      entry('work', 'Alpha', 'web'),
+      entry('personal', 'alpha', 'Api'),
+      entry('work', 'alpha', 'api'),
+      // Owner before name: `alpha-labs` follows every `alpha` repository.
+      entry('work', 'alpha-labs', 'app'),
+    ];
+    const copy = structuredClone(stored);
+    expect(
+      sortedHidden(stored).map(
+        (item) => `${item.accountId}:${item.owner}/${item.name}`,
+      ),
+    ).toEqual([
+      // Same name in two accounts: stored order.
+      'personal:alpha/Api',
+      'work:alpha/api',
+      'work:Alpha/web',
+      'work:alpha-labs/app',
+      'work:zeta/api',
+    ]);
+    expect(stored).toEqual(copy);
   });
 });

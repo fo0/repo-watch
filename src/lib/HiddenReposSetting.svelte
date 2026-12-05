@@ -1,16 +1,17 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import type { HiddenChoice } from './hiddenChoice.svelte';
-  import { hiddenKey } from './hiddenRepos';
+  import { hiddenKey, sortedHidden } from './hiddenRepos';
   import { m } from './i18n/index.svelte';
   import type { Snapshot } from './types';
 
   // „Einblenden“ only stages a row; the dialog's „Speichern“ shows it again.
+  // Rows are sorted by owner, then name, so one is easy to find.
   let {
     snapshot,
     choice,
   }: { snapshot: Snapshot | null; choice: HiddenChoice } = $props();
-  const entries = $derived(snapshot?.hiddenRepos ?? []);
+  const entries = $derived(sortedHidden(snapshot?.hiddenRepos ?? []));
   const login = (accountId: string) =>
     snapshot?.accounts.find((account) => account.id === accountId)?.login ??
     accountId;
