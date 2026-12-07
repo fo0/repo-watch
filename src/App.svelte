@@ -11,6 +11,7 @@
   import SettingsDialog from './lib/SettingsDialog.svelte';
   import StatusBanners from './lib/StatusBanners.svelte';
   import appPackage from '../package.json';
+  import { accountState } from './lib/accountState';
   import { bridge, native, observeSnapshots } from './lib/bridge';
   import { accountLabel, repoLabel } from './lib/format';
   import { m } from './lib/i18n/index.svelte';
@@ -27,6 +28,8 @@
   const snapshot = $derived(panel.snapshot);
   const demo = $derived(panel.demo);
   const accountId = $derived(panel.accountId);
+  /** Footer and account dot follow the active account, not every account. */
+  const health = $derived(snapshot && accountState(snapshot, accountId));
 
   let demoAccountConnected = $state(false);
   let searchField = $state<ReturnType<typeof SearchField>>();
@@ -140,7 +143,7 @@
       accounts={snapshot?.accounts ?? []}
       {accountId}
       {accountName}
-      connectivity={snapshot?.connectivity}
+      connectivity={health?.connectivity}
       message={snapshot?.message}
       refreshing={panel.refreshing}
       ready={!!snapshot}
@@ -186,12 +189,12 @@
     </PanelBody>
 
     <AppFooter
-      stale={!!snapshot?.stale}
+      stale={!!health?.stale}
       {demo}
-      connectivity={snapshot?.connectivity}
+      connectivity={health?.connectivity}
       accountCount={snapshot?.accounts.length ?? 0}
       {demoAccountConnected}
-      updatedAt={snapshot?.updatedAt}
+      updatedAt={health?.updatedAt}
       refreshing={panel.refreshing}
       {canRefresh}
       onRefresh={() => void refreshPanel()}

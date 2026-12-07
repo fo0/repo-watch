@@ -71,3 +71,13 @@ a.menu-item {
   gap: 4px 16px;
   margin-top: 12px;
 }
+
+/* One muted line under the Repositories page: the account's list was cut off. */
+.list-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 12px 0 0;
+  color: var(--text-3);
+  font-size: var(--font-size-meta);
+}

@@ -1,3 +1,4 @@
+import { accountState } from './accountState';
 import { m } from './i18n/index.svelte';
 import type { DispatchTarget, Snapshot } from './types';
 
@@ -7,10 +8,18 @@ import type { DispatchTarget, Snapshot } from './types';
  */
 export const startReasons = () => m().dispatch.reasons;
 
-/** Why no target can start right now; null while starts are possible. */
-export function blockedReason(snapshot: Snapshot | null): string | null {
-  if (snapshot?.connectivity === 'online') return null;
-  return snapshot?.connectivity === 'forbidden'
+/**
+ * Why no target of this account can start right now; null while starts are
+ * possible. Another account's failure blocks nothing here (`accountState`).
+ */
+export function blockedReason(
+  snapshot: Snapshot | null,
+  accountId: string,
+): string | null {
+  const connectivity =
+    snapshot && accountState(snapshot, accountId).connectivity;
+  if (connectivity === 'online') return null;
+  return connectivity === 'forbidden'
     ? startReasons().forbidden
     : startReasons().offline;
 }
@@ -19,7 +28,7 @@ export interface StartCauses {
   /** The workflow offers no `workflow_dispatch`. */
   manual?: boolean;
   readOnly?: boolean;
-  /** Reason from `blockedReason`, if starts are off for every target. */
+  /** Reason from `blockedReason`, if starts are off for the target's account. */
   blocked?: string | null;
   running?: boolean;
   uncertain?: boolean;
@@ -37,7 +46,7 @@ export function targetCauses(
   return {
     manual: workflow?.dispatch === false,
     readOnly: !!repo && repo.permission !== 'write',
-    blocked: blockedReason(snapshot),
+    blocked: blockedReason(snapshot, target.accountId),
   };
 }
 

@@ -24,6 +24,7 @@
   import Modal from './Modal.svelte';
   import SavePinPanel from './SavePinPanel.svelte';
   import WorkflowInputs from './WorkflowInputs.svelte';
+  import { accountState } from './accountState';
   import { DispatchForm } from './dispatchForm.svelte';
   import { accountLabel, errorMessage } from './format';
   import { m } from './i18n/index.svelte';
@@ -81,6 +82,10 @@
     notice = m().dispatch.dialog.completeFavorite;
 
   const target = $derived(form.target);
+  /** The target account's connection: only its own failure turns starts off. */
+  const connectivity = $derived(
+    snapshot && accountState(snapshot, target.accountId).connectivity,
+  );
   const uncertain = $derived(panel.starts.isQuarantined(target));
   /** The persisted claim behind `uncertain` as reported, else this session's untimed lock. */
   const claim = $derived(panel.starts.claimFor(target));
@@ -106,7 +111,7 @@
     startReason({
       manual: form.workflow?.dispatch === false,
       readOnly: !!form.repo && form.repo.permission !== 'write',
-      blocked: blockedReason(snapshot),
+      blocked: blockedReason(snapshot, target.accountId),
       running: starting,
       uncertain: uncertain || shownOutcome?.state === 'uncertain',
     }) ??
@@ -136,7 +141,8 @@
     const key = targetKey(target);
     const latest = await panel.refresh();
     if (!alive || targetKey(target) !== key) return;
-    if (!latest || latest.stale || latest.connectivity !== 'online') {
+    const state = latest && accountState(latest, target.accountId);
+    if (!state || state.stale || state.connectivity !== 'online') {
       notice = '';
       error = m().dispatch.uncertain.checkFailed;
     } else {
@@ -232,9 +238,9 @@
         >
           <Icon name="shield" size={16} /><span>{form.validation}</span>
         </div>{/if}
-      {#if panel.blocked}<div class="alert warning" role="status">
+      {#if connectivity !== 'online'}<div class="alert warning" role="status">
           <Icon name="warning" size={16} /><span>
-            {snapshot?.connectivity === 'offline'
+            {connectivity === 'offline'
               ? m().dispatch.dialog.offline
               : m().dispatch.dialog.forbidden}
           </span>

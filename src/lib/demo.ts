@@ -107,15 +107,17 @@ export function createDemoBridge(
         if (status === 'completed') simulated.delete(run.id);
       }
     }
+    const connectivity: Snapshot['connectivity'] =
+      scenario === 'offline' || scenario === 'forbidden' ? scenario : 'online';
+    const state = { stale: scenario === 'offline', connectivity };
     return copy({
       ...data,
-      connectivity:
-        scenario === 'offline'
-          ? 'offline'
-          : scenario === 'forbidden'
-            ? 'forbidden'
-            : 'online',
-      stale: scenario === 'offline',
+      ...state,
+      // As natively, one state per account; a scenario hits every account alike.
+      accountStates: data.accounts.map(({ id }) => ({
+        accountId: id,
+        ...state,
+      })),
       uncertainStarts: [...uncertain.values()],
       ...(hidden.list.length ? { hiddenRepos: hidden.list } : {}),
       ...(owners.list.length ? { ownerFilters: owners.list } : {}),

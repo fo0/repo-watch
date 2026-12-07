@@ -63,6 +63,8 @@ pub(super) fn confirmation(repo: u64, id: u64) -> Result<ApiResponse, TransportE
 #[derive(Default)]
 pub(super) struct Remote {
     pub(super) repos: BTreeMap<String, Vec<u64>>,
+    /// Accounts whose repository listing paginates without end, past the page budget.
+    pub(super) endless_repos: BTreeSet<String>,
     /// `pushed_at` of a listed repository; unlisted ones carry none.
     pub(super) pushed: BTreeMap<u64, String>,
     /// Owner login of a listed repository; unlisted ones belong to `fixture-owner`.
@@ -295,7 +297,17 @@ impl Transport for Fake {
                     .into_iter()
                     .map(|n| serde_json::json!({"id": n, "name": format!("fixture-{n}"), "owner": {"login": remote.owners.get(&n).copied().unwrap_or("fixture-owner")}, "default_branch": "main", "pushed_at": remote.pushed.get(&n), "permissions": {"push": true}}))
                     .collect();
-                json(200, Value::Array(listed))
+                let mut headers = BTreeMap::new();
+                if remote.endless_repos.contains(&account) {
+                    let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
+                    let next = format!("<https://api.github.com/user/repos?per_page=100&sort=pushed&page={}>; rel=\"next\"", page + 1);
+                    headers.insert("Link".to_string(), next);
+                }
+                Ok(ApiResponse {
+                    status: 200,
+                    headers,
+                    body: serde_json::to_vec(&listed).unwrap(),
+                })
             }
             ["repos", _owner, name, rest @ ..] => {
                 let repo = name.trim_start_matches("fixture-").parse().unwrap();

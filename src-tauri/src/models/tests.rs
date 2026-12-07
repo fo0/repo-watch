@@ -159,3 +159,43 @@ fn a_snapshot_omits_owner_filters_when_none_and_reads_an_older_one() {
     let value = serde_json::to_value(&snapshot).unwrap();
     assert_eq!(value["ownerFilters"][0]["owners"][0], "fixture-org");
 }
+
+#[test]
+fn a_snapshot_omits_account_states_when_none_and_reads_an_older_one() {
+    // A snapshot from before per-account states existed.
+    let older = serde_json::json!({
+        "accounts": [], "repos": [], "workflows": [], "runs": [], "pins": [],
+        "mode": "live", "connectivity": "online", "updatedAt": "2026-10-01T08:00:00Z",
+        "stale": false
+    });
+    let mut snapshot: Snapshot = serde_json::from_value(older).unwrap();
+    assert!(snapshot.account_states.is_empty());
+    let value = serde_json::to_value(&snapshot).unwrap();
+    assert!(value.get("accountStates").is_none());
+    snapshot.account_states = vec![AccountState {
+        account_id: "github-1".into(),
+        stale: true,
+        connectivity: Connectivity::Forbidden,
+        updated_at: Some("2026-10-01T08:00:00Z".into()),
+        repos_truncated: true,
+    }];
+    let value = serde_json::to_value(&snapshot).unwrap();
+    assert_eq!(
+        value["accountStates"],
+        serde_json::json!([{
+            "accountId": "github-1", "stale": true, "connectivity": "forbidden",
+            "updatedAt": "2026-10-01T08:00:00Z", "reposTruncated": true
+        }])
+    );
+    // Both may be absent: never refreshed without a failure, a complete listing.
+    let state: AccountState = serde_json::from_value(serde_json::json!({
+        "accountId": "github-1", "stale": false, "connectivity": "online"
+    }))
+    .unwrap();
+    assert!(!state.repos_truncated);
+    assert_eq!(state.updated_at, None);
+    assert!(serde_json::to_value(&state)
+        .unwrap()
+        .get("updatedAt")
+        .is_none());
+}

@@ -29,6 +29,9 @@ export const repos: typeof German = {
     none: 'No repositories found.',
     manageAccess: 'Change repository access on GitHub',
     refreshAccess: 'Refresh repository list',
+    truncated: 'Repository list incomplete',
+    truncatedHint:
+      'GitHub lists more repositories than RepoWatch reads – the search finds only those it read.',
   },
   search: {
     overview: {

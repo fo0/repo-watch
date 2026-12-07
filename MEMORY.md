@@ -38,6 +38,11 @@ Stable project knowledge. **Read at session start.**
 - **Date:** 2026-11-26
 - **Decision (owner, #108):** Settings → App „Organisationen“ (above „Ausgeblendete Repositories“): per account with more than one owner, one toggle per owner (personal account and organizations from the listing's `Repo.owner` — no `/user/orgs`, no `read:org`), all on by default, at least one stays, staged until „Speichern“. Stored in `AppSettings.ownerFilters` (`{ accountId, owners[] }`, none = all owners), sent as `Snapshot.ownerFilters`, changed by `set_owner_filter` (empty = removed). A repository of an unwatched owner behaves like a hidden one; owner names compare case-insensitively; disconnect drops the filter. Partly supersedes ADR-0003: [ADR-0010](docs/adr/0010-owner-filter.md).
 
+### Freshness is per account
+
+- **Date:** 2026-12-07
+- **Decision (owner request, #36, #133):** `Snapshot.accountStates` carries one `{ accountId, stale, connectivity, updatedAt, reposTruncated }` per account (`src-tauri/src/live/health.rs`, session-only, never cached); `Snapshot.stale` / `connectivity` / `updatedAt` stay the summary over all accounts and apply to an account without an entry (IPC mocks, the demo's „Alle Konten“). The panel reads it only through `accountState()` (`src/lib/accountState.ts`): footer (stale mark and time), account dot and start gates follow the active or target account, the warning banner stays snapshot-wide. Dispatch refuses only a stale account. `reposTruncated` (listing cut at 20 pages) shows „Repository-Liste unvollständig“ on that account's Repositories page.
+
 ### The app speaks German or English
 
 - **Date:** 2026-11-04

@@ -33,6 +33,7 @@ pub(super) fn public_snapshot(
     scoped.uncertain_starts.clear();
     scoped.hidden_repos.clear();
     scoped.owner_filters.clear();
+    scoped.account_states.clear();
     for input in scoped
         .workflows
         .iter_mut()

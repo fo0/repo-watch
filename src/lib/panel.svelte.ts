@@ -64,7 +64,6 @@ export class Panel {
   #observe: PanelDeps['observe'];
   #accountReady = false;
 
-  blocked = $derived(this.snapshot?.connectivity !== 'online');
   settingsBusy = $derived(
     this.accountBusy || this.accessBusy || this.resetBusy,
   );

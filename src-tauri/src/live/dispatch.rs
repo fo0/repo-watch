@@ -57,7 +57,8 @@ impl<T: Transport> LiveStore<T> {
             };
         }
         let checked = (|| -> Result<(Repo, crate::github::ApiRequest), String> {
-            if self.data.stale {
+            // Only this account's freshness counts: another account's failure blocks nothing.
+            if self.health.stale(&request.account_id) {
                 return Err(tr("Klicke zuerst auf Aktualisieren.", "Click Refresh first.").into());
             }
             let repo = self
