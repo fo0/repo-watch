@@ -19,6 +19,7 @@
   import { Panel } from './lib/panel.svelte';
   import { createShortcuts } from './lib/shortcuts';
   import type { Snapshot } from './lib/types';
+  import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
   import { PanelView } from './lib/view.svelte';
 
@@ -65,13 +66,11 @@
 
   onMount(() => {
     const stop = panel.load(() => {
-      if (native) void updater.check(true);
+      if (native) updater.checkAtStartup();
     });
-    const updateTimer = native
-      ? setInterval(() => void updater.check(true), 6 * 60 * 60 * 1000)
-      : undefined;
+    const stopChecks = native ? scheduleUpdateChecks(updater) : undefined;
     return () => {
-      clearInterval(updateTimer);
+      stopChecks?.();
       stop();
     };
   });
@@ -80,7 +79,7 @@
   async function refreshPanel() {
     const recovering = !panel.snapshot;
     const next = await panel.refresh();
-    if (native && recovering && next) void updater.check(true);
+    if (native && recovering && next) updater.checkAtStartup();
   }
   function changeAccount(value: string) {
     panel.changeAccount(value);
