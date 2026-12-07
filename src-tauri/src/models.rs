@@ -187,6 +187,29 @@ pub struct Snapshot {
     /// The owners each account watches, for accounts with a filter; omitted when none.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub owner_filters: Vec<OwnerFilter>,
+    /// Freshness and catalog completeness per account. The live service sends one entry per
+    /// account; an account without one takes the snapshot's `stale` and `connectivity`, which
+    /// stay the summary over all accounts, and a complete repository list.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub account_states: Vec<AccountState>,
+}
+
+/// One account's freshness: a failing or held account no longer makes the others stale.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AccountState {
+    pub account_id: String,
+    /// The account shows its last known data: its last refresh failed or has not run yet.
+    /// Starts for it are refused until a refresh succeeds.
+    pub stale: bool,
+    pub connectivity: Connectivity,
+    /// The account's last refresh without a failure (RFC 3339); none before its first one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
+    /// GitHub lists more repositories than the page budget reads; the rest is unknown to the
+    /// panel and its search.
+    #[serde(default)]
+    pub repos_truncated: bool,
 }
 
 /// The repository owners (the personal account, organizations) an account watches. An account

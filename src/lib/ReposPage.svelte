@@ -2,6 +2,7 @@
   import EmptyState, { type NextStep } from './EmptyState.svelte';
   import Icon from './Icon.svelte';
   import RepositoryList from './RepositoryList.svelte';
+  import { accountState } from './accountState';
   import { errorMessage } from './format';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
@@ -38,6 +39,11 @@
       !!panel.snapshot?.accounts.some((account) =>
         account.id.startsWith('github-device-'),
       ),
+  );
+  /** GitHub lists more repositories of the active account than the service read. */
+  const truncated = $derived(
+    !!panel.snapshot &&
+      accountState(panel.snapshot, panel.accountId).reposTruncated,
   );
   /** Errors land in the banner; a stale refresh is announced there already. */
   async function attempt(action: () => Promise<unknown>) {
@@ -77,6 +83,12 @@
       run: onClearQuery,
     }}
   />{:else}<p class="section-empty">{m().repos.page.none}</p>{/if}
+{#if !setup && truncated}<p
+    class="list-note"
+    title={m().repos.page.truncatedHint}
+  >
+    <Icon name="warning" size={14} />{m().repos.page.truncated}
+  </p>{/if}
 {#if !setup && browserInstallation}<div class="repository-access">
     <button
       class="text-button"

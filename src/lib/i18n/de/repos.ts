@@ -29,6 +29,10 @@ export const repos = {
     none: 'Keine Repositories gefunden.',
     manageAccess: 'Repository-Freigabe auf GitHub ändern',
     refreshAccess: 'Repository-Liste aktualisieren',
+    /** GitHub lists more repositories than the service reads (`reposTruncated`). */
+    truncated: 'Repository-Liste unvollständig',
+    truncatedHint:
+      'GitHub listet mehr Repositories, als RepoWatch einliest – die Suche findet nur die eingelesenen.',
   },
   /** The search field per page: accessible name and placeholder. */
   search: {

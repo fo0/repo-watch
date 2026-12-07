@@ -92,6 +92,14 @@ describe('local demo bridge safety', () => {
       const data = await bridge.setDemoScenario(scenario);
       expect(data.connectivity).toBe(scenario);
       expect(data.stale).toBe(scenario === 'offline');
+      // As natively, every account carries its own state; a scenario hits all.
+      expect(data.accountStates).toEqual(
+        data.accounts.map((account) => ({
+          accountId: account.id,
+          stale: scenario === 'offline',
+          connectivity: scenario,
+        })),
+      );
       expect((await bridge.dispatchWorkflow(request())).state).toBe('rejected');
       const after = await bridge.refreshSnapshot();
       expect(after.runs).toHaveLength(5);

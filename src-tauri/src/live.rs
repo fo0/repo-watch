@@ -28,6 +28,7 @@ mod cancel;
 mod catalog;
 mod connect;
 mod dispatch;
+mod health;
 mod hidden;
 mod last_run;
 mod owners;
@@ -36,6 +37,7 @@ mod schedule;
 mod transport;
 
 use browse::Browsed;
+use health::Health;
 use schedule::Schedule;
 pub use transport::HttpTransport;
 
@@ -93,6 +95,7 @@ pub fn empty_snapshot() -> Snapshot {
         uncertain_starts: vec![],
         hidden_repos: vec![],
         owner_filters: vec![],
+        account_states: vec![],
     }
 }
 fn cache_notice() -> &'static str {
@@ -193,6 +196,8 @@ pub struct LiveStore<T: Transport = HttpTransport> {
     owner_filters: Vec<OwnerFilter>,
     /// The failing scopes last written to the log, so a lasting failure is logged once.
     failure_log: crate::app_log::FailureLog,
+    /// Freshness and catalog completeness per account; `data.stale` sums it up.
+    health: Health,
 }
 impl LiveStore<HttpTransport> {
     pub fn new(cache: Cache, keyring: Arc<dyn NativeKeyring>) -> Result<Self, String> {
@@ -207,6 +212,7 @@ impl<T: Transport> LiveStore<T> {
         client: ApiClient<T>,
     ) -> Result<Self, String> {
         let mut data = empty_snapshot();
+        let mut health = Health::default();
         for account in cache.account_ids().map_err(|_| {
             tr(
                 "Konten konnten nicht geladen werden.",
@@ -222,6 +228,7 @@ impl<T: Transport> LiveStore<T> {
                 if cached.mode != Mode::Live {
                     continue;
                 }
+                health.cached(&account, &cached.updated_at);
                 data.accounts.extend(cached.accounts);
                 data.repos.extend(cached.repos);
                 data.workflows.extend(cached.workflows);
@@ -270,6 +277,7 @@ impl<T: Transport> LiveStore<T> {
             hidden,
             owner_filters,
             failure_log: crate::app_log::FailureLog::default(),
+            health,
         })
     }
     /// A denied repository's open runs are frozen at their last known state; they leave the
@@ -279,6 +287,7 @@ impl<T: Transport> LiveStore<T> {
         snapshot.uncertain_starts = self.claims.clone();
         snapshot.hidden_repos = self.hidden_of_accounts();
         snapshot.owner_filters = self.owner_filters_of_accounts();
+        snapshot.account_states = self.health.states(&snapshot.accounts);
         let denied: BTreeSet<_> = snapshot
             .repos
             .iter()

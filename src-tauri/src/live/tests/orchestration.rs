@@ -76,10 +76,10 @@ fn a_rejected_start_releases_its_claim_and_the_target_can_start_again() {
 }
 
 #[test]
-fn a_stale_snapshot_refuses_dispatch_before_any_request_or_claim() {
+fn a_stale_account_refuses_dispatch_before_any_request_or_claim() {
     let mut h = Harness::new("stale", Remote::new(), &["github-1"]);
     h.load(&["github-1:1"]);
-    h.live.data.stale = true;
+    h.live.health.fail("github-1", false);
     h.remote().requests.clear();
     let outcome = h.live.dispatch(request("start-1", "main"));
     assert_eq!(outcome.state, DispatchState::Rejected);

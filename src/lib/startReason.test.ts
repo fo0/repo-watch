@@ -6,6 +6,7 @@ import {
   startReasons,
   startGate,
   startReason,
+  targetCauses,
 } from './startReason';
 import type { Snapshot } from './types';
 
@@ -36,13 +37,48 @@ describe('startReason', () => {
     expect(startReason({})).toBe(null);
   });
 
-  it('derives the global block from connectivity', () => {
+  it('derives the block from connectivity when no account has a state', () => {
     const snapshot = (connectivity: Snapshot['connectivity']) =>
       ({ connectivity }) as Snapshot;
-    expect(blockedReason(snapshot('online'))).toBe(null);
-    expect(blockedReason(snapshot('offline'))).toBe(startReasons().offline);
-    expect(blockedReason(snapshot('forbidden'))).toBe(startReasons().forbidden);
-    expect(blockedReason(null)).toBe(startReasons().offline);
+    expect(blockedReason(snapshot('online'), 'a')).toBe(null);
+    expect(blockedReason(snapshot('offline'), 'a')).toBe(
+      startReasons().offline,
+    );
+    expect(blockedReason(snapshot('forbidden'), 'a')).toBe(
+      startReasons().forbidden,
+    );
+    expect(blockedReason(null, 'a')).toBe(startReasons().offline);
+  });
+
+  it('blocks only the targets of the failing account', () => {
+    const snapshot = {
+      connectivity: 'forbidden',
+      stale: true,
+      repos: [],
+      workflows: [],
+      accountStates: [
+        { accountId: 'a', stale: false, connectivity: 'online' },
+        { accountId: 'b', stale: true, connectivity: 'forbidden' },
+        { accountId: 'c', stale: true, connectivity: 'offline' },
+      ],
+    } as unknown as Snapshot;
+    const target = (accountId: string) => ({
+      accountId,
+      repoId: 'repo',
+      workflowId: 1,
+      ref: 'main',
+    });
+    expect(targetCauses(snapshot, target('a')).blocked).toBe(null);
+    expect(targetCauses(snapshot, target('b')).blocked).toBe(
+      startReasons().forbidden,
+    );
+    expect(targetCauses(snapshot, target('c')).blocked).toBe(
+      startReasons().offline,
+    );
+    // An account the service sent no state for takes the summary.
+    expect(targetCauses(snapshot, target('d')).blocked).toBe(
+      startReasons().forbidden,
+    );
   });
 });
 
@@ -127,7 +163,7 @@ describe('in English', () => {
     expect(startReason({ uncertain: true })).toBe(
       'Start status uncertain – check the runs on GitHub',
     );
-    expect(blockedReason(null)).toBe('Offline – starts are disabled');
+    expect(blockedReason(null, 'a')).toBe('Offline – starts are disabled');
     expect(startGate({ running: true }, 'workflow').openReason).toBe(
       'Starting…',
     );

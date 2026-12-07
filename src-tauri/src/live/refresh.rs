@@ -5,7 +5,9 @@ use super::{
     catalog::{
         account_repos, list_all, list_values, merge_catalog, offered_refs, RefListing, REF_PAGES,
     },
-    empty_snapshot, number, text,
+    empty_snapshot,
+    health::Health,
+    number, text,
     transport::OAuthClient,
     with_notice, LiveStore, Schedule,
 };
@@ -47,6 +49,7 @@ impl<T: Transport> LiveStore<T> {
             match account_repos(&self.client, account, now) {
                 Ok(listing) => {
                     self.schedule.catalog_read(&account.id, None, now);
+                    self.health.listed(&account.id, listing.truncated);
                     listings.insert(account.id.clone(), listing);
                 }
                 Err(error) => {
@@ -189,11 +192,11 @@ impl<T: Transport> LiveStore<T> {
     /// Every account and repository refreshes on its own: a failing scope keeps its last
     /// known data while the others update, and each keeps its own metadata timer. A denied
     /// repository is marked on the repository itself and named in a notice; any other failure
-    /// still marks the whole snapshot stale, because the models carry no per-account or
-    /// per-repository freshness yet.
+    /// marks its account stale (`Health`), and the snapshot's `stale` sums the accounts up.
     pub fn refresh(&mut self) -> Snapshot {
         if self.data.accounts.is_empty() {
             self.data = empty_snapshot();
+            self.health = Health::default();
             return self.snapshot();
         }
         let now = (self.clock)();
@@ -313,7 +316,7 @@ impl<T: Transport> LiveStore<T> {
     /// A repository-level denial marks only that repository (shown as having no access),
     /// which also blocks dispatch to it; the next catalog listing re-reads its permission
     /// and retries it. An unauthorized answer holds the whole account. Every other failure
-    /// is reported at snapshot level.
+    /// is reported for the repository's account.
     fn scope_failed(
         &mut self,
         issues: &mut RefreshIssues,
@@ -332,6 +335,7 @@ impl<T: Transport> LiveStore<T> {
             self.schedule.hold(&repo.account_id, error.clone(), now);
         }
         issues.failures.push(Failure {
+            account_id: repo.account_id.clone(),
             login: self.login(&repo.account_id),
             repo: Some(format!("{}/{}", repo.owner, repo.name)),
             error,
@@ -368,6 +372,13 @@ impl<T: Transport> LiveStore<T> {
         for line in self.failure_log.lines(failing.collect()) {
             crate::app_log::info(&line);
         }
+        // Only the accounts failing in this refresh stay stale; the others may start.
+        let now = chrono::Utc::now().to_rfc3339();
+        let failed = issues.failures.iter().map(|failure| {
+            let unauthorized = matches!(failure.error, ScopeError::Unauthorized(_));
+            (failure.account_id.as_str(), unauthorized)
+        });
+        self.health.settle(&self.data.accounts, failed, &now);
         // An account that needs reconnecting is the most actionable headline.
         let headline = issues
             .failures
@@ -376,7 +387,7 @@ impl<T: Transport> LiveStore<T> {
             .or_else(|| issues.failures.first());
         match headline {
             None => {
-                self.data.updated_at = chrono::Utc::now().to_rfc3339();
+                self.data.updated_at = now;
                 self.data.stale = false;
                 self.data.connectivity = Connectivity::Online;
                 let setup = (self.data.repos.is_empty()
@@ -437,6 +448,7 @@ impl<T: Transport> LiveStore<T> {
 
 /// One failing scope of a refresh, named for the panel.
 struct Failure {
+    account_id: String,
     login: String,
     /// `owner/name` when the scope is a repository.
     repo: Option<String>,
@@ -459,6 +471,7 @@ impl RefreshIssues {
     fn block(&mut self, account: &Account, error: ScopeError) {
         self.blocked.insert(account.id.clone());
         self.failures.push(Failure {
+            account_id: account.id.clone(),
             login: account.login.clone(),
             repo: None,
             error,

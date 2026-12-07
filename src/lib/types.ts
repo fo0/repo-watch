@@ -89,6 +89,29 @@ export interface Snapshot {
   hiddenRepos?: HiddenRepo[];
   /** Owners watched per account; omitted or empty when every owner is. */
   ownerFilters?: OwnerFilter[];
+  /**
+   * Freshness per account, one entry each from the native service. `stale`,
+   * `connectivity` and `updatedAt` above stay the summary over all accounts
+   * and apply to an account without an entry; read them through `accountState`.
+   */
+  accountStates?: AccountState[];
+}
+/**
+ * Mirrors `AccountState` in src-tauri/src/models.rs: a failing or held
+ * account is stale alone, the others keep refreshing and starting.
+ */
+export interface AccountState {
+  accountId: string;
+  /** Last known data: the account's last refresh failed or has not run yet. */
+  stale: boolean;
+  connectivity: Snapshot['connectivity'];
+  /** The account's last refresh without a failure (RFC 3339); absent before one. */
+  updatedAt?: string;
+  /**
+   * GitHub lists more repositories than the service reads; the rest is
+   * unknown to the panel and its search. Absent means complete.
+   */
+  reposTruncated?: boolean;
 }
 /**
  * Mirrors `OwnerFilter` in src-tauri/src/models.rs: the owners of an
