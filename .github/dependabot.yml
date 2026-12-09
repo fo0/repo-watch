@@ -24,6 +24,14 @@ updates:
     open-pull-requests-limit: 2
     commit-message:
       prefix: chore(deps)
+    ignore:
+      # typescript-eslint 8 does not support TypeScript 7 yet; lift this once it does.
+      - dependency-name: 'typescript'
+        update-types: ['version-update:semver-major']
+      # The typings follow the Node runtime major (.node-version, engines.node);
+      # bump them by hand together with the runtime.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     groups:
       npm:
         patterns: ['*']
