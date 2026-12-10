@@ -25,6 +25,7 @@ What the code accepts and falls back to when a variable is unset:
 - `GH_CONFIG_DIR` — must be an absolute path; a relative one makes every local discovery command fail with an error instead of falling back (`local_auth.rs → run_process`). Unset: gh's own default location.
 - `PLAYWRIGHT_CHROMIUM_EXECUTABLE` — unset: Playwright's own downloaded Chromium (`pnpm exec playwright install chromium`).
 - `E2E_PORT` — default `1420`.
+- `POWERSHELL_EXECUTABLE` — default `pwsh` on `PATH` (`scripts/release-workflow.test.mjs`). If that binary does not answer `--version`, the workflow tests are skipped locally and fail on CI (`CI` set).
 - `REVIEW_BASE_URL` — default `http://127.0.0.1:1420` (the `pnpm dev` server).
 - `CARD_REVIEW_DIR` — default `docs/review/card-revision`.
 - `NAVIGATION_REVIEW_DIR` — default `docs/review/navigation`; `NAVIGATION_REVIEW_PREFIX` default empty.
