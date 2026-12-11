@@ -1,6 +1,6 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
-import { maximizeButton, openPage } from './support/demo';
+import { expectPage, maximizeButton, openPage } from './support/demo';
 import { installTauriMock, readCalls } from './support/tauriMock';
 
 const liveSection = (page: Page) =>
@@ -93,6 +93,26 @@ test.describe('demo', () => {
     await expect(row.getByRole('button', { name: /abbrechen/i })).toHaveCount(
       0,
     );
+  });
+
+  test('Escape disarms an armed „Run abbrechen“ and stays in the Verlauf', async ({
+    page,
+  }) => {
+    await openPage(page, 'runs');
+    const row = page.locator('article.run').filter({ hasText: '#8403' });
+    await row.locator('.run-button').click();
+    const cancel = row.locator('.run-cancel');
+    await cancel.click();
+    await expect(cancel).toHaveText('Wirklich abbrechen?');
+    await page.keyboard.press('Escape');
+    // Well under ARM_MS (4 s), so the timeout cannot be what disarms it.
+    await expect(cancel).toHaveText('Run abbrechen', { timeout: 1000 });
+    await expect(cancel).toBeFocused();
+    // The key disarmed the button instead of leaving the page.
+    await expectPage(page, 'runs');
+    // Disarmed, the next click arms again instead of cancelling.
+    await cancel.click();
+    await expect(cancel).toHaveText('Wirklich abbrechen?');
   });
 });
 
