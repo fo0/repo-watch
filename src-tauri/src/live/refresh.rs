@@ -404,11 +404,8 @@ impl<T: Transport> LiveStore<T> {
             }
             Some(failure) => {
                 self.data.stale = true;
-                self.data.connectivity = if issues
-                    .failures
-                    .iter()
-                    .any(|failure| matches!(failure.error, ScopeError::Unauthorized(_)))
-                {
+                // The headline is an unauthorized failure whenever there is one.
+                self.data.connectivity = if matches!(failure.error, ScopeError::Unauthorized(_)) {
                     Connectivity::Forbidden
                 } else {
                     Connectivity::Offline

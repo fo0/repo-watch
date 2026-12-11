@@ -2,6 +2,7 @@
 // browser demo's stored copy of the native setting.
 import type { PreferenceStorage } from './bridgeTypes';
 import { m } from './i18n/index.svelte';
+import { readStored } from './storage';
 import type { HiddenRepo, Repo } from './types';
 
 /** The demo's hidden repositories; the native shell keeps its own. */
@@ -45,12 +46,8 @@ const valid = (entry: unknown): entry is HiddenRepo =>
 
 /** The stored list; corrupt or unavailable storage hides nothing. */
 function readHidden(storage?: PreferenceStorage): HiddenRepo[] {
-  try {
-    const stored: unknown = JSON.parse(storage?.getItem(HIDDEN_KEY) ?? '[]');
-    return Array.isArray(stored) ? stored.filter(valid) : [];
-  } catch {
-    return [];
-  }
+  const stored = readStored(storage, HIDDEN_KEY);
+  return Array.isArray(stored) ? stored.filter(valid) : [];
 }
 
 function writeHidden(

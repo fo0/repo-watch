@@ -2,6 +2,7 @@
 // setting, and the browser demo's stored copy of the native setting.
 import type { PreferenceStorage } from './bridgeTypes';
 import { m } from './i18n/index.svelte';
+import { readStored } from './storage';
 import type { Account, OwnerFilter, Repo, Snapshot } from './types';
 
 /** The demo's owner filters; the native shell keeps its own. */
@@ -93,12 +94,8 @@ function valid(entry: unknown): entry is OwnerFilter {
 
 /** The stored filters; corrupt or unavailable storage filters nothing. */
 function readOwners(storage?: PreferenceStorage): OwnerFilter[] {
-  try {
-    const stored: unknown = JSON.parse(storage?.getItem(OWNERS_KEY) ?? '[]');
-    return Array.isArray(stored) ? stored.filter(valid) : [];
-  } catch {
-    return [];
-  }
+  const stored = readStored(storage, OWNERS_KEY);
+  return Array.isArray(stored) ? stored.filter(valid) : [];
 }
 
 function writeOwners(

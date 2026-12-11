@@ -5,21 +5,13 @@
  * Stored in localStorage like the theme and applied in main.ts before the
  * panel mounts, so the panel never shows the other language first.
  */
-import type { PreferenceStorage } from '../bridgeTypes';
+import { localStore, readStored } from '../storage';
 
 export type Locale = 'de' | 'en';
 export type LanguagePreference = 'system' | Locale;
 
 export const LANGUAGE_KEY = 'repowatch.language.v1';
 export const LOCALES: readonly Locale[] = ['de', 'en'];
-
-function storage(): PreferenceStorage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
 
 function isLocale(value: unknown): value is Locale {
   return value === 'de' || value === 'en';
@@ -49,19 +41,15 @@ export function resolveLocale(
 }
 
 /** The saved preference; anything missing, unreadable or unknown is „System“. */
-export function readLanguage(target = storage()): LanguagePreference {
-  try {
-    const value: unknown = JSON.parse(target?.getItem(LANGUAGE_KEY) ?? 'null');
-    return isLanguage(value) ? value : 'system';
-  } catch {
-    return 'system';
-  }
+export function readLanguage(target = localStore()): LanguagePreference {
+  const value = readStored(target, LANGUAGE_KEY);
+  return isLanguage(value) ? value : 'system';
 }
 
 /** Saves a preference („System“ removes the key); false if it could not. */
 export function rememberLanguage(
   preference: LanguagePreference,
-  target = storage(),
+  target = localStore(),
 ): boolean {
   if (!target || !isLanguage(preference)) return false;
   try {
