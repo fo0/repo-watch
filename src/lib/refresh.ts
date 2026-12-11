@@ -1,5 +1,6 @@
 import type { PreferenceStorage } from './demo';
 import { m } from './i18n/index.svelte';
+import { readStored } from './storage';
 
 /** Mirrors src-tauri/src/refresh_interval.rs. */
 export const REFRESH_DEFAULT = 60;
@@ -44,13 +45,9 @@ export function presetIndex(seconds: number): number {
 
 /** The browser demo's interval: kept in memory and, when allowed, in storage. */
 export function demoRefresh(storage?: PreferenceStorage) {
-  let seconds = REFRESH_DEFAULT;
-  try {
-    const stored: unknown = JSON.parse(storage?.getItem(REFRESH_KEY) ?? 'null');
-    if (validRefresh(stored)) seconds = stored;
-  } catch {
-    /* Corrupt or unavailable storage keeps the default. */
-  }
+  // Corrupt or unavailable storage keeps the default.
+  const stored = readStored(storage, REFRESH_KEY);
+  let seconds = validRefresh(stored) ? stored : REFRESH_DEFAULT;
   return {
     refreshInterval: () => Promise.resolve(seconds),
     setRefreshInterval(next: number): Promise<number> {

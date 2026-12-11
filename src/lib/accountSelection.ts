@@ -1,3 +1,4 @@
+import { localStore, readStored } from './storage';
 import type { Account } from './types';
 
 export const ACTIVE_ACCOUNT_KEY = 'repowatch.activeAccount.v1';
@@ -5,13 +6,6 @@ export interface AccountPreferenceStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
-}
-function storage(): AccountPreferenceStorage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
 }
 function safeId(value: unknown): value is string {
   return (
@@ -23,17 +17,14 @@ function safeId(value: unknown): value is string {
     !/^(?:gh[pousr]_|github_pat_)/i.test(value)
   );
 }
-export function readActiveAccount(target = storage()): string | null {
-  try {
-    const value: unknown = JSON.parse(
-      target?.getItem(ACTIVE_ACCOUNT_KEY) ?? 'null',
-    );
-    return safeId(value) ? value : null;
-  } catch {
-    return null;
-  }
+export function readActiveAccount(target = localStore()): string | null {
+  const value = readStored(target, ACTIVE_ACCOUNT_KEY);
+  return safeId(value) ? value : null;
 }
-export function rememberActiveAccount(id: string, target = storage()): boolean {
+export function rememberActiveAccount(
+  id: string,
+  target = localStore(),
+): boolean {
   if (!target || (id && !safeId(id))) return false;
   try {
     if (id) target.setItem(ACTIVE_ACCOUNT_KEY, JSON.stringify(id));

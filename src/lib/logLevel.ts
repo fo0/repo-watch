@@ -1,4 +1,5 @@
 import type { PreferenceStorage } from './bridgeTypes';
+import { readStored } from './storage';
 import type { LogLevel } from './types';
 
 /** Mirrors `Level` in src-tauri/src/app_log.rs; info is the default. */
@@ -15,13 +16,9 @@ export function validLogLevel(level: unknown): level is LogLevel {
  * The demo writes no log file, so there is no folder to open.
  */
 export function demoLog(storage?: PreferenceStorage) {
-  let level = LOG_DEFAULT;
-  try {
-    const stored: unknown = JSON.parse(storage?.getItem(LOG_KEY) ?? 'null');
-    if (validLogLevel(stored)) level = stored;
-  } catch {
-    /* Corrupt or unavailable storage keeps the default. */
-  }
+  // Corrupt or unavailable storage keeps the default.
+  const stored = readStored(storage, LOG_KEY);
+  let level = validLogLevel(stored) ? stored : LOG_DEFAULT;
   return {
     logLevel: () => Promise.resolve(level),
     setLogLevel(next: LogLevel): Promise<LogLevel> {

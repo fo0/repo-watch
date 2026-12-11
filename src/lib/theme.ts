@@ -1,3 +1,5 @@
+import { localStore, readStored } from './storage';
+
 /**
  * Theme preference. „System“ follows the OS (`prefers-color-scheme`, handled
  * entirely in CSS); „Hell“ and „Dunkel“ override it through `data-theme` on
@@ -15,32 +17,20 @@ export interface ThemeStorage {
   removeItem(key: string): void;
 }
 
-function storage(): ThemeStorage | undefined {
-  try {
-    return globalThis.localStorage;
-  } catch {
-    return undefined;
-  }
-}
-
 function isTheme(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }
 
 /** The saved preference; anything missing, unreadable or unknown is „System“. */
-export function readTheme(target = storage()): ThemePreference {
-  try {
-    const value: unknown = JSON.parse(target?.getItem(THEME_KEY) ?? 'null');
-    return isTheme(value) ? value : 'system';
-  } catch {
-    return 'system';
-  }
+export function readTheme(target = localStore()): ThemePreference {
+  const value = readStored(target, THEME_KEY);
+  return isTheme(value) ? value : 'system';
 }
 
 /** Saves a preference („System“ removes the key); false if it could not. */
 export function rememberTheme(
   theme: ThemePreference,
-  target = storage(),
+  target = localStore(),
 ): boolean {
   if (!target || !isTheme(theme)) return false;
   try {
