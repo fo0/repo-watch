@@ -16,6 +16,7 @@ import {
   avatarLetter,
   clockTime,
   dateTime,
+  dayTime,
   errorMessage,
   fallbackError,
   ipcErrorMessage,
@@ -92,6 +93,22 @@ describe('clockTime', () => {
   });
   it('defaults to the current time', () => {
     expect(clockTime()).toMatch(/^\d{2}:\d{2}$/);
+  });
+});
+
+describe('dayTime', () => {
+  const now = new Date(2026, 4, 3, 10, 0).getTime();
+  it('shows the clock time on the same day', () => {
+    expect(dayTime(new Date(2026, 4, 3, 0, 5), now)).toBe('00:05');
+    expect(dayTime(new Date(2026, 4, 3, 9, 42).toISOString(), now)).toBe(
+      '09:42',
+    );
+  });
+  it('adds the date on another day', () => {
+    expect(dayTime(new Date(2026, 4, 2, 23, 59), now)).toBe(
+      '02.05.2026, 23:59',
+    );
+    expect(dayTime(new Date(2026, 3, 20, 9, 5), now)).toBe('20.04.2026, 09:05');
   });
 });
 

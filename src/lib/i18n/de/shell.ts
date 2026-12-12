@@ -70,6 +70,8 @@ export const shell = {
     noRepoMatches: 'Keine passenden Repositories.',
     noRepos: 'Keine Repositories gefunden.',
     startWorkflow: 'Workflow starten …',
+    /** Tooltip while „Workflow starten …“ is off. */
+    startWorkflowOff: 'Kein Repository geladen',
   },
   loading: {
     title: 'Workflows werden geladen …',

@@ -108,10 +108,15 @@
           : groups.length}
       onBack={view.back}
     >
+      <!-- Off via aria-disabled, not disabled: it stays focusable and its
+           tooltip names why it is off. -->
       {#if view.page === 'favorites'}<button
           class="add-button"
-          onclick={() => modals.openDispatch()}
-          disabled={!panel.repos.length}
+          onclick={() => panel.repos.length && modals.openDispatch()}
+          aria-disabled={panel.repos.length ? undefined : 'true'}
+          title={panel.repos.length
+            ? undefined
+            : m().shell.overview.startWorkflowOff}
         >
           <Icon name="play" size={12} />{m().shell.overview.startWorkflow}
         </button>{/if}

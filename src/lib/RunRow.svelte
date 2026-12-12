@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import RunLink, { copyLink } from './RunLink.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
-  import { clockTime, runDuration, runMoment } from './format';
+  import { dayTime, runDuration, runMoment } from './format';
   import { m } from './i18n/index.svelte';
   import {
     isActive,
@@ -135,7 +135,7 @@
       </div>
       <div class="run-fact">
         <span>{text.updated}</span><strong>
-          {clockTime(run.updatedAt)}{demo ? m().common.demoTime : ''}
+          {dayTime(run.updatedAt, now)}{demo ? m().common.demoTime : ''}
         </strong>
       </div>
       <div class="run-fact">
