@@ -82,12 +82,13 @@
   white-space: nowrap;
   transition: background 0.15s;
 }
-.add-button:hover:not(:disabled) {
+.add-button:hover:not(:disabled):not([aria-disabled='true']) {
   background: color-mix(in srgb, var(--accent) 22%, transparent);
   /* Keeps 4.5:1 on the stronger tint in the light theme too. */
   color: var(--accent-hover);
 }
-.add-button:disabled {
+.add-button:disabled,
+.add-button[aria-disabled='true'] {
   opacity: 0.5;
   cursor: not-allowed;
 }

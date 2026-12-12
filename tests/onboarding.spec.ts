@@ -158,6 +158,23 @@ test('an account without repositories says so in one line, and removing the last
   await expect(
     repos.getByRole('button', { name: /Hinzufügen|auswählen/ }),
   ).toHaveCount(0);
+  // Favoriten: „Workflow starten …“ stays focusable and names why it is off.
+  await page.keyboard.press('Control+3');
+  await expectPage(page, 'favorites');
+  const start = page.getByRole('button', {
+    name: 'Workflow starten …',
+    exact: true,
+  });
+  await expect(start).toBeDisabled();
+  await expect(start).toHaveAttribute('title', 'Kein Repository geladen');
+  await start.focus();
+  await expect(start).toBeFocused();
+  await start.click({ force: true });
+  await expect(
+    page.getByRole('dialog', { name: 'Workflow starten' }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Control+3');
+  await expectPage(page, 'overview');
   await page
     .getByRole('button', { name: 'Einstellungen', exact: true })
     .click();

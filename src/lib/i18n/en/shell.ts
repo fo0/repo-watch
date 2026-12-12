@@ -73,6 +73,8 @@ export const shell: typeof German = {
     noRepoMatches: 'No matching repositories.',
     noRepos: 'No repositories found.',
     startWorkflow: 'Start workflow…',
+    /** Tooltip while „Start workflow…“ is off. */
+    startWorkflowOff: 'No repository loaded',
   },
   loading: {
     title: 'Loading workflows…',

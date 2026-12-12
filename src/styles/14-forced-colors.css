@@ -77,8 +77,10 @@
     color: GrayText;
   }
   /* Controls off via aria-disabled (a running refresh, status check,
-     update check, favorite change or save) keep focus but get no system grey. */
+     update check, favorite change, save, no repository) keep focus but get no
+     system grey. */
   .app-bar .icon-button[aria-disabled='true'],
+  .add-button[aria-disabled='true'],
   .app-footer > button[aria-disabled='true'],
   .text-button[aria-disabled='true'],
   .startup-actions .secondary-button[aria-disabled='true'],
