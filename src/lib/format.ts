@@ -62,6 +62,15 @@ const DAY = 24 * HOUR;
 const dayStart = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
 /**
+ * The clock time on the day of `now`, otherwise date and time: a bare
+ * „09:42“ from another day would read as today.
+ */
+export function dayTime(value: string | number | Date, now: number) {
+  const time = new Date(value).getTime();
+  return dayStart(time) === dayStart(now) ? clockTime(time) : dateTime(time);
+}
+
+/**
  * Relative time and whether it fell back to a date. German reads „gerade
  * eben“, „vor 3 Min.“, „vor 2 Std.“ (under a day, or earlier the same
  * calendar day: a 25-hour DST day reaches „vor 24 Std.“), „gestern“ (the
