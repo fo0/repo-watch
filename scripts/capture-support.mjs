@@ -33,17 +33,22 @@ export function launch() {
  * A fresh demo panel in its own context (fresh localStorage), with the OS
  * preferring `theme`. Asserts demo mode and the theme before returning.
  * @param {import('@playwright/test').Browser} browser
- * @param {{ theme: Theme; width?: number; height?: number }} options
+ * @param {{ theme: Theme; width?: number; height?: number; locale?: string; now?: Date | string | number; timezoneId?: string }} options
  */
-export async function openDemo(browser, { theme, width = 480, height = 760 }) {
+export async function openDemo(
+  browser,
+  { theme, width = 480, height = 760, locale = 'de-DE', now, timezoneId },
+) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
-    locale: 'de-DE',
+    locale,
+    ...(timezoneId ? { timezoneId } : {}),
     colorScheme: theme,
     reducedMotion: 'reduce',
   });
   const page = await context.newPage();
+  if (now !== undefined) await page.clock.setFixedTime(now);
   /** @type {string[]} */
   const externalRequests = [];
   page.on('request', (request) => {
@@ -51,7 +56,7 @@ export async function openDemo(browser, { theme, width = 480, height = 760 }) {
       externalRequests.push(request.url());
   });
   await page.goto(baseUrl);
-  await expectDemo(page);
+  await expectDemo(page, locale);
   expect(
     await page.evaluate(
       () => getComputedStyle(document.documentElement).colorScheme,
@@ -60,13 +65,23 @@ export async function openDemo(browser, { theme, width = 480, height = 760 }) {
   return { context, page, externalRequests };
 }
 
-/** The panel runs the browser demo, never a live account. @param {Page} page */
-export async function expectDemo(page) {
+/**
+ * The panel runs the browser demo, never a live account.
+ * @param {Page} page
+ * @param {string} [locale='de-DE']
+ */
+export async function expectDemo(page, locale = 'de-DE') {
+  const german = locale.toLowerCase().startsWith('de');
   await expect(
-    page.getByRole('status', { name: 'Verbindungsstatus' }),
+    page.getByRole('status', {
+      name: german ? 'Verbindungsstatus' : 'Connection status',
+    }),
   ).toContainText('Demo');
   await expect(
-    page.getByRole('button', { name: 'Einstellungen', exact: true }),
+    page.getByRole('button', {
+      name: german ? 'Einstellungen' : 'Settings',
+      exact: true,
+    }),
   ).toBeEnabled();
 }
 
