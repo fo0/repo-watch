@@ -28,4 +28,14 @@ impl<T: Transport> LiveStore<T> {
         crate::app_log::info(&format!("update: automatic install of {version}"));
         Ok(())
     }
+    /// The last check before an automatic installer starts: the setting and the loop guard
+    /// are read again, because the user may have turned the setting off during the
+    /// download. `Ok(true)` means the attempt is recorded and the installer may start.
+    pub fn claim_auto_update(&mut self, version: &str) -> Result<bool, String> {
+        if !self.auto_update().allows(version) {
+            return Ok(false);
+        }
+        self.record_auto_update_attempt(version)?;
+        Ok(true)
+    }
 }

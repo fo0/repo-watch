@@ -237,7 +237,8 @@ pub async fn install_update(
 }
 
 /// The last step before an installer starts. A manual install always goes ahead. An
-/// automatic one waits while the panel is on screen, and otherwise records its version
+/// automatic one waits while the panel is on screen, re-reads the setting and the loop
+/// guard (the user may have turned it off during the download) and records its version
 /// first, so a failed update is never retried automatically; a failed write stops it.
 async fn may_start(
     app: &tauri::AppHandle,
@@ -251,10 +252,9 @@ async fn may_start(
         return Ok(false);
     }
     crate::desktop::work(app.clone(), move |engine| {
-        engine.record_auto_update_attempt(&version)
+        engine.claim_auto_update(&version)
     })
-    .await?;
-    Ok(true)
+    .await
 }
 
 async fn install_release(

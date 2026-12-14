@@ -211,3 +211,22 @@ fn automatic_updates_default_on_and_the_attempt_survives_a_restart_and_a_toggle(
     assert!(!h.restart().auto_update().enabled);
     assert!(h.live.set_auto_update(true).unwrap().enabled);
 }
+
+#[test]
+fn the_installer_claim_rereads_the_setting_and_the_loop_guard() {
+    let mut h = Harness::new("auto-update-claim", Remote::new(), &["github-1"]);
+    // Turned off during the download: nothing is recorded, nothing starts.
+    h.live.set_auto_update(false).unwrap();
+    assert_eq!(h.live.claim_auto_update("2026.1101.905"), Ok(false));
+    assert_eq!(h.live.auto_update().attempted, None);
+    h.live.set_auto_update(true).unwrap();
+    assert_eq!(h.live.claim_auto_update("2026.1101.905"), Ok(true));
+    assert_eq!(
+        h.restart().auto_update().attempted.as_deref(),
+        Some("2026.1101.905")
+    );
+    // The same version once more, or an older one: refused.
+    assert_eq!(h.live.claim_auto_update("2026.1101.905"), Ok(false));
+    assert_eq!(h.live.claim_auto_update("2026.1101.904"), Ok(false));
+    assert_eq!(h.live.claim_auto_update("2026.1101.906"), Ok(true));
+}
