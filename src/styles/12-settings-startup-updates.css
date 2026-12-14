@@ -105,6 +105,17 @@
 .update-title span {
   color: var(--text-3);
 }
+.update-auto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 0;
+  cursor: pointer;
+}
+.update-auto input {
+  margin: 0;
+  accent-color: var(--accent);
+}
 .update-line {
   display: flex;
   align-items: center;

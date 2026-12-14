@@ -82,6 +82,11 @@ export type ScheduledChecks = {
   checkIfStale: () => void;
   /** The network is back: retries a failed check when `retryDueOnline` says so. */
   retryIfFailed: () => void;
+  /**
+   * The tick, and the panel going out of sight: installs a release a
+   * background check found once the app is idle (ADR-0011).
+   */
+  installIfIdle: () => void;
 };
 
 /** Where the schedule hears that the panel was shown or went online. */
@@ -92,24 +97,33 @@ export type PageEvents = {
 
 /**
  * Keeps the update state fresh while the panel lives: a wall-clock tick for
- * the background checks, a check when the panel is shown or focused, and a
- * retry when the network comes back. Returns the cleanup.
+ * the background checks and a deferred automatic install, a check when the
+ * panel is shown or focused, a retry when the network comes back, and
+ * another look at a deferred automatic install when the panel goes out of
+ * sight. Returns the cleanup.
  */
 export function scheduleUpdateChecks(
   checks: ScheduledChecks,
   page: PageEvents = { document, window },
 ): () => void {
-  const timer = setInterval(checks.checkIfDue, TICK);
-  const shown = () => {
-    if (page.document.visibilityState === 'visible') checks.checkIfStale();
+  const tick = () => {
+    checks.checkIfDue();
+    checks.installIfIdle();
   };
-  page.document.addEventListener('visibilitychange', shown);
+  const timer = setInterval(tick, TICK);
+  const visibility = () => {
+    if (page.document.visibilityState === 'visible') checks.checkIfStale();
+    else checks.installIfIdle();
+  };
+  page.document.addEventListener('visibilitychange', visibility);
   page.window.addEventListener('focus', checks.checkIfStale);
+  page.window.addEventListener('blur', checks.installIfIdle);
   page.window.addEventListener('online', checks.retryIfFailed);
   return () => {
     clearInterval(timer);
-    page.document.removeEventListener('visibilitychange', shown);
+    page.document.removeEventListener('visibilitychange', visibility);
     page.window.removeEventListener('focus', checks.checkIfStale);
+    page.window.removeEventListener('blur', checks.installIfIdle);
     page.window.removeEventListener('online', checks.retryIfFailed);
   };
 }

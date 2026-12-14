@@ -457,6 +457,9 @@ pub fn run() {
             crate::desktop_startup::open_startup_settings,
             crate::desktop_updates::check_update,
             crate::desktop_updates::install_update,
+            crate::desktop_updates::auto_update,
+            crate::desktop_updates::set_auto_update,
+            crate::desktop_updates::panel_shown,
             open_run,
             open_repo,
             hide_panel

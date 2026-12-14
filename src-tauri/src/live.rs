@@ -23,6 +23,7 @@ use std::{
     sync::Arc,
 };
 
+mod auto_update;
 mod browse;
 mod cancel;
 mod catalog;

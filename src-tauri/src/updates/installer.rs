@@ -16,6 +16,26 @@ pub const MAX_INSTALLER_BYTES: u64 = 200 * 1024 * 1024;
 /// The Tauri updater's NSIS arguments for `installMode: passive`: a passive progress
 /// window, `/R` relaunches the app afterwards, `/UPDATE` runs the installer's update path.
 pub const NSIS_UPDATE_ARGS: [&str; 3] = ["/P", "/R", "/UPDATE"];
+/// An automatic update (ADR-0011): `/S` runs the installer silently, `/R` still relaunches
+/// the app and `/ARGS` hands the relaunch `--autostart`, so it starts in the tray without
+/// the panel. Tauri's NSIS template reads `/R` and `/ARGS` in silent mode too and refuses a
+/// downgrade there as well (tauri-bundler `installer.nsi`, `.onInstSuccess`, `.onInit`).
+pub const NSIS_AUTO_UPDATE_ARGS: [&str; 5] = [
+    "/S",
+    "/R",
+    "/UPDATE",
+    "/ARGS",
+    crate::startup::AUTOSTART_ARG,
+];
+
+/// The installer arguments of a manual (`false`) or an automatic (`true`) update.
+pub fn nsis_args(automatic: bool) -> &'static [&'static str] {
+    if automatic {
+        &NSIS_AUTO_UPDATE_ARGS
+    } else {
+        &NSIS_UPDATE_ARGS
+    }
+}
 /// Hosts GitHub sends a release download through; anything else stops the download.
 const DOWNLOAD_HOSTS: [&str; 4] = [
     "github.com",

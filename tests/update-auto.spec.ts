@@ -1,0 +1,181 @@
+import { expect, test, type Page } from './support/test';
+import fixture from '../fixtures/demo.json' with { type: 'json' };
+import {
+  type TauriMock,
+  installTauriMock,
+  readCalls,
+} from './support/tauriMock';
+
+/**
+ * Automatic updates (ADR-0011) against a labelled IPC mock: a release found by
+ * a background check installs without a click once the app is idle; the
+ * setting in Settings → Updates is on by default and staged.
+ */
+type AutoMock = {
+  setting: { enabled: boolean; attempted: string | null };
+  /** What `panel_shown` answers: whether the panel window is on screen. */
+  shown: boolean;
+};
+let mock: TauriMock<AutoMock>;
+
+const VERSION = '2026.1101.905';
+const dialog = (page: Page) =>
+  page.getByRole('dialog', { name: 'Einstellungen', exact: true });
+const toggle = (page: Page) =>
+  dialog(page).getByRole('checkbox', {
+    name: 'Updates automatisch installieren',
+  });
+const installs = (page: Page) => readCalls(page, 'install_update');
+
+async function start(page: Page, state: Partial<AutoMock>) {
+  // The page reports no keyboard focus, like a panel hidden in the tray.
+  await page.addInitScript(() => {
+    Document.prototype.hasFocus = () => false;
+  });
+  mock = await installTauriMock<{ fixture: typeof fixture }, AutoMock>(
+    page,
+    ({ fixture }, state) => {
+      const snapshot = {
+        ...structuredClone(fixture),
+        accounts: [],
+        repos: [],
+        workflows: [],
+        runs: [],
+        pins: [],
+        mode: 'live',
+        stale: false,
+        connectivity: 'online',
+      };
+      return (cmd, args) => {
+        if (cmd === 'snapshot' || cmd === 'refresh_snapshot')
+          return structuredClone(snapshot);
+        if (cmd === 'check_update')
+          return {
+            version: '2026.1101.905',
+            notes: '* feat: synthetische Änderung',
+            date: '2026-11-01T09:05:00Z',
+          };
+        if (cmd === 'auto_update') return state.setting;
+        if (cmd === 'set_auto_update') {
+          state.setting = { ...state.setting, enabled: !!args?.enabled };
+          return state.setting;
+        }
+        if (cmd === 'panel_shown') return state.shown;
+        // The real shell starts the installer here and exits the app.
+        if (cmd === 'install_update') return true;
+        return null;
+      };
+    },
+    {
+      arg: { fixture },
+      state: {
+        setting: { enabled: true, attempted: null },
+        shown: false,
+        ...state,
+      },
+    },
+  );
+  await page.goto('/');
+}
+
+test('a background find installs silently while the panel is out of sight', async ({
+  page,
+}) => {
+  await start(page, {});
+  await expect.poll(async () => (await installs(page)).length).toBe(1);
+  expect((await installs(page))[0]?.args).toMatchObject({ automatic: true });
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
+test('it waits while the panel is on screen and installs once it hides', async ({
+  page,
+}) => {
+  await start(page, { shown: true });
+  await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
+  await expect
+    .poll(async () => (await readCalls(page, 'panel_shown')).length)
+    .toBeGreaterThan(0);
+  expect(await installs(page)).toHaveLength(0);
+  await mock.configure({ shown: false });
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect.poll(async () => (await installs(page)).length).toBe(1);
+});
+
+test('a version tried before falls back to the banner and „Installieren“', async ({
+  page,
+}) => {
+  await start(page, { setting: { enabled: true, attempted: VERSION } });
+  await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
+  await expect
+    .poll(async () => (await readCalls(page, 'auto_update')).length)
+    .toBeGreaterThan(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  expect(await installs(page)).toHaveLength(0);
+  await page.getByRole('button', { name: 'Ansehen', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'App-Update' })
+    .getByRole('button', { name: 'Installieren', exact: true })
+    .click();
+  await expect.poll(async () => (await installs(page)).length).toBe(1);
+  expect((await installs(page))[0]?.args).toMatchObject({ automatic: false });
+});
+
+test('the setting is on by default and applies only with „Speichern“', async ({
+  page,
+}) => {
+  await start(page, { shown: true });
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  await dialog(page)
+    .getByRole('tab', { name: /^Updates/ })
+    .click();
+  await expect(toggle(page)).toBeChecked();
+  const save = dialog(page).getByRole('button', {
+    name: 'Speichern',
+    exact: true,
+  });
+  await expect(save).toHaveAttribute('aria-disabled', 'true');
+  await toggle(page).uncheck();
+  await expect(save).not.toHaveAttribute('aria-disabled');
+  expect(await readCalls(page, 'set_auto_update')).toHaveLength(0);
+  await save.click();
+  await expect(dialog(page)).toHaveCount(0);
+  const saved = await readCalls(page, 'set_auto_update');
+  expect(saved.map((call) => call.args)).toEqual([{ enabled: false }]);
+  // Off: hiding the panel installs nothing; the banner stays the way in.
+  await mock.configure({ shown: false });
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
+  expect(await installs(page)).toHaveLength(0);
+});
+
+test('the browser demo keeps the setting in its own storage', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const open = async () => {
+    await page
+      .getByRole('button', { name: 'Einstellungen', exact: true })
+      .click();
+    await dialog(page)
+      .getByRole('tab', { name: /^Updates/ })
+      .click();
+  };
+  await open();
+  await expect(toggle(page)).toBeChecked();
+  await toggle(page).uncheck();
+  await dialog(page)
+    .getByRole('button', { name: 'Abbrechen', exact: true })
+    .click();
+  await open();
+  await expect(toggle(page)).toBeChecked();
+  await toggle(page).uncheck();
+  await dialog(page)
+    .getByRole('button', { name: 'Speichern', exact: true })
+    .click();
+  await expect(dialog(page)).toHaveCount(0);
+  await page.reload();
+  await open();
+  await expect(toggle(page)).not.toBeChecked();
+});

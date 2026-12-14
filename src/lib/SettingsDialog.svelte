@@ -5,6 +5,7 @@
   import Modal from './Modal.svelte';
   import UpdatePanel from './UpdatePanel.svelte';
   import { AppearanceChoice } from './appearanceChoice.svelte';
+  import { AutoUpdateChoice } from './autoUpdateChoice.svelte';
   import { Autostart } from './autostart.svelte';
   import { bridge } from './bridge';
   import { errorMessage } from './format';
@@ -70,7 +71,7 @@
   } = $props();
 
   // Simple settings are staged and applied together by „Speichern“; account
-  // actions („Konto hinzufügen“, „Trennen“) and updates act at once.
+  // actions („Konto hinzufügen“, „Trennen“) and update checks and installs act at once.
   let tab = $state<SettingsTab>(untrack(() => initialTab));
   let error = $state('');
   let saving = $state(false);
@@ -84,6 +85,7 @@
   const owners = new OwnerChoice();
   const hidden = new HiddenChoice();
   const log = new LogChoice(bridge);
+  const autoUpdate = new AutoUpdateChoice(bridge);
   onDestroy(() => {
     alive = false;
     autostart.dispose();
@@ -107,6 +109,7 @@
     autostart: autostart.pending !== null,
     refresh: refresh.pending,
     log: log.pending,
+    autoUpdate: autoUpdate.pending,
     owners: owners.pendingIn(rows),
     hidden: hidden.pendingIn(snapshot?.hiddenRepos ?? []),
   });
@@ -172,6 +175,7 @@
       if (pending.language) appearance.applyLanguage();
       if (pending.refresh) await refresh.apply();
       if (pending.log) await log.apply();
+      if (pending.autoUpdate) await autoUpdate.apply();
       if (pending.owners) await owners.apply(rows, onSetOwners);
       if (pending.hidden)
         await hidden.apply(snapshot?.hiddenRepos ?? [], onUnhide);
@@ -284,6 +288,7 @@
         progress={updater.progress}
         error={updater.message}
         checkedAt={updater.checkedAt}
+        {autoUpdate}
         onCheck={() => updater.check()}
         onInstall={updater.install}
       />

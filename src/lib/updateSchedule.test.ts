@@ -249,6 +249,7 @@ describe('scheduleUpdateChecks', () => {
     checkIfDue: vi.fn(),
     checkIfStale: vi.fn(),
     retryIfFailed: vi.fn(),
+    installIfIdle: vi.fn(),
   });
 
   it('ticks every minute and reacts to show, focus and online', () => {
@@ -257,9 +258,14 @@ describe('scheduleUpdateChecks', () => {
     const stop = scheduleUpdateChecks(spy, events);
     vi.advanceTimersByTime(3 * TICK);
     expect(spy.checkIfDue).toHaveBeenCalledTimes(3);
+    expect(spy.installIfIdle).toHaveBeenCalledTimes(3);
 
+    // Hiding looks at a deferred automatic install, it checks nothing.
     events.document.dispatchEvent(new Event('visibilitychange'));
     expect(spy.checkIfStale).not.toHaveBeenCalled();
+    expect(spy.installIfIdle).toHaveBeenCalledTimes(4);
+    events.window.dispatchEvent(new Event('blur'));
+    expect(spy.installIfIdle).toHaveBeenCalledTimes(5);
     events.document.visibilityState = 'visible';
     events.document.dispatchEvent(new Event('visibilitychange'));
     events.window.dispatchEvent(new Event('focus'));
@@ -272,8 +278,10 @@ describe('scheduleUpdateChecks', () => {
     events.document.dispatchEvent(new Event('visibilitychange'));
     events.window.dispatchEvent(new Event('focus'));
     events.window.dispatchEvent(new Event('online'));
+    events.window.dispatchEvent(new Event('blur'));
     expect(spy.checkIfDue).toHaveBeenCalledTimes(3);
     expect(spy.checkIfStale).toHaveBeenCalledTimes(2);
     expect(spy.retryIfFailed).toHaveBeenCalledTimes(1);
+    expect(spy.installIfIdle).toHaveBeenCalledTimes(5);
   });
 });

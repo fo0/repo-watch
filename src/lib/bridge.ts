@@ -31,6 +31,8 @@ const nativeBridge: Bridge = {
   logLevel: () => call('log_level'),
   setLogLevel: (level) => call('set_log_level', { level }),
   openLogFolder: () => call('open_log_folder'),
+  autoUpdate: () => call('auto_update'),
+  setAutoUpdate: (enabled) => call('set_auto_update', { enabled }),
   setLocale: (locale) => call('set_locale', { locale }),
 };
 

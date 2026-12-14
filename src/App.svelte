@@ -25,7 +25,21 @@
 
   const appVersion = appPackage.version;
   const panel = new Panel({ bridge, native, observe: observeSnapshots });
-  const updater = new Updater(native);
+  /**
+   * What an automatic update must not interrupt (`isIdle`): the focused
+   * panel, an open dialog, a running start, release or change.
+   */
+  const updater = new Updater(native, () => ({
+    focused: document.hasFocus(),
+    dialogOpen: modals.kind !== null,
+    operating:
+      panel.mutating ||
+      panel.starts.any ||
+      panel.starts.releasing.size > 0 ||
+      panel.actions.cancelling.size > 0 ||
+      panel.actions.opening.size > 0 ||
+      panel.actions.hiding.size > 0,
+  }));
   const snapshot = $derived(panel.snapshot);
   const demo = $derived(panel.demo);
   const accountId = $derived(panel.accountId);

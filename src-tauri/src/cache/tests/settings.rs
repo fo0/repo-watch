@@ -148,3 +148,27 @@ fn the_log_level_round_trips_and_an_older_or_foreign_row_keeps_info() {
     assert_eq!(foreign.log_level, None);
     assert_eq!(foreign.refresh_interval(), 300);
 }
+
+#[test]
+fn an_older_row_reads_without_the_auto_update_keys_and_writes_none() {
+    let cache = Cache::in_memory().unwrap();
+    cache
+        .write_settings_row(APP_SETTINGS_KEY, r#"{"refreshSeconds":300}"#)
+        .unwrap();
+    let older = cache.load_app_settings().unwrap();
+    assert_eq!(
+        (older.auto_update, older.auto_update_attempt.clone()),
+        (None, None)
+    );
+    assert!(!encode(&older).unwrap().contains("autoUpdate"));
+    let chosen = AppSettings {
+        auto_update: Some(false),
+        auto_update_attempt: Some("2026.1101.905".into()),
+        ..older
+    };
+    cache.save_app_settings(&chosen).unwrap();
+    let written = encode(&chosen).unwrap();
+    assert!(written.contains(r#""autoUpdate":false"#));
+    assert!(written.contains(r#""autoUpdateAttempt":"2026.1101.905""#));
+    assert_eq!(cache.load_app_settings().unwrap(), chosen);
+}

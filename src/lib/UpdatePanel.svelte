@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { onMount } from 'svelte';
+  import type { AutoUpdateChoice } from './autoUpdateChoice.svelte';
   import { clockTime } from './format';
   import { m } from './i18n/index.svelte';
   import type { DownloadProgress, UpdateInfo } from './types';
@@ -13,6 +15,7 @@
     progress,
     error,
     checkedAt,
+    autoUpdate,
     onCheck,
     onInstall,
   }: {
@@ -24,6 +27,8 @@
     error: string;
     /** When the last check succeeded (epoch ms), null before. */
     checkedAt: number | null;
+    /** „Updates automatisch installieren“, staged until the dialog's „Speichern“. */
+    autoUpdate: AutoUpdateChoice;
     onCheck: () => void;
     /** Downloads, verifies and installs in one go; the app then restarts. */
     onInstall: () => void;
@@ -72,6 +77,7 @@
     follow = true;
     onInstall();
   }
+  onMount(() => void autoUpdate.read());
 </script>
 
 <section class="update-panel" aria-label={m().updates.label}>
@@ -93,6 +99,17 @@
         <Icon name="refresh" size={14} />{m().updates.check}
       </button>{/if}
   </div>
+  <label class="update-auto" title={m().updates.autoHint}>
+    <input
+      type="checkbox"
+      checked={autoUpdate.value}
+      onchange={(event) => {
+        autoUpdate.stage(event.currentTarget.checked);
+        event.currentTarget.checked = autoUpdate.value;
+      }}
+    />
+    <span>{m().updates.auto}</span>
+  </label>
   {#if !native}
     <p class="update-line">{m().updates.demo}</p>
   {:else if phase === 'current'}
