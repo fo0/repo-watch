@@ -23,6 +23,8 @@ const PANEL = { width: 480, height: 760 };
 const SCALE = 2;
 /** Desktop frame around the panel, in CSS pixels. */
 const FRAME = { width: 680, wallpaper: 808, taskbar: 48, gap: 12 };
+/** Pinned capture clock: 3 days after fixtures/demo.json's 2026-10-31T09:45:00Z. */
+const CAPTURE_NOW = '2026-11-03T09:45:00Z';
 const output = path.join(root, 'docs/images');
 
 const icon = await readFile(path.join(root, 'src-tauri/icons/source.svg'));
@@ -97,7 +99,7 @@ function frameHtml(theme, panel, clock) {
   * { box-sizing: border-box; margin: 0; }
   html, body { width: ${FRAME.width}px; height: ${FRAME.wallpaper + FRAME.taskbar}px; }
   body { position: relative; overflow: hidden; background: ${look.desktop};
-    font: 12px/1.25 "Segoe UI", system-ui, sans-serif; color: ${look.glyph}; }
+    font: 12px/1.25 "Segoe UI Variable Text", "Segoe UI", Inter, system-ui, sans-serif; color: ${look.glyph}; }
   .wallpaper { position: absolute; inset: 0; }
   .panel { position: absolute; right: ${FRAME.gap}px; bottom: ${FRAME.taskbar + FRAME.gap}px;
     width: ${PANEL.width}px; height: ${PANEL.height}px; border-radius: 10px;
@@ -136,23 +138,40 @@ const browser = await launch();
 const externalRequests = [];
 try {
   for (const theme of THEMES) {
-    const demo = await openDemo(browser, { theme, ...PANEL });
+    const demo = await openDemo(browser, {
+      theme,
+      ...PANEL,
+      locale: 'en-US',
+      now: CAPTURE_NOW,
+      // UTC like CAPTURE_NOW, so footer, taskbar time and date agree on any host.
+      timezoneId: 'UTC',
+    });
     const { page } = demo;
-    // The overview with example repositories, open runs and favorites.
+    // The overview in English with example repositories, open runs and favorites.
     await expect(page.locator('.tray')).toHaveAttribute(
       'data-page',
       'overview',
     );
+    await expect(
+      page.getByRole('heading', { name: 'Running now', level: 2 }),
+    ).toBeVisible();
+    await expect(
+      page.locator('.app-footer').getByText(/^As of /),
+    ).toBeVisible();
     await page.mouse.move(0, 0);
     const panel = await page.screenshot({ animations: 'disabled' });
-    // The taskbar clock shows the panel's „Stand“ time, so both agree.
-    const stand = await page.getByText(/^Stand \d\d:\d\d$/).textContent();
+    // The taskbar clock shows the panel's "As of" time, so both agree.
+    const stamp = await page
+      .locator('.app-footer')
+      .getByText(/^As of /)
+      .textContent();
     const clock = {
-      time: (stand ?? '').replace('Stand ', ''),
-      date: new Date().toLocaleDateString('de-DE', {
+      time: (stamp ?? '').replace(/^As of /, '').trim(),
+      date: new Date(CAPTURE_NOW).toLocaleDateString('en-US', {
         day: '2-digit',
         month: '2-digit',
         year: 'numeric',
+        timeZone: 'UTC',
       }),
     };
     externalRequests.push(...demo.externalRequests);
