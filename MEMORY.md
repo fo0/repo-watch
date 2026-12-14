@@ -16,6 +16,11 @@ Stable project knowledge. **Read at session start.**
 - **Date:** 2026-11-01
 - **Decision:** Owner reversed notify-only („Release-Seite öffnen“): unsigned builds download the release EXE, verify size + SHA-256 against GitHub's asset digest and run the NSIS installer (`/P /R /UPDATE`, no `/ARGS`), which restarts the app without `--autostart`. Trust trade-off and detail: [ADR-0004](docs/adr/0004-in-app-updates-for-unsigned-builds.md).
 
+### Found updates install by themselves while the app is idle
+
+- **Date:** 2026-12-14
+- **Decision (owner, #157):** Settings → Updates „Updates automatisch installieren“ (on by default, `AppSettings.autoUpdate`, staged) installs a release found by a background check via `install_update { automatic: true }` only when `isIdle` (`src/lib/autoUpdate.ts`) holds; silent NSIS `/S /R /UPDATE /ARGS --autostart`; `AppSettings.autoUpdateAttempt` stops a second automatic try of the same version. [ADR-0011](docs/adr/0011-automatic-updates.md).
+
 ### Uncertain starts are released only by an explicit confirmation
 
 - **Date:** 2026-11-01

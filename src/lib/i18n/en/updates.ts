@@ -14,5 +14,8 @@ export const updates: typeof German = {
   verifying: 'Verifying…',
   installing: 'Installing – RepoWatch restarts…',
   install: 'Install',
+  auto: 'Install updates automatically',
+  autoHint:
+    'Installs found updates quietly once RepoWatch is not in use and restarts in the tray.',
   progress: 'Installation progress',
 };

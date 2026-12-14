@@ -1,5 +1,6 @@
 import fixture from '../../fixtures/demo.json';
 import { autoSelect } from './autoRepos';
+import { demoAutoUpdate } from './autoUpdate';
 import { demoHidden } from './hiddenRepos';
 import { m } from './i18n/index.svelte';
 import { demoLog } from './logLevel';
@@ -274,6 +275,7 @@ export function createDemoBridge(
     },
     ...demoRefresh(storage),
     ...demoLog(storage),
+    ...demoAutoUpdate(storage),
     // The demo has no native texts; the panel switches by itself.
     setLocale: () => Promise.resolve(),
     async setDemoScenario(next) {

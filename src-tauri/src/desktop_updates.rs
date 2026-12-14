@@ -2,8 +2,10 @@
 //! the release's NSIS EXE after verifying its published size and SHA-256; builds with a
 //! compiled-in updater key install Tauri-signed packages instead. Either way one
 //! `install_update` call downloads, verifies and starts the installer, then RepoWatch exits.
+//! An automatic install (ADR-0011) takes the same path, silently, and only while the panel is
+//! not on screen; the panel decides when, the commands here guard it once more.
 use repowatch_core::i18n::tr;
-use repowatch_core::updates::{self, check_failed, installer, Installer, UpdateInfo};
+use repowatch_core::updates::{self, check_failed, installer, AutoUpdate, Installer, UpdateInfo};
 use serde::Serialize;
 use std::{
     process::{Command, Stdio},
@@ -21,6 +23,14 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 enum Candidate {
     Signed(Box<Update>),
     Release(Installer),
+}
+impl Candidate {
+    fn version(&self) -> String {
+        match self {
+            Self::Signed(update) => update.version.clone(),
+            Self::Release(installer) => installer.version.clone(),
+        }
+    }
 }
 
 #[derive(Default)]
@@ -177,13 +187,34 @@ async fn check_signed(
     Ok((Some(info), Some(Candidate::Signed(Box::new(update)))))
 }
 
+/// The automatic-update setting and the version an automatic install last tried.
+#[tauri::command]
+pub async fn auto_update(app: tauri::AppHandle) -> Result<AutoUpdate, String> {
+    crate::desktop::work(app, |engine| Ok(engine.auto_update())).await
+}
+
+/// Stores the automatic-update setting; resolves with the setting as saved.
+#[tauri::command]
+pub async fn set_auto_update(app: tauri::AppHandle, enabled: bool) -> Result<AutoUpdate, String> {
+    crate::desktop::work(app, move |engine| engine.set_auto_update(enabled)).await
+}
+
+/// Whether the panel may be on screen; an automatic update waits while it is.
+#[tauri::command]
+pub fn panel_shown(app: tauri::AppHandle) -> bool {
+    crate::tray_popup::maybe_shown(&app)
+}
+
 /// Downloads and verifies the checked update, starts its installer and exits RepoWatch so
-/// the installer can replace the EXE; the installer relaunches the app.
+/// the installer can replace the EXE; the installer relaunches the app. Resolves `false`
+/// when an automatic install (`automatic`) does not start: the setting is off, the version
+/// was tried automatically before, or the panel is on screen when the installer would start.
 #[tauri::command]
 pub async fn install_update(
     app: tauri::AppHandle,
     on_progress: Channel<DownloadProgress>,
-) -> Result<(), String> {
+    automatic: bool,
+) -> Result<bool, String> {
     supported()?;
     let state = app.state::<UpdateState>();
     let _busy = state.begin()?;
@@ -193,19 +224,48 @@ pub async fn install_update(
         .map_err(|_| service_unavailable())?
         .clone()
         .ok_or(tr("Prüfe zuerst auf Updates.", "Check for updates first."))?;
-    match candidate {
-        Candidate::Release(asset) => install_release(&app, asset, on_progress).await,
-        Candidate::Signed(update) => install_signed(*update, on_progress).await,
+    if automatic {
+        let auto = crate::desktop::work(app.clone(), |engine| Ok(engine.auto_update())).await?;
+        if !auto.allows(&candidate.version()) {
+            return Ok(false);
+        }
     }
+    match candidate {
+        Candidate::Release(asset) => install_release(&app, asset, on_progress, automatic).await,
+        Candidate::Signed(update) => install_signed(&app, *update, on_progress, automatic).await,
+    }
+}
+
+/// The last step before an installer starts. A manual install always goes ahead. An
+/// automatic one waits while the panel is on screen, and otherwise records its version
+/// first, so a failed update is never retried automatically; a failed write stops it.
+async fn may_start(
+    app: &tauri::AppHandle,
+    automatic: bool,
+    version: String,
+) -> Result<bool, String> {
+    if !automatic {
+        return Ok(true);
+    }
+    if crate::tray_popup::maybe_shown(app) {
+        return Ok(false);
+    }
+    crate::desktop::work(app.clone(), move |engine| {
+        engine.record_auto_update_attempt(&version)
+    })
+    .await?;
+    Ok(true)
 }
 
 async fn install_release(
     app: &tauri::AppHandle,
     asset: Installer,
     on_progress: Channel<DownloadProgress>,
-) -> Result<(), String> {
+    automatic: bool,
+) -> Result<bool, String> {
     let total = asset.size;
-    tauri::async_runtime::spawn_blocking(move || {
+    let version = asset.version.clone();
+    let path = tauri::async_runtime::spawn_blocking(move || {
         let bytes = installer::download(&asset, |downloaded| {
             let _ = on_progress.send(DownloadProgress {
                 downloaded,
@@ -219,29 +279,35 @@ async fn install_release(
         })?;
         // Only verified bytes reach the disk.
         let _ = on_progress.send(DownloadProgress::stage("installing"));
-        let path = installer::stage(&std::env::temp_dir(), &asset, &bytes)?;
-        // Per-user NSIS install (`installMode: currentUser`): no elevation needed.
-        Command::new(path)
-            .args(installer::NSIS_UPDATE_ARGS)
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .map(drop)
-            .map_err(|_| start_failed().to_string())
+        installer::stage(&std::env::temp_dir(), &asset, &bytes)
     })
     .await
     .map_err(|_| start_failed().to_string())??;
+    if !may_start(app, automatic, version).await? {
+        return Ok(false);
+    }
+    // Per-user NSIS install (`installMode: currentUser`): no elevation needed. An automatic
+    // install runs silently and relaunches into the tray (`installer::nsis_args`).
+    Command::new(path)
+        .args(installer::nsis_args(automatic))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|_| start_failed().to_string())?;
     // Nothing prevents `ExitRequested`, so this ends the process and frees the EXE; the
-    // passive installer would otherwise close the running app itself.
+    // installer would otherwise close the running app itself.
     app.exit(0);
-    Ok(())
+    Ok(true)
 }
 
+/// The signed path keeps the plugin's configured passive mode, automatic or not.
 async fn install_signed(
+    app: &tauri::AppHandle,
     update: Update,
     on_progress: Channel<DownloadProgress>,
-) -> Result<(), String> {
+    automatic: bool,
+) -> Result<bool, String> {
     let mut downloaded = 0;
     let mut last_event = Instant::now();
     let verify_channel = on_progress.clone();
@@ -272,9 +338,13 @@ async fn install_signed(
         })?;
     // download() verifies the complete package before returning installable bytes.
     let _ = on_progress.send(DownloadProgress::stage("installing"));
+    if !may_start(app, automatic, update.version.clone()).await? {
+        return Ok(false);
+    }
     // On Windows the plugin starts the installer and exits the process itself.
     tauri::async_runtime::spawn_blocking(move || update.install(bytes))
         .await
         .map_err(|_| start_failed())?
-        .map_err(|_| start_failed().to_string())
+        .map_err(|_| start_failed().to_string())?;
+    Ok(true)
 }

@@ -186,3 +186,28 @@ fn the_log_level_is_stored_and_survives_a_restart_beside_the_other_settings() {
     assert_eq!(h.live.set_log_level(Level::Info), Ok(Level::Info));
     assert_eq!(h.restart().log_level(), Level::Info);
 }
+
+#[test]
+fn automatic_updates_default_on_and_the_attempt_survives_a_restart_and_a_toggle() {
+    use crate::updates::AutoUpdate;
+    let mut h = Harness::new("auto-update", Remote::new(), &["github-1"]);
+    let initial = AutoUpdate {
+        enabled: true,
+        attempted: None,
+    };
+    assert_eq!(h.live.auto_update(), initial, "on without a stored value");
+    h.live.set_log_level(crate::app_log::Level::Debug).unwrap();
+    h.live.record_auto_update_attempt("2026.1101.905").unwrap();
+    let restarted = h.restart();
+    assert_eq!(
+        restarted.auto_update().attempted.as_deref(),
+        Some("2026.1101.905")
+    );
+    assert!(!restarted.auto_update().allows("2026.1101.905"));
+    assert!(restarted.auto_update().allows("2026.1101.906"));
+    assert_eq!(restarted.log_level(), crate::app_log::Level::Debug);
+    let off = h.live.set_auto_update(false).unwrap();
+    assert_eq!(off.attempted.as_deref(), Some("2026.1101.905"), "kept");
+    assert!(!h.restart().auto_update().enabled);
+    assert!(h.live.set_auto_update(true).unwrap().enabled);
+}

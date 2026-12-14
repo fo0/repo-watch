@@ -216,6 +216,13 @@ export interface UpdateInfo {
   /** RFC 3339 UTC publication time, when known. */
   date: string | null;
 }
+/** Mirrors `AutoUpdate` in src-tauri/src/updates/auto.rs. */
+export interface AutoUpdate {
+  /** Install a release found in the background without a click; on by default. */
+  enabled: boolean;
+  /** The version an automatic install last started the installer for. */
+  attempted: string | null;
+}
 /** Mirrors `DownloadProgress` in src-tauri/src/desktop_updates.rs. */
 export interface DownloadProgress {
   downloaded: number;

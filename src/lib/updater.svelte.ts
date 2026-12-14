@@ -1,3 +1,9 @@
+import {
+  type Activity,
+  autoInstallAllowed,
+  isIdle,
+  validAutoUpdate,
+} from './autoUpdate';
 import { errorMessage } from './format';
 import { call, channel } from './ipc';
 import type { DownloadProgress, UpdateInfo } from './types';
@@ -22,10 +28,20 @@ const INSTALL_PHASES: UpdatePhase[] = [
   'installing',
 ];
 
+/** What the panel itself knows about the user; the shell adds `panelShown`. */
+export type PanelActivity = () => Omit<Activity, 'panelShown'>;
+/** Without a panel to ask (unit tests), nobody counts as active. */
+const NO_ACTIVITY: PanelActivity = () => ({
+  focused: false,
+  dialogOpen: false,
+  operating: false,
+});
+
 /**
  * In-app update flow; only the native shell reaches the updater commands.
  * State is read-only from outside: only `check` and `install` change it.
- * `scheduleUpdateChecks` drives the scheduled checks below.
+ * `scheduleUpdateChecks` drives the scheduled checks below, and with them
+ * the automatic install (ADR-0011) of a release a background check found.
  */
 export class Updater implements ScheduledChecks {
   #info = $state<UpdateInfo | null>(null);
@@ -48,8 +64,17 @@ export class Updater implements ScheduledChecks {
     failures: 0,
   };
 
-  constructor(enabled: boolean) {
+  /** The known update came from a background check, not from „Nach Updates suchen“. */
+  #background = false;
+  /** A version whose automatic install failed this session; never retried automatically. */
+  #autoFailed: string | null = null;
+  /** An automatic install is being considered; one at a time. */
+  #considering = false;
+  #activity: PanelActivity;
+
+  constructor(enabled: boolean, activity: PanelActivity = NO_ACTIVITY) {
     this.#enabled = enabled;
+    this.#activity = activity;
   }
 
   get info() {
@@ -82,6 +107,9 @@ export class Updater implements ScheduledChecks {
       this.#history.failures = 0;
       this.#checkedAt = Date.now();
       this.#phase = this.#info ? 'available' : 'current';
+      // A manual check keeps the manual offer; only a background find installs by itself.
+      this.#background = silent;
+      if (this.#info && silent) void this.installIfIdle();
     } catch (cause) {
       this.#history.failures += 1;
       this.#info = null;
@@ -120,12 +148,41 @@ export class Updater implements ScheduledChecks {
   };
 
   /**
+   * The automatic install: a release a background check found installs when
+   * the setting allows it (the loop guard included) and the app is idle
+   * (`isIdle`). Otherwise it waits for the next tick or the panel to hide.
+   * Every unreadable answer counts against installing.
+   */
+  installIfIdle = async () => {
+    const info = this.#info;
+    if (!this.#enabled || this.#busy || this.#considering) return;
+    if (!info || !this.#background || this.#autoFailed === info.version) return;
+    this.#considering = true;
+    try {
+      const setting = validAutoUpdate(
+        await call('auto_update').catch(() => null),
+      );
+      if (!setting || !autoInstallAllowed(setting, info.version)) return;
+      const shown = await call('panel_shown').catch(() => true);
+      const activity = { ...this.#activity(), panelShown: shown !== false };
+      // The panel may have moved on while the shell answered.
+      if (!isIdle(activity) || this.#busy || this.#info !== info) return;
+      await this.install(true);
+    } finally {
+      this.#considering = false;
+    }
+  };
+
+  /**
    * Downloads, verifies and starts the installer in one native call; on
    * success RepoWatch exits and the installer restarts it. A failure returns
-   * to `available` with its message, so the same button retries.
+   * to `available` with its message, so the same button retries. An
+   * automatic install runs silently; one the shell did not start returns to
+   * `available` quietly, and a failed one is not retried automatically.
    */
-  install = async () => {
+  install = async (automatic = false) => {
     if (!this.#enabled || this.#busy || !this.#info) return;
+    const version = this.#info.version;
     this.#phase = 'downloading';
     this.#message = '';
     this.#progress = { downloaded: 0, total: null, stage: 'downloading' };
@@ -138,9 +195,10 @@ export class Updater implements ScheduledChecks {
       if (progress.stage === 'downloading') this.#progress = progress;
     });
     try {
-      await call('install_update', { onProgress });
-      this.#phase = 'installing';
+      const started = await call('install_update', { onProgress, automatic });
+      this.#phase = automatic && started === false ? 'available' : 'installing';
     } catch (cause) {
+      if (automatic) this.#autoFailed = version;
       this.#phase = 'available';
       this.#message = errorMessage(cause);
     }

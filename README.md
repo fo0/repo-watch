@@ -36,7 +36,7 @@ Saved connections visibly show login, source and whether they are active in Repo
 
 Published Windows installers, when available, are listed on the [Releases page](https://github.com/fo0/repo-watch/releases). If no release is listed, build the installer from source below.
 
-The standard Windows x64 NSIS installer is **unsigned** and can be built and released without signing keys. Download and run the public EXE to install; later updates install from inside the app. The separately configured signed-updater path keeps its signature verification enabled; the standard Desktop Release Action does not create those updater artifacts. See [release and update behavior](docs/RELEASES.md).
+The standard Windows x64 NSIS installer is **unsigned** and can be built and released without signing keys. Download and run the public EXE to install; later updates install from inside the app — by themselves while it is idle, unless **Updates automatisch installieren** is turned off in Settings → Updates. The separately configured signed-updater path keeps its signature verification enabled; the standard Desktop Release Action does not create those updater artifacts. See [release and update behavior](docs/RELEASES.md).
 
 ### Native development
 

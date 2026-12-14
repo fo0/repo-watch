@@ -8,7 +8,9 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use serde::{Deserialize, Serialize};
 use std::{io::Read, time::Duration};
 
+pub mod auto;
 pub mod installer;
+pub use auto::AutoUpdate;
 pub use installer::Installer;
 
 /// Signed updater feed. Standard unsigned releases publish no `latest.json`, so this resolves

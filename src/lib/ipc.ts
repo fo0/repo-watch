@@ -1,6 +1,7 @@
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type { Locale } from './i18n/locale';
 import type {
+  AutoUpdate,
   BrowserConfig,
   BrowserReply,
   DispatchOutcome,
@@ -80,11 +81,22 @@ export interface Commands {
   open_startup_settings: { args: undefined; result: void };
   /** `null` when the installed version is current. */
   check_update: { args: undefined; result: UpdateInfo | null };
-  /** Downloads, verifies and starts the checked update; RepoWatch then exits and restarts. */
+  /**
+   * Downloads, verifies and starts the checked update; RepoWatch then exits and
+   * restarts. `automatic` installs silently and restarts into the tray; it
+   * resolves `false` when it did not start (setting off, version tried before,
+   * panel on screen).
+   */
   install_update: {
-    args: { onProgress: Channel<DownloadProgress> };
-    result: void;
+    args: { onProgress: Channel<DownloadProgress>; automatic: boolean };
+    result: boolean;
   };
+  /** The automatic-update setting and the version last tried automatically. */
+  auto_update: { args: undefined; result: AutoUpdate };
+  /** Stores the automatic-update setting; resolves with the saved setting. */
+  set_auto_update: { args: { enabled: boolean }; result: AutoUpdate };
+  /** Whether the panel may be on screen; an automatic update waits while it is. */
+  panel_shown: { args: undefined; result: boolean };
   open_run: { args: { url: string }; result: void };
   /** Opens a repository page (`safeRepoUrl`); the shell re-validates it. */
   open_repo: { args: { url: string }; result: void };
@@ -129,6 +141,9 @@ const REGISTERED: Record<Command, true> = {
   open_startup_settings: true,
   check_update: true,
   install_update: true,
+  auto_update: true,
+  set_auto_update: true,
+  panel_shown: true,
   open_run: true,
   open_repo: true,
   hide_panel: true,

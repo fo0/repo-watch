@@ -82,6 +82,14 @@ pub struct AppSettings {
         deserialize_with = "crate::app_log::lenient_level"
     )]
     pub log_level: Option<crate::app_log::Level>,
+    /// Whether a release found in the background installs by itself (ADR-0011); absent
+    /// means on, so installs from before the setting get it too.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_update: Option<bool>,
+    /// The version an automatic install last started the installer for. That version never
+    /// installs automatically again; a newer one may (`updates::auto::AutoUpdate::allows`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_update_attempt: Option<String>,
 }
 
 impl AppSettings {

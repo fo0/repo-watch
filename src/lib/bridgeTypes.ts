@@ -1,6 +1,7 @@
 // The bridge contract: what the native shell and the browser demo both serve.
 import type { Locale } from './i18n/locale';
 import type {
+  AutoUpdate,
   DemoScenario,
   DispatchOutcome,
   DispatchRequest,
@@ -39,6 +40,10 @@ export interface Bridge {
   logLevel(): Promise<LogLevel>;
   /** Stores the level; it applies at once. */
   setLogLevel(level: LogLevel): Promise<LogLevel>;
+  /** Whether found updates install by themselves, and the last automatic attempt. */
+  autoUpdate(): Promise<AutoUpdate>;
+  /** Stores the automatic-update setting. */
+  setAutoUpdate(enabled: boolean): Promise<AutoUpdate>;
   /** Shows the log folder in the file manager; the demo has none. */
   openLogFolder(): Promise<void>;
   /** Tells the native side the language in effect for its own texts. */

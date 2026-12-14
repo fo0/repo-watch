@@ -145,6 +145,15 @@ pub fn toggle(app: &tauri::AppHandle) {
     toggle_at(app, anchor(app));
 }
 
+/// Whether the panel may be on screen, for work that must not interrupt the user (an
+/// automatic update): visible and not minimized, where a state the window cannot report
+/// counts as on screen.
+pub fn maybe_shown(app: &tauri::AppHandle) -> bool {
+    app.get_webview_window("main").is_some_and(|window| {
+        window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false)
+    })
+}
+
 fn toggle_at(app: &tauri::AppHandle, icon: Option<Rect>) {
     let visible = app.get_webview_window("main").is_some_and(|window| {
         window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(false)
