@@ -99,9 +99,12 @@
         <Icon name="refresh" size={14} />{m().updates.check}
       </button>{/if}
   </div>
+  <!-- The input repeats the label's tooltip: only its own title becomes the
+       switch's accessible description. -->
   <label class="update-auto" title={m().updates.autoHint}>
     <input
       type="checkbox"
+      title={m().updates.autoHint}
       checked={autoUpdate.value}
       onchange={(event) => {
         autoUpdate.stage(event.currentTarget.checked);
