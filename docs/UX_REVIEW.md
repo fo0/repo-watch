@@ -65,7 +65,7 @@ Playwright specs (`tests/<name>.spec.ts`) run against the browser demo and, wher
 | Starts and locks       | `launch`, `start-comfort`, `start-result`, `start-locks`, `start-reasons`, `uncertain-help`, `uncertain-release`, `reconnect-locks`, `input-note` |
 | Keyboard and focus     | `shortcuts`, `settings`, `favorite-undo`, `account-menu`, `focus-keep`                                                                            |
 | Notices and refresh    | `notices`, `panel-actions`, `refresh-recovery`                                                                                                    |
-| Accounts (native mock) | `account-menu`, `onboarding`, `account-selection`, `account-disconnect`, `native`, `token-permissions`                                            |
+| Accounts (native mock) | `account-menu-native`, `onboarding`, `account-selection`, `account-disconnect`, `native`, `token-permissions`                                     |
 | Sign-in                | `local-auth*`, `browser-auth`, `demo-connection`                                                                                                  |
 | Settings               | `settings`, `settings-save`, `startup`, `theme`                                                                                                   |
 | Updates (native mock)  | `update-install`, `native`                                                                                                                        |
