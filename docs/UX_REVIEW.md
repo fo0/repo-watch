@@ -34,7 +34,7 @@ Binding rules: [owner UX rules](../agent_docs/ux_rules.md). This page lists the 
 
 **Keyboard** — **F5** / **Ctrl+R** refresh (never a webview reload), **Ctrl+1/2/3** toggle **Repositories**, **Verlauf**, **Favoriten**, **/** or **Ctrl+F** (which also selects the query) focuses the search, **↓** in the search moves focus to the first result (a live run, favorite, repository row or Verlauf run) and **↓** / **↑** on a result to the next or previous one in page order (**↑** on the first returns to the search), **Ctrl+,** opens **Einstellungen**; refresh, section, **Ctrl+F** and settings keys also work from the search field, whose **Tastenkürzel** hint lists them. **Esc** order: open menu or dialog, then the search (clear, then leave), then a maximized page. Dialogs trap Tab and own the keyboard; closing returns focus to the opener (a chained dialog to the first opener). A start result takes focus when it appears.
 
-**Starts** — a disabled start button names its one reason in the tooltip and accessible description: **Kein manueller Start**, **Kein Schreibzugriff auf dieses Repository**, **Offline – Starts sind deaktiviert**, **Zugriff verweigert – Starts sind deaktiviert**, **Start läuft …**, **Startstatus ungeklärt – prüfe die Runs auf GitHub**. A running start locks only its own target. An uncertain start stays locked across reopen and restart; its help opens on hover, focus or touch and closes with Escape or an outside click without enabling a start. Only **Sperre aufheben…** with the confirmation **Ich habe die Runs auf GitHub geprüft – Sperre aufheben** releases exactly the lock shown, and releasing never starts anything. Saving a template during a dispatch, or Enter in a template name, never starts another run.
+**Starts** — a disabled start button names its one reason in the tooltip and accessible description: **Kein manueller Start**, **Kein Schreibzugriff auf dieses Repository**, **Offline – Starts sind deaktiviert**, **Zugriff verweigert – Starts sind deaktiviert**, **Start läuft …**, **Startstatus ungeklärt – prüfe die Runs auf GitHub**. A running start locks only its own target. An uncertain start stays locked across reopen and restart; its help opens on hover, focus or touch and closes with Escape or an outside click without enabling a start. Only **Sperre aufheben…** with the confirmation **Ich habe die Runs auf GitHub geprüft – Sperre aufheben** releases exactly the lock shown, and releasing never starts anything. Saving a template during a dispatch, or Enter in a template name, never starts another run. The start dialog preselects the ref of the workflow's last accepted start on this device; an open run of the chosen workflow on the chosen ref reads **Läuft bereits · #N** with **Im Verlauf anzeigen** and never disables the start.
 
 **Notices** — plain success notices close after 3 s, hovered or not. A notice with an action keeps its own timeout (**Rückgängig** 8 s, **Im Verlauf anzeigen** 3 s) and pauses while hovered or focused; window blur or a hidden window ends the pause. While a dialog is open no notice closes; the timeout restarts in full afterwards. Warnings and errors stay until closed. The update banner has no timeout; **Hinweis schließen** hides it for that version.
 
@@ -55,20 +55,20 @@ Binding rules: [owner UX rules](../agent_docs/ux_rules.md). This page lists the 
 
 Playwright specs (`tests/<name>.spec.ts`) run against the browser demo and, where noted, a labelled native IPC mock (`tests/support/tauriMock.ts`). The mocks perform no real authorization, download or installation.
 
-| Area                   | Specs                                                                                                                            |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| Layout at 360/480 px   | `panel`, `repositories`, `run-actions`, `uncertain-help`, `demo-connection`, `templates`                                         |
-| Overview, maximize     | `overview`, `overview-caps`, `overview-visuals`                                                                                  |
-| Repositories           | `repositories`, `repo-menu`, `repository-access`                                                                                 |
-| Favorites              | `templates`, `favorite-start`, `favorite-undo`, `launch-names`                                                                   |
-| Verlauf                | `activity`, `run-actions`, `forced-colors`                                                                                       |
-| Starts and locks       | `launch`, `start-result`, `start-locks`, `start-reasons`, `uncertain-help`, `uncertain-release`, `reconnect-locks`, `input-note` |
-| Keyboard and focus     | `shortcuts`, `settings`, `favorite-undo`, `account-menu`, `focus-keep`                                                           |
-| Notices and refresh    | `notices`, `panel-actions`, `refresh-recovery`                                                                                   |
-| Accounts (native mock) | `account-menu`, `onboarding`, `account-selection`, `account-disconnect`, `native`, `token-permissions`                           |
-| Sign-in                | `local-auth*`, `browser-auth`, `demo-connection`                                                                                 |
-| Settings               | `settings`, `settings-save`, `startup`, `theme`                                                                                  |
-| Updates (native mock)  | `update-install`, `native`                                                                                                       |
+| Area                   | Specs                                                                                                                                             |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout at 360/480 px   | `panel`, `repositories`, `run-actions`, `uncertain-help`, `demo-connection`, `templates`                                                          |
+| Overview, maximize     | `overview`, `overview-caps`, `overview-visuals`                                                                                                   |
+| Repositories           | `repositories`, `repo-menu`, `repository-access`                                                                                                  |
+| Favorites              | `templates`, `favorite-start`, `favorite-undo`, `launch-names`                                                                                    |
+| Verlauf                | `activity`, `run-actions`, `forced-colors`                                                                                                        |
+| Starts and locks       | `launch`, `start-comfort`, `start-result`, `start-locks`, `start-reasons`, `uncertain-help`, `uncertain-release`, `reconnect-locks`, `input-note` |
+| Keyboard and focus     | `shortcuts`, `settings`, `favorite-undo`, `account-menu`, `focus-keep`                                                                            |
+| Notices and refresh    | `notices`, `panel-actions`, `refresh-recovery`                                                                                                    |
+| Accounts (native mock) | `account-menu`, `onboarding`, `account-selection`, `account-disconnect`, `native`, `token-permissions`                                            |
+| Sign-in                | `local-auth*`, `browser-auth`, `demo-connection`                                                                                                  |
+| Settings               | `settings`, `settings-save`, `startup`, `theme`                                                                                                   |
+| Updates (native mock)  | `update-install`, `native`                                                                                                                        |
 
 Unit tests (`src/lib/*.test.ts`) cover the model, run lists, formatting, account selection, the panel controller, the page state (`view`), starts and start reasons, favorites, notices, shortcut and menu keys, the demo, the run-link parser (`fixtures/run-links.json`) and repository link check, the IPC contract, the automatic repository rule (`autoRepos`), staged autostart (`autostart`), the update flow and changelog summary (`updates`), the theme preference and the design tokens.
 

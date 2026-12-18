@@ -8,6 +8,7 @@ import {
   historyRuns,
   HISTORY_LIMIT,
   isActive,
+  openRunFor,
   recentRuns,
   recentSummary,
   repositoryStatus,
@@ -340,5 +341,42 @@ describe('run strip', () => {
         ]),
       ).toBe('Last 3 runs: 1 succeeded, 2 running');
     });
+  });
+});
+
+describe('open run for a start target', () => {
+  const base: Run = {
+    id: 1,
+    repoId: 'repo',
+    workflowId: 7,
+    name: 'Release',
+    branch: 'main',
+    status: 'in_progress',
+    conclusion: null,
+    createdAt: '2026-12-01T10:00:00Z',
+    updatedAt: '2026-12-01T10:01:00Z',
+    htmlUrl: '',
+  };
+  const target = { repoId: 'repo', workflowId: 7, ref: 'main' };
+
+  it('finds the newest open run of the workflow on the same ref', () => {
+    const runs: Run[] = [
+      base,
+      { ...base, id: 2, status: 'queued', createdAt: '2026-12-01T11:00:00Z' },
+      { ...base, id: 3, createdAt: '2026-12-01T09:00:00Z' },
+    ];
+    expect(openRunFor(runs, target)?.id).toBe(2);
+  });
+
+  it('ignores finished and stuck runs, other refs, workflows and repositories', () => {
+    const runs: Run[] = [
+      { ...base, id: 2, status: 'completed', conclusion: 'success' },
+      { ...base, id: 3, status: 'stuck' },
+      { ...base, id: 4, branch: 'develop' },
+      { ...base, id: 5, workflowId: 8 },
+      { ...base, id: 6, repoId: 'other' },
+    ];
+    expect(openRunFor(runs, target)).toBeUndefined();
+    expect(openRunFor(runs, { ...target, ref: 'develop' })?.id).toBe(4);
   });
 });

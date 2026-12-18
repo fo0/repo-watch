@@ -4,7 +4,7 @@
   import RunLink from './RunLink.svelte';
   import { m } from './i18n/index.svelte';
   import { safeGitHubUrl } from './safeGitHubUrl';
-  import type { DispatchOutcome, UncertainStart } from './types';
+  import type { DispatchOutcome, Run, UncertainStart } from './types';
 
   let {
     outcome,
@@ -17,6 +17,7 @@
     checking,
     releasable,
     claim,
+    openRun,
     releasing,
     onCheckStatus,
     onRelease,
@@ -38,6 +39,8 @@
     releasable: boolean;
     /** The claim the confirmation holds on to when it opens (untimed for a session lock). */
     claim?: UncertainStart | undefined;
+    /** An open run of the chosen workflow on the chosen ref, shown without a result. */
+    openRun?: Run | null | undefined;
     releasing: boolean;
     onCheckStatus: () => void;
     onRelease: (claim?: UncertainStart) => Promise<void>;
@@ -139,4 +142,16 @@
       <p>{m().dispatch.uncertain.locked}</p>
       {@render checkStatus()}
     </div>
+  </div>
+{:else if openRun && !error}{@const runId = openRun.id}
+  <div class="alert subtle" role="status">
+    <Icon name="activity" size={16} /><span>
+      {m().dispatch.dialog.alreadyRunning(runId)}
+    </span><button
+      type="button"
+      class="text-button"
+      onclick={() => onShowRun(runId)}
+    >
+      {m().dispatch.outcome.showInHistory}<Icon name="arrow" size={13} />
+    </button>
   </div>{/if}

@@ -16,6 +16,8 @@ export const dispatch: typeof German = {
     liveNote: 'Real GitHub workflow start · check account and target',
     completeFavorite:
       'Fill in the required fields and save the workflow as a favorite.',
+    /** An open run of the chosen workflow on the chosen branch or tag. */
+    alreadyRunning: (id: number) => `Already running · #${id}`,
     alreadyStarted: 'Already started – reopen the dialog to start again',
     savingFavorite: 'Saving favorite…',
     chooseTarget: 'Choose a repository and workflow.',

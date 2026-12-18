@@ -29,6 +29,7 @@
   import { accountLabel, errorMessage } from './format';
   import { m } from './i18n/index.svelte';
   import { RequestEpoch, targetKey } from './model';
+  import { openRunFor } from './runs';
   import { blockedReason, startReason } from './startReason';
   import type { Panel } from './panel.svelte';
   import type { DispatchOutcome as Outcome, UncertainStart } from './types';
@@ -105,6 +106,10 @@
   );
   const shownError = $derived(
     error || (followed && 'error' in followed ? followed.error : ''),
+  );
+  /** An open run of this workflow on this ref, until a start of its own runs. */
+  const openRun = $derived(
+    snapshot && !starting ? openRunFor(snapshot.runs, target) : undefined,
   );
   /** One reason why the start button is off, the most basic cause first. */
   const reason = $derived(
@@ -266,6 +271,7 @@
         checking={panel.refreshing}
         releasable={!!claim}
         {claim}
+        {openRun}
         releasing={panel.starts.isReleasing(target)}
         onCheckStatus={checkStatus}
         onRelease={release}
