@@ -65,8 +65,6 @@ export class Starts {
   #panel: Panel;
   #bridge: Bridge;
   #seq = 0;
-  /** A start changed state (a run, a claim) the snapshot does not show yet. */
-  #stale = false;
 
   constructor(panel: Panel, bridge: Bridge) {
     this.#panel = panel;
@@ -221,16 +219,15 @@ export class Starts {
     // uncertain. The start dialog preselects it for the workflow next time.
     if ('outcome' in result && result.outcome.state === 'accepted')
       rememberRef(payload);
-    // The snapshot then shows the new run or the persisted claim; even a
-    // rejected or failed start can leave a claim the service could not remove.
-    this.#stale = true;
     // Record the result before freeing the target, so a watching dialog
     // never sees a free target without its result.
     this.settled = new Map(this.settled).set(key, { seq, result });
     const rest = new Map(this.running);
     rest.delete(key);
     this.running = rest;
-    if (!this.any && this.#stale) await this.#catchUp();
+    // The snapshot then shows the new run or the persisted claim; even a
+    // rejected or failed start can leave a claim the service could not remove.
+    if (!this.any) await this.#catchUp();
     return this.#settle(result, payload, options);
   }
 
@@ -251,7 +248,6 @@ export class Starts {
    */
   async #catchUp() {
     const panel = this.#panel;
-    this.#stale = false;
     // A running mutation answers with a fresh snapshot of its own; a read
     // now would only cancel it.
     if (panel.mutating) return;
