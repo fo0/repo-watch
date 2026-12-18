@@ -97,6 +97,10 @@ test.describe('an English system', () => {
     await expectEnglish(page);
     await openApp(page, 'Settings');
     await expect(languageRadio(page, 'System')).toBeChecked();
+    // The detected language in the tooltip also reaches screen readers.
+    await expect(languageRadio(page, 'System')).toHaveAccessibleDescription(
+      'System language: English',
+    );
     await expect(
       dialog(page).getByRole('heading', { name: 'Language', exact: true }),
     ).toBeVisible();

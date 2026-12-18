@@ -164,6 +164,10 @@ test('the browser demo keeps the setting in its own storage', async ({
   };
   await open();
   await expect(toggle(page)).toBeChecked();
+  // The tooltip's detail reaches screen readers as the switch's description.
+  await expect(toggle(page)).toHaveAccessibleDescription(
+    'Installiert gefundene Updates still, sobald RepoWatch nicht benutzt wird, und startet im Tray neu.',
+  );
   await toggle(page).uncheck();
   await dialog(page)
     .getByRole('button', { name: 'Abbrechen', exact: true })

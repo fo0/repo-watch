@@ -42,9 +42,12 @@
     aria-labelledby="language-heading"
   >
     {#each options as option (option.value)}
+      <!-- The input repeats the label's tooltip: only its own title becomes
+           the radio's accessible description. -->
       <label class="theme-option" title={option.title}>
         <input
           type="radio"
+          title={option.title}
           name="language-preference"
           value={option.value}
           checked={value === option.value}
