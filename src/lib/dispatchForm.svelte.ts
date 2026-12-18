@@ -1,5 +1,6 @@
 import type { DispatchSeed } from './DispatchDialog.svelte';
 import { m } from './i18n/index.svelte';
+import { lastRef } from './lastRefs';
 import { defaultInputs, inputProblem, validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import type { DispatchRequest, DispatchTarget, InputValue, Pin } from './types';
@@ -18,6 +19,8 @@ export class DispatchForm {
   /** The legacy `Pin.quickStart` the edited favorite had; saved unchanged. */
   #pinQuickStart = false;
   editingPinId = $state<string | null>(null);
+  /** A heart favorite completed here keeps the default configuration. */
+  #lastRefs = true;
   #panel: Panel;
   #onRetarget: () => void;
 
@@ -53,6 +56,7 @@ export class DispatchForm {
   constructor(panel: Panel, seed: DispatchSeed, onRetarget: () => void) {
     this.#panel = panel;
     this.#onRetarget = onRetarget;
+    this.#lastRefs = seed.favorite !== 'add';
     const { pin, workflow } = seed;
     const repos = panel.repos;
     this.selectRepo(
@@ -82,7 +86,19 @@ export class DispatchForm {
     this.editingPinId = null;
     const workflow = this.workflows.find((item) => item.id === value);
     this.inputs = workflow ? defaultInputs(workflow) : {};
-    this.ref = this.repo?.defaultBranch ?? 'main';
+    // The ref of this workflow's last start here, while the workflow still lists it.
+    const last =
+      workflow &&
+      this.#lastRefs &&
+      lastRef({
+        accountId: this.repo?.accountId ?? '',
+        repoId: this.repoId,
+        workflowId: value,
+      });
+    this.ref =
+      last && workflow.refs.includes(last)
+        ? last
+        : (this.repo?.defaultBranch ?? 'main');
     if (workflow && !workflow.refs.includes(this.ref))
       this.ref = workflow.refs[0] ?? '';
     this.pinLabel = workflow?.name ?? '';

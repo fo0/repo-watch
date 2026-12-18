@@ -1,6 +1,7 @@
 import type { Bridge } from './demo';
 import { errorMessage } from './format';
 import { m } from './i18n/index.svelte';
+import { rememberRef } from './lastRefs';
 import { targetKey, validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import {
@@ -216,6 +217,10 @@ export class Starts {
       this.#lock(payload);
       result = { error: errorMessage(cause) };
     }
+    // Outside the try: recording the ref never turns an accepted start
+    // uncertain. The start dialog preselects it for the workflow next time.
+    if ('outcome' in result && result.outcome.state === 'accepted')
+      rememberRef(payload);
     // The snapshot then shows the new run or the persisted claim; even a
     // rejected or failed start can leave a claim the service could not remove.
     this.#stale = true;
