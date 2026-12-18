@@ -195,6 +195,27 @@ export function visibleRuns(
     );
 }
 
+/**
+ * The newest open run of a start target's workflow on its branch or tag: a
+ * second start would run the same workflow twice.
+ */
+export function openRunFor(
+  runs: readonly Run[],
+  target: { repoId: string; workflowId: number; ref: string },
+): Run | undefined {
+  let newest: Run | undefined;
+  for (const run of runs)
+    if (
+      isActive(run) &&
+      run.repoId === target.repoId &&
+      run.workflowId === target.workflowId &&
+      run.branch === target.ref &&
+      (!newest || Date.parse(run.createdAt) > Date.parse(newest.createdAt))
+    )
+      newest = run;
+  return newest;
+}
+
 /** Run time as `m:ss min` (the same in every language), e.g. `0:42 min`. */
 export function duration(run: Run): string {
   const seconds = Math.max(

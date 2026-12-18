@@ -15,6 +15,8 @@ export const dispatch = {
     liveNote: 'Echter GitHub-Workflow-Start · Konto und Ziel prüfen',
     completeFavorite:
       'Ergänze die benötigten Angaben und speichere den Workflow als Favorit.',
+    /** An open run of the chosen workflow on the chosen branch or tag. */
+    alreadyRunning: (id: number) => `Läuft bereits · #${id}`,
     alreadyStarted:
       'Bereits gestartet – öffne den Dialog erneut für einen weiteren Start',
     savingFavorite: 'Favorit wird gespeichert …',
