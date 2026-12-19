@@ -39,11 +39,12 @@
     !event.shiftKey;
 
   /**
-   * ArrowDown in the field moves focus to the first result, so a search
-   * continues on the keyboard; without a result the caret stays.
+   * ArrowDown or Enter in the field moves focus to the first result, so a
+   * search continues on the keyboard; without a result the caret stays.
    */
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== 'ArrowDown' || !plain(event)) return;
+    const key = event.key;
+    if ((key !== 'ArrowDown' && key !== 'Enter') || !plain(event)) return;
     const first = document.querySelector<HTMLElement>(RESULT);
     if (!first) return;
     event.preventDefault();

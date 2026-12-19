@@ -147,6 +147,25 @@ test('ArrowDown in the search moves focus to the first result', async ({
   ]);
 });
 
+test('Enter in the search moves focus to the first result without opening it', async ({
+  page,
+}) => {
+  const search = page.getByLabel('Übersicht durchsuchen');
+  await search.fill('sandbox');
+  await expect(page.locator('.repository-card')).toHaveCount(1);
+  await search.press('Enter');
+  const toggle = page
+    .getByRole('region', { name: 'team-demo/sandbox-demo', exact: true })
+    .locator('.repository-toggle');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  // Without a result the caret stays in the field and the key is not taken.
+  await search.fill('unmatched-query');
+  await search.press('Enter');
+  await expect(search).toBeFocused();
+  expect(await prevented(page)).toEqual(['Enter']);
+});
+
 test('ArrowDown and ArrowUp move between the results in page order', async ({
   page,
 }) => {
