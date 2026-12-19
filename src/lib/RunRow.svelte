@@ -134,6 +134,11 @@
         <span>{text.account}</span><strong>{account}</strong>
       </div>
       <div class="run-fact">
+        <span>{m().common.moment.started}</span><strong>
+          {dayTime(run.createdAt, now)}{demo ? m().common.demoTime : ''}
+        </strong>
+      </div>
+      <div class="run-fact">
         <span>{text.updated}</span><strong>
           {dayTime(run.updatedAt, now)}{demo ? m().common.demoTime : ''}
         </strong>

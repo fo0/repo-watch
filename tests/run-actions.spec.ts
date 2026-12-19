@@ -185,3 +185,19 @@ for (const width of [360, 480]) {
     });
   });
 }
+
+test('the details show when the run started beside its last update', async ({
+  page,
+}) => {
+  await openNativeActivity(page);
+  const finished = row(page, 8405);
+  await finished.locator('.run-button').click();
+  const facts = finished.locator('.run-fact');
+  // Started 125 min and finished 120 min before 09:00 UTC, the same day.
+  await expect(facts).toHaveText([
+    /^Konto\s*\S/,
+    /^Gestartet\s*06:55$/,
+    /^Aktualisiert\s*07:00$/,
+    /^Status\s*Erfolgreich$/,
+  ]);
+});
