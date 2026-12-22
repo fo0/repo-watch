@@ -109,7 +109,7 @@ fn a_start_asks_before_it_leaves_out_a_default_an_older_ref_does_not_declare() {
     assert_eq!(asked.left_out, ["channel", "publish", "retries"]);
     assert_eq!(
         asked.message,
-        "„v1“ kennt diese Eingaben nicht: channel, publish, retries. Es wurde nichts gestartet."
+        "„v1“ kennt diese Eingaben nicht: „channel“, „publish“, „retries“. Es wurde nichts gestartet."
     );
     assert_nothing_started(&h);
     // Without all of them confirmed it asks again, naming every one.
@@ -142,14 +142,14 @@ fn the_question_names_a_single_input_in_both_languages() {
     let asked = start_older(&mut h, "start-1", &inputs, &[]);
     assert_eq!(
         asked.message,
-        "„v1“ kennt diese Eingabe nicht: publish. Es wurde nichts gestartet."
+        "„v1“ kennt diese Eingabe nicht: „publish“. Es wurde nichts gestartet."
     );
     let english = crate::i18n::with_locale(crate::i18n::Locale::En, || {
         start_older(&mut h, "start-2", &inputs, &[]).message
     });
     assert_eq!(
         english,
-        "“v1” does not know this input: publish. Nothing was started."
+        "“v1” does not know this input: “publish”. Nothing was started."
     );
 }
 
@@ -158,7 +158,7 @@ fn a_message_names_an_input_with_the_label_its_field_shows() {
     let mut h = with_an_older_ref("older-ref-label");
     let long = "x".repeat(80);
     let source = format!(
-        "on:\n  workflow_dispatch:\n    inputs:\n      dry_run: {{type: boolean, default: true, description: Only simulate}}\n      level: {{type: number, default: 2, description: '{long}'}}\n      plain: {{type: string, default: x, description: ' '}}\n"
+        "on:\n  workflow_dispatch:\n    inputs:\n      dry_run: {{type: boolean, default: true, description: 'Only simulate, publish nothing'}}\n      level: {{type: number, default: 2, description: '{long}'}}\n      plain: {{type: string, default: x, description: ' '}}\n"
     );
     h.remote().workflow_source = Some(source.leak());
     let inputs = [
@@ -172,14 +172,14 @@ fn a_message_names_an_input_with_the_label_its_field_shows() {
     assert_eq!(
         asked.message,
         format!(
-            "„v1“ kennt diese Eingaben nicht: Only simulate, {}…, plain. Es wurde nichts gestartet.",
+            "„v1“ kennt diese Eingaben nicht: „Only simulate, publish nothing“, „{}…“, „plain“. Es wurde nichts gestartet.",
             "x".repeat(64)
         )
     );
     let refused = start_older(&mut h, "start-2", &[("dry_run", false.into())], &[]);
     assert_eq!(
         refused.message,
-        "Der Workflow auf „v1“ kennt die Eingabe „Only simulate“ nicht."
+        "Der Workflow auf „v1“ kennt die Eingabe „Only simulate, publish nothing“ nicht."
     );
     assert_nothing_started(&h);
 }

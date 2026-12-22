@@ -73,8 +73,12 @@ fn for_ref(
 /// The question whether to start without these inputs: a start cannot be taken back, and the
 /// older workflow may do what e.g. a ticked `dry_run` would have prevented.
 fn ask_to_leave_out(git_ref: &str, inputs: Vec<InputSpec>) -> DispatchOutcome {
-    let list = inputs.iter().map(labelled).collect::<Vec<_>>();
-    let list = list.join(", ");
+    // In quotes: a label is a description and may hold commas itself.
+    let quoted = |input| {
+        let label = labelled(input);
+        trf!("„{label}“", "“{label}”")
+    };
+    let list = inputs.iter().map(quoted).collect::<Vec<_>>().join(", ");
     let message = if inputs.len() == 1 {
         trf!(
             "„{git_ref}“ kennt diese Eingabe nicht: {list}. Es wurde nichts gestartet.",

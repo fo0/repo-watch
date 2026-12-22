@@ -19,7 +19,7 @@ test('the dialog asks and starts the form as it is now without the input', async
   await expect(outcome).toBeFocused();
   await expect(outcome).toContainText('Noch nicht gestartet');
   await expect(outcome).toContainText(
-    '„develop“ kennt nicht: Dry run. Es wurde nichts gestartet.',
+    '„develop“ kennt nicht: „Dry run“. Es wurde nichts gestartet.',
   );
   const without = outcome.getByRole('button', { name: WITHOUT });
   await dialog.getByLabel('Version', { exact: true }).fill('2.0.0');
@@ -127,7 +127,7 @@ test('the direct start of a favorite asks in the banner; one press sends once', 
   await templateCard(page, 'Windows build').locator('.pin-start').click();
   const question = page
     .getByRole('status')
-    .filter({ hasText: /Windows build: „develop“ kennt nicht: Dry run/ });
+    .filter({ hasText: /Windows build: „develop“ kennt nicht: „Dry run“/ });
   const without = question.getByRole('button', { name: WITHOUT });
   await expect(without).toBeVisible();
   expect(await requests(page)).toHaveLength(1);
