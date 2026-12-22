@@ -113,8 +113,9 @@ export class Favorites {
 
   /**
    * Removes at once and offers „Rückgängig“ for a few seconds. Focus on the
-   * removed card moves to the next card, else to the favorites section; on the
-   * heart of a repository that leaves with it, to the next repository.
+   * removed card moves to the next card, else to the favorites section; on a
+   * heart that goes with its repository's workflows, to the repository's row
+   * while a search still lists it, else to the next one.
    */
   remove = async (pinId: string) => {
     const pin = this.#panel.snapshot?.pins.find((item) => item.id === pinId);
@@ -135,7 +136,8 @@ export class Favorites {
     if (!(owned || row) || done === null) return;
     await tick();
     if (!focusLost()) return;
-    if (row) return (rowToggle(nextRow) ?? landing())?.focus();
+    if (row)
+      return (rowToggle(row) ?? rowToggle(nextRow) ?? landing())?.focus();
     if (this.#panel.snapshot?.pins.some((item) => item.id === pinId))
       return enabled(pinCard(pinId), '[data-pin-remove]')?.focus();
     for (const id of neighbours) {
