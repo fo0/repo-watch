@@ -22,6 +22,20 @@ enum FileError {
     Content(String),
 }
 
+/// GitHub's definite answer (a 4xx such as 404) makes a workflow not startable; any other
+/// failure is passed on, so the known metadata stays and is retried.
+fn not_there(error: ScopeError) -> Result<Option<ParsedWorkflow>, ScopeError> {
+    match error {
+        ScopeError::Denied(_) => Ok(None),
+        ScopeError::Transient(Cause::Http(status))
+            if status < 500 && !matches!(status, 408 | 429) =>
+        {
+            Ok(None)
+        }
+        error => Err(error),
+    }
+}
+
 /// Shown with an environment input whose listing exceeded the page budget.
 fn environments_unavailable() -> &'static str {
     tr(
@@ -33,7 +47,8 @@ fn environments_unavailable() -> &'static str {
 impl<T: Transport> LiveStore<T> {
     /// The workflow as its file on the default branch declares it, environment inputs with
     /// their choices. Fail closed: without a usable file it is `None`, not startable, while
-    /// its activity remains available; `unusable` then takes the reason under its path.
+    /// its activity remains available; `unusable` then takes the reason under its path. A
+    /// read that only failed for now is the scope's error: it says nothing about the file.
     pub(super) fn declared(
         &self,
         repo: &Repo,
@@ -47,7 +62,9 @@ impl<T: Transport> LiveStore<T> {
                 unusable.insert(path.to_owned(), reason);
                 return Ok(None);
             }
-            Err(_) => return Ok(None),
+            // An address RepoWatch never requests stays refused, too.
+            Err(FileError::NoFile | FileError::Read(ApiError::Policy(_))) => return Ok(None),
+            Err(FileError::Read(error)) => return not_there(error.into()),
         };
         if !parsed
             .inputs
@@ -76,7 +93,7 @@ impl<T: Transport> LiveStore<T> {
             Err(ScopeError::Transient(Cause::Truncated)) => {
                 (vec![], Some(environments_unavailable().to_string()))
             }
-            Err(_) => return Ok(None),
+            Err(error) => return not_there(error),
         };
         for input in &mut parsed.inputs {
             if input.r#type == InputType::Environment {

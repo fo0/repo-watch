@@ -198,8 +198,12 @@ impl<T: Transport> LiveStore<T> {
                     }
                     Err(error) => {
                         self.schedule.metadata_read(&repo.id, Some(&error), now);
+                        let transient = matches!(error, ScopeError::Transient(_));
                         self.scope_failed(&mut issues, repo, error, now);
-                        continue;
+                        // Metadata that failed only for now stays known; the runs stay live.
+                        if !transient {
+                            continue;
+                        }
                     }
                 }
             }
@@ -221,7 +225,7 @@ impl<T: Transport> LiveStore<T> {
                 idle_seconds: self.refresh_seconds,
             },
         );
-        // Held repositories (account unusable, access denied, metadata failed) keep their runs.
+        // Held repositories (account unusable, access denied) keep their runs.
         let eligible_ids: BTreeSet<_> = eligible.iter().map(|r| r.id.as_str()).collect();
         runs.extend(
             self.data
@@ -290,10 +294,17 @@ impl<T: Transport> LiveStore<T> {
             issues.blocked.insert(repo.account_id.clone());
             self.schedule.hold(&repo.account_id, error.clone(), now);
         }
+        let name = Some(format!("{}/{}", repo.owner, repo.name));
+        // Metadata and runs may fail alike in one refresh: the repository is named once.
+        let known =
+            |failure: &Failure| failure.account_id == repo.account_id && failure.repo == name;
+        if matches!(error, ScopeError::Transient(_)) && issues.failures.iter().any(known) {
+            return;
+        }
         issues.failures.push(Failure {
             account_id: repo.account_id.clone(),
             login: self.login(&repo.account_id),
-            repo: Some(format!("{}/{}", repo.owner, repo.name)),
+            repo: name,
             error,
         });
     }

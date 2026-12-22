@@ -1,5 +1,6 @@
 //! What the engine makes of a workflow file: its inputs, one it cannot parse or read.
 use super::harness::*;
+use crate::live::schedule::{METADATA_SECONDS, RETRY_SECONDS};
 use crate::live::*;
 
 #[test]
@@ -48,4 +49,79 @@ fn an_unusable_file_is_not_startable_and_its_reason_is_logged_once_per_change() 
     // Usable again, then broken as before: a change, so it is logged again.
     assert!(log.lines(&repo, BTreeMap::new()).is_empty());
     assert_eq!(log.lines(&repo, reason(anchors)).len(), 1);
+}
+
+const ENVIRONMENT_INPUT: &str =
+    "on:\n  workflow_dispatch:\n    inputs:\n      target: {type: environment}\n";
+
+#[test]
+fn a_transient_failure_keeps_the_known_workflow_and_live_runs_and_is_retried_soon() {
+    for (name, contents, environments) in
+        [("file", Some(502), None), ("environments", None, Some(503))]
+    {
+        let mut remote = Remote::new();
+        remote.workflow_source = Some(ENVIRONMENT_INPUT);
+        remote.environments = vec!["production".into()];
+        let mut h = Harness::new(name, remote, &["github-1"]);
+        h.load(&["github-1:1"]);
+        let known = h.live.data.workflows.clone();
+        assert!(known[0].dispatch);
+        advance(METADATA_SECONDS);
+        h.remote().contents_status = contents;
+        h.remote().environments_status = environments;
+        h.remote().runs.insert(1, vec![run(1, 40, "in_progress")]);
+        let failed = h.live.refresh();
+        assert_eq!(failed.workflows, known, "{name}");
+        assert!(failed.runs.iter().any(|run| run.id == 40), "{name}");
+        // Named like any other failing scope, once.
+        assert!(failed.stale);
+        let message = failed.message.unwrap();
+        assert!(
+            message.contains("bei fixture-owner/fixture-1."),
+            "{message}"
+        );
+        // The retry waits a minute, not the whole metadata interval.
+        h.remote().contents_status = None;
+        h.remote().environments_status = None;
+        let reads = h.remote().count("github-1", "/contents/");
+        advance(RETRY_SECONDS - 1);
+        assert!(!h.live.refresh().stale);
+        assert_eq!(h.remote().count("github-1", "/contents/"), reads);
+        advance(1);
+        h.live.refresh();
+        assert_eq!(h.remote().count("github-1", "/contents/"), reads + 1);
+    }
+}
+
+#[test]
+fn metadata_and_runs_failing_together_name_the_repository_once() {
+    let mut h = Harness::new("both", Remote::new(), &["github-1"]);
+    h.load(&["github-1:1"]);
+    advance(METADATA_SECONDS);
+    h.remote().contents_status = Some(502);
+    h.remote().runs_status.insert(1, 502);
+    let message = h.live.refresh().message.unwrap();
+    assert!(message.contains("502"), "{message}");
+    assert!(!message.contains("weitere"), "{message}");
+}
+
+#[test]
+fn a_definite_answer_makes_the_workflow_not_startable_and_leaves_the_account_fresh() {
+    for (name, contents, environments) in [
+        ("gone", Some(404), None),
+        ("blocked", Some(451), None),
+        ("no-environments", None, Some(403)),
+    ] {
+        let mut remote = Remote::new();
+        remote.workflow_source = Some(ENVIRONMENT_INPUT);
+        let mut h = Harness::new(name, remote, &["github-1"]);
+        h.load(&["github-1:1"]);
+        assert!(h.live.data.workflows[0].dispatch);
+        advance(METADATA_SECONDS);
+        h.remote().contents_status = contents;
+        h.remote().environments_status = environments;
+        let snapshot = h.live.refresh();
+        assert!(!snapshot.workflows[0].dispatch, "{name}");
+        assert!(!snapshot.stale, "{name}: {:?}", snapshot.message);
+    }
 }

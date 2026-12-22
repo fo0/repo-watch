@@ -86,7 +86,11 @@ pub(super) struct Remote {
     pub(super) endless_workflows: bool,
     /// The workflow file on every known ref; `on: workflow_dispatch` without inputs if unset.
     pub(super) workflow_source: Option<&'static str>,
+    /// Status every workflow file read answers with.
+    pub(super) contents_status: Option<u16>,
     pub(super) environments: Vec<String>,
+    /// Status every environment listing answers with.
+    pub(super) environments_status: Option<u16>,
     /// Environment listings paginate without end, past the transport's page budget.
     pub(super) endless_environments: bool,
     pub(super) dispatches: VecDeque<Result<ApiResponse, TransportError>>,
@@ -154,6 +158,12 @@ impl Remote {
                     headers: BTreeMap::from([("Link".to_string(), next)]),
                     body: br#"{"workflows": []}"#.to_vec(),
                 })
+            }
+            ["environments"] if self.environments_status.is_some() => {
+                json(self.environments_status.unwrap(), serde_json::json!({}))
+            }
+            ["contents", ".github", "workflows", _] if self.contents_status.is_some() => {
+                json(self.contents_status.unwrap(), serde_json::json!({}))
             }
             ["environments"] if self.endless_environments => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
