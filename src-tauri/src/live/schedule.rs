@@ -85,6 +85,10 @@ impl Schedule {
         self.catalog
             .insert(account.to_owned(), now.saturating_add(delay));
     }
+    /// The account's listing is due on the next refresh.
+    pub(super) fn catalog_now(&mut self, account: &str) {
+        self.catalog.remove(account);
+    }
     /// What keeps the account's repositories from being current while the next listing waits.
     pub(super) fn catalog_failed(&self, account: &str) -> Option<&ScopeError> {
         self.unlisted.get(account)

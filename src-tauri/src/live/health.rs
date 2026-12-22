@@ -29,10 +29,10 @@ impl Failure {
     fn unauthorized(&self) -> bool {
         matches!(self.error, ScopeError::Unauthorized(_))
     }
-    /// Whether only this repository fails; an unauthorized answer concerns its whole account.
-    pub(super) fn only_of(&self, repo: &Repo) -> bool {
-        !self.unauthorized()
-            && self.account_id == repo.account_id
+    /// Whether a read of this repository failed, whatever that says about its account
+    /// (`ScopeError::account_wide`).
+    pub(super) fn met_at(&self, repo: &Repo) -> bool {
+        self.account_id == repo.account_id
             && self.repo.as_deref().and_then(|name| name.split_once('/'))
                 == Some((&repo.owner, &repo.name))
     }
@@ -49,7 +49,8 @@ impl Failure {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Health {
     /// Accounts showing their last known data, with the failures that keep them from
-    /// refreshing; none for an account loaded from the cache and not checked yet.
+    /// refreshing; none for one no answer settled yet: loaded from the cache and not checked, or
+    /// left by its only failing repository before GitHub ever answered it.
     failing: BTreeMap<String, Vec<Failure>>,
     /// Accounts whose last repository listing was cut at the page budget.
     truncated: BTreeSet<String>,
@@ -102,25 +103,32 @@ impl Health {
         }
     }
     /// Settles a changed selection: a repository that left it keeps its account stale no
-    /// longer. Without another failure the account is current as of GitHub's last answer; one
-    /// not checked yet stays so.
-    pub(super) fn selection_changed(&mut self, repos: &[Repo]) {
+    /// longer, unless what it met concerns the whole account. Without another failure the
+    /// account is current as of GitHub's last answer; one not checked yet stays so. Returns the
+    /// accounts left stale although no failed read of theirs is tried again: another request
+    /// has to settle them.
+    pub(super) fn selection_changed(&mut self, repos: &[Repo]) -> Vec<String> {
         let (answered, updated) = (&self.answered, &mut self.updated);
+        let mut unsettled = vec![];
+        let left = |failure: &Failure| {
+            repos
+                .iter()
+                .any(|repo| !repo.selected && failure.met_at(repo))
+        };
         self.failing.retain(|account, failures| {
-            if failures.is_empty() {
+            if !failures.iter().any(left) {
                 return true;
             }
-            failures.retain(|failure| {
-                !repos
-                    .iter()
-                    .any(|repo| !repo.selected && failure.only_of(repo))
-            });
+            failures.retain(|failure| failure.error.account_wide() || !left(failure));
             let at = answered.get(account).filter(|_| failures.is_empty());
             if let Some(at) = at {
                 updated.insert(account.clone(), at.clone());
+            } else if failures.iter().all(left) {
+                unsettled.push(account.clone());
             }
             at.is_none()
         });
+        unsettled
     }
     /// What keeps the given accounts from being current, in account order.
     pub(super) fn failures<'a>(
@@ -132,11 +140,13 @@ impl Health {
             .filter_map(|account| self.failing.get(&account.id))
             .flatten()
     }
-    /// Whether trying again soon may make an account current; an unauthorized one waits out
-    /// its hold.
+    /// Whether trying again soon may make an account current, also one nothing settled yet; an
+    /// unauthorized one waits out its hold.
     pub(super) fn retry(&self) -> bool {
         self.failing.values().any(|failures| {
-            failures.iter().any(Failure::may_pass) && !failures.iter().any(Failure::unauthorized)
+            failures.is_empty()
+                || failures.iter().any(Failure::may_pass)
+                    && !failures.iter().any(Failure::unauthorized)
         })
     }
     /// When the account last refreshed without a failure.

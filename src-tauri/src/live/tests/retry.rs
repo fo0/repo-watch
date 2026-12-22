@@ -1,6 +1,7 @@
 //! What failed is read again soon and reported until then, and nothing else is.
 use super::harness::*;
-use crate::live::schedule::RETRY_SECONDS;
+use crate::live::schedule::{METADATA_SECONDS, RETRY_SECONDS};
+use crate::live::*;
 
 /// github-1 lists `count` repositories, idle within a 30-minute interval once loaded.
 fn loaded(name: &str, count: u64) -> Harness {
@@ -64,4 +65,68 @@ fn an_outage_names_its_account_once_and_not_each_of_its_repositories() {
     h.remote().runs_status.extend([(2, 502), (3, 502)]);
     let message = h.live.refresh_now().message.unwrap();
     assert!(message.contains("fixture-2") && message.ends_with("(+1 weitere)"));
+}
+
+fn hide(live: &mut LiveStore<Fake>, number: u64) -> Snapshot {
+    let repo = format!("github-1:{number}");
+    live.set_repo_hidden("github-1".into(), repo, true).unwrap()
+}
+
+#[test]
+fn hiding_a_repository_hides_no_failure_of_its_whole_account() {
+    // Met while reading the runs, also of a repository whose workflows failed on their own.
+    for (status, workflows, message) in [
+        (0, None, "GitHub nicht erreichbar"),
+        (429, None, "GitHub-Limit erreicht"),
+        (429, Some(502), "GitHub-Limit erreicht"),
+    ] {
+        let mut h = loaded("retry-account-wide", 3);
+        h.remote().runs_status.insert(3, status);
+        if let Some(status) = workflows {
+            h.remote().workflows_status.insert(3, status);
+            advance(METADATA_SECONDS);
+        }
+        let failing = h.live.refresh_now();
+        assert!(failing.stale);
+        let snapshot = hide(&mut h.live, 3);
+        assert!(snapshot.account_states[0].stale);
+        assert_eq!(snapshot.message, failing.message);
+        assert!(snapshot.message.is_some_and(|text| text.contains(message)));
+        // Nothing of the hidden repository is tried again: the listing settles the account
+        // within a minute, and the idle repositories keep their interval.
+        assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+        h.remote().requests.clear();
+        advance(RETRY_SECONDS);
+        let snapshot = h.live.refresh();
+        assert!(!snapshot.stale, "{:?}", snapshot.message);
+        assert_eq!(h.remote().count("github-1", "/user/repos"), 1);
+        assert_eq!(h.remote().requests.len(), 1);
+        assert_eq!(h.live.worker_wait(), 1800);
+    }
+}
+
+#[test]
+fn an_account_github_never_answered_is_read_soon_once_its_failing_repositories_are_hidden() {
+    let h = loaded("retry-unanswered", 2);
+    // After a restart the access is refused; then the clock goes back, which ends the hold
+    // but not the hour-long wait of the listing, and GitHub fails for each repository.
+    let mut live = h.restart();
+    live.set_refresh_interval(3600).unwrap();
+    h.remote().account_status.insert("github-1".into(), 401);
+    live.refresh();
+    h.remote().account_status.insert("github-1".into(), 502);
+    rewind(1000);
+    h.remote().requests.clear();
+    assert!(live.refresh().stale);
+    assert_eq!(h.remote().count("github-1", "/user/repos"), 0);
+    hide(&mut live, 1);
+    let snapshot = hide(&mut live, 2);
+    assert!(snapshot.account_states[0].stale);
+    assert_eq!(snapshot.message.as_deref(), Some(unchecked_notice()));
+    assert_eq!(live.worker_wait(), RETRY_SECONDS);
+    h.remote().account_status.clear();
+    advance(RETRY_SECONDS);
+    let snapshot = live.refresh();
+    assert!(!snapshot.stale, "{:?}", snapshot.message);
+    assert_eq!(live.worker_wait(), 3600);
 }

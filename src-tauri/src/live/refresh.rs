@@ -326,7 +326,7 @@ impl<T: Transport> LiveStore<T> {
                 known.permission = Permission::Denied;
                 known.unread = false;
             });
-            issues.failures.retain(|failure| !failure.only_of(repo));
+            issues.failures.retain(|failure| !failure.met_at(repo));
             issues.answered.insert(repo.account_id.clone());
             return;
         }
@@ -345,11 +345,12 @@ impl<T: Transport> LiveStore<T> {
         }
         let name = Some(format!("{}/{}", repo.owner, repo.name));
         // Metadata and runs may fail alike in one refresh: the repository is named once, by the
-        // failure that may pass, so the other never keeps it from being tried again soon.
+        // failure that may pass, so the other never keeps it from being tried again soon, and
+        // rather by one of the whole account, which outlasts the repository's selection.
         let mut failures = issues.failures.iter_mut();
-        if let Some(known) = failures.find(|failure| failure.only_of(repo)) {
+        if let Some(known) = failures.find(|failure| failure.met_at(repo)) {
             if matches!(error, ScopeError::Transient(_)) {
-                if !known.may_pass() {
+                if !known.may_pass() || !known.error.account_wide() && error.account_wide() {
                     known.error = error;
                 }
                 return;

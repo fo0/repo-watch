@@ -32,6 +32,13 @@ pub(super) fn json(status: u16, body: Value) -> Result<ApiResponse, TransportErr
         body: serde_json::to_vec(&body).unwrap(),
     })
 }
+/// A request that fails with a status; 0: it times out.
+fn failing(status: u16) -> Result<ApiResponse, TransportError> {
+    match status {
+        0 => Err(TransportError::OutcomeUnknown),
+        status => json(status, serde_json::json!({})),
+    }
+}
 fn names(values: &[String]) -> Value {
     values
         .iter()
@@ -77,9 +84,9 @@ pub(super) struct Remote {
     /// Accounts whose vault entry is gone: the transport fails before sending, as
     /// `HttpTransport` does.
     pub(super) missing: BTreeSet<String>,
-    /// Status the workflow listing of a repository answers with.
+    /// Status the workflow listing of a repository answers with; 0: it times out.
     pub(super) workflows_status: BTreeMap<u64, u16>,
-    /// Status the Actions run endpoints of a repository answer with.
+    /// Status the Actions run endpoints of a repository answer with; 0: they time out.
     pub(super) runs_status: BTreeMap<u64, u16>,
     pub(super) runs: BTreeMap<u64, Vec<Value>>,
     pub(super) branches: Vec<String>,
@@ -159,7 +166,7 @@ impl Remote {
                 })
             }
             ["actions", "workflows"] if self.workflows_status.contains_key(&repo) => {
-                json(self.workflows_status[&repo], serde_json::json!({}))
+                failing(self.workflows_status[&repo])
             }
             ["actions", "workflows"] if self.endless_workflows => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
@@ -177,10 +184,7 @@ impl Remote {
                 json(self.contents_status.unwrap(), serde_json::json!({}))
             }
             ["contents", ".github", "workflows", file] if self.file_status.contains_key(file) => {
-                match self.file_status[file] {
-                    0 => Err(TransportError::OutcomeUnknown),
-                    status => json(status, serde_json::json!({})),
-                }
+                failing(self.file_status[file])
             }
             ["environments"] if self.endless_environments => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
@@ -272,7 +276,7 @@ impl Remote {
                 self.cancels.pop_front().expect("unexpected cancel POST")
             }
             ["actions", "runs", ..] if self.runs_status.contains_key(&repo) => {
-                json(self.runs_status[&repo], serde_json::json!({}))
+                failing(self.runs_status[&repo])
             }
             ["actions", "runs"] => {
                 let mut listed = self.runs.get(&repo).cloned().unwrap_or_default();
