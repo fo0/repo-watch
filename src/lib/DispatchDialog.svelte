@@ -233,17 +233,20 @@
         onWorkflow={form.selectWorkflow}
         onRef={form.changeRef}
       />
-      <WorkflowInputs
-        workflow={form.workflow}
-        values={form.inputs}
-        invalid={form.invalidInput}
-        describedBy="dispatch-validation"
-        disabled={starting}
-        onChange={(name, value) => {
-          form.setInput(name, value);
-          error = '';
-        }}
-      />
+      <!-- Fresh fields: a half-typed number belongs to its own workflow. -->
+      {#key form.workflowId}
+        <WorkflowInputs
+          workflow={form.workflow}
+          values={form.inputs}
+          invalid={form.invalidInput}
+          describedBy="dispatch-validation"
+          disabled={starting}
+          onChange={(name, value) => {
+            form.setInput(name, value);
+            error = '';
+          }}
+        />
+      {/key}
       <!-- Status regions: the text changes while the form is edited or the
            connection drops, and a screen reader hears it without moving. -->
       {#if form.validation}<div

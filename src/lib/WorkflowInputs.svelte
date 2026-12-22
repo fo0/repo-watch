@@ -24,9 +24,16 @@
   /** Hint for each GitHub input type; raw type names never reach the UI. */
   const types = $derived(m().dispatch.inputs.types);
 
+  /**
+   * What was typed into a number field and the value it stands for: `1.0` on
+   * the way to `1.05` stays, while the value written again would be `1`.
+   */
+  const typed = $state<Record<string, { text: string; value: InputValue }>>({});
   /** Text shown in a field; numbers keep their digits, unset values stay empty. */
   const text = (input: InputSpec) => {
     const value = values[input.name] ?? '';
+    const own = typed[input.name];
+    if (own && Object.is(own.value, value)) return own.text;
     // A half-typed number: the browser keeps what was typed so far.
     return Number.isNaN(value) ? '' : String(value);
   };
@@ -43,6 +50,11 @@
   /** An empty number field is unset, not zero; a half-typed one is no number. */
   const parseNumber = ({ value, validity }: HTMLInputElement): InputValue =>
     validity.badInput ? NaN : value === '' ? '' : Number(value);
+  function typeNumber(name: string, field: HTMLInputElement) {
+    const value = parseNumber(field);
+    typed[name] = { text: field.value, value };
+    onChange(name, value);
+  }
 </script>
 
 {#if inputs.length}<div class="input-heading">
@@ -90,8 +102,7 @@
           aria-invalid={invalidFlag(input)}
           aria-describedby={description(input)}
           value={text(input)}
-          oninput={(event) =>
-            onChange(input.name, parseNumber(event.currentTarget))}
+          oninput={(event) => typeNumber(input.name, event.currentTarget)}
           step="any"
           {disabled}
         />{:else}<input

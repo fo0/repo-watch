@@ -79,11 +79,56 @@ test('a half-typed number blocks the start and marks its field', async ({
   );
   // What was typed so far stays: finishing the number completes it.
   await field.pressSequentially('2');
-  await expect(field).toHaveValue('100');
+  await expect(field).toHaveValue('1e2');
   await start.click();
   await expect
     .poll(() => readCalls(page, 'dispatch_workflow'))
     .toMatchObject([{ args: { request: { inputs: { retries: 100 } } } }]);
+});
+
+test('a number is sent as typed key by key', async ({ page }) => {
+  const input = { type: 'number', options: [] };
+  const dialog = await openFavorite(
+    page,
+    [
+      { ...input, name: 'offset', label: 'Versatz' },
+      { ...input, name: 'factor', label: 'Faktor', default: 3 },
+    ],
+    { offset: '', factor: 2 },
+  );
+  const offset = dialog.getByRole('spinbutton', { name: 'Versatz' });
+  const factor = dialog.getByRole('spinbutton', { name: 'Faktor' });
+  await offset.pressSequentially('-0.5');
+  await expect(factor).toHaveValue('2');
+  await factor.press('ControlOrMeta+a');
+  await factor.pressSequentially('1.05');
+  await factor.press('Backspace');
+  await factor.pressSequentially('6');
+  await expect(offset).toHaveValue('-0.5');
+  await expect(factor).toHaveValue('1.06');
+  await dialog.getByRole('button', { name: 'Workflow starten' }).click();
+  await expect
+    .poll(() => readCalls(page, 'dispatch_workflow'))
+    .toMatchObject([
+      { args: { request: { inputs: { offset: -0.5, factor: 1.06 } } } },
+    ]);
+});
+
+test('another workflow shows its own number, not a half-typed one', async ({
+  page,
+}) => {
+  const retries = { name: 'retries', label: 'Versuche', type: 'number' };
+  const dialog = await openFavorite(page, [{ ...retries, options: [] }], {
+    retries: '',
+  });
+  const field = dialog.getByRole('spinbutton', { name: 'Versuche' });
+  await field.pressSequentially('1e');
+  await dialog
+    .getByRole('combobox', { name: 'Repository' })
+    .selectOption('demo-personal-site');
+  // A field that still held `1e` would now read `1e2`.
+  await field.pressSequentially('2');
+  await expect(field).toHaveValue('2');
 });
 
 test('an input with a default cannot be started empty', async ({ page }) => {
