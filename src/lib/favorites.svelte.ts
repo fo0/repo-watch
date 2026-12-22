@@ -220,13 +220,11 @@ export class Favorites {
     }
     // A second try replaces the error of the first one.
     panel.error = '';
-    const { accountId } = panel;
     // The identical favorite: same id, label and inputs.
     const done = await this.#change(
       () => this.#bridge.savePin(pin),
       () => panel.showNotice(m().favorites.notices.restored(pin.label)),
-      // Offered again, unless the account changed while it was saving.
-      () => panel.accountId === accountId && this.#offer(key, removed),
+      () => this.#offer(key, removed),
     );
     if (done !== null) await this.#focusCard(pin.id);
   }
@@ -238,7 +236,10 @@ export class Favorites {
     if (focusLost()) (enabled(pinCard(pinId)) ?? noCardLeft())?.focus();
   }
 
-  /** A mutation always reports and accepts its own answer. */
+  /**
+   * A mutation always accepts its own answer; it reports only in the view of
+   * the account it was made in.
+   */
   #change = (
     run: () => Promise<Snapshot>,
     report: () => void,
@@ -246,10 +247,12 @@ export class Favorites {
   ) =>
     this.#mutate(async () => {
       const panel = this.#panel;
+      const account = panel.accountId;
       try {
         panel.accept(await run());
-        report();
+        if (panel.accountId === account) report();
       } catch (cause) {
+        if (panel.accountId !== account) return;
         panel.error = errorMessage(cause);
         failed?.();
       }

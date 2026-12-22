@@ -50,7 +50,9 @@ export interface ActionHost {
 /**
  * Run cancellation and on-demand repositories. A cancel request is sent once;
  * the run stays „wird abgebrochen“ until a snapshot reports it closed, since
- * GitHub's acceptance is not the run's end.
+ * GitHub's acceptance is not the run's end. A changed account clears the sets
+ * below (`clear`): the snapshot of a request issued before still counts, but
+ * its notices belong to the view that is gone.
  */
 export class Actions {
   /** Runs with an accepted or pending cancel request. */
@@ -76,12 +78,10 @@ export class Actions {
     if (this.cancelling.has(run.id) || !isActive(run)) return;
     this.cancelling = new Set(this.cancelling).add(run.id);
     this.#supersedeReads();
-    // A changed account cleared the set: its answer belongs to another view.
     const current = () => this.cancelling.has(run.id);
     try {
-      const value = await this.#bridge.cancelRun(run.repoId, run.id);
+      this.#host.accept(await this.#bridge.cancelRun(run.repoId, run.id));
       if (!current()) return;
-      this.#host.accept(value);
       this.#host.showNotice(m().actions.cancelRequested(run.id));
     } catch (cause) {
       if (!current()) return;
@@ -97,8 +97,7 @@ export class Actions {
     if (!this.#host.expandedRepos.has(repoId)) this.#host.toggleRepo(repoId);
     this.#supersedeReads();
     try {
-      const value = await this.#bridge.openRepository(repoId);
-      if (this.opening.has(repoId)) this.#host.accept(value);
+      this.#host.accept(await this.#bridge.openRepository(repoId));
     } catch (cause) {
       if (!this.opening.has(repoId)) return;
       if (this.#host.expandedRepos.has(repoId)) this.#host.toggleRepo(repoId);
@@ -118,6 +117,7 @@ export class Actions {
     this.hiding = new Set(this.hiding).add(repo.id);
     const key = hideNotice(repo.accountId, repo.id);
     const next = hasDom() ? neighbourRow(repo.id) : null;
+    const current = () => this.hiding.has(repo.id);
     this.#supersedeReads();
     try {
       const value = await this.#bridge.setRepoHidden(
@@ -126,6 +126,7 @@ export class Actions {
         hidden,
       );
       this.#host.accept(value);
+      if (!current()) return;
       this.#forget(key);
       if (!hidden)
         return this.#host.showNotice(m().actions.repoShown(repo.name));
@@ -141,7 +142,7 @@ export class Actions {
       await tick();
       if (focusLost()) (rowToggle(next) ?? landing())?.focus();
     } catch (cause) {
-      this.#host.showNotice(errorMessage(cause), 'warning');
+      if (current()) this.#host.showNotice(errorMessage(cause), 'warning');
     } finally {
       this.#drop('hiding', repo.id);
     }

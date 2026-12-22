@@ -2,7 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 import { ARM_MS, ArmedConfirm } from './armedConfirm.svelte';
 import { createDemoBridge, type Bridge } from './demo';
 import { Panel } from './panel.svelte';
+import type { Snapshot } from './types';
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (cause: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
 const flush = () => new Promise((done) => setTimeout(done, 0));
 
 async function setup(overrides: Partial<Bridge> = {}) {
@@ -73,7 +83,7 @@ describe('Run cancellation', () => {
     });
   });
 
-  it('drops a cancel answer that arrives after the account changed', async () => {
+  it('takes a cancel answer that arrives after the account changed, without its notice', async () => {
     let release: () => void = () => {};
     const { panel, bridge } = await setup();
     const cancel = bridge.cancelRun;
@@ -86,8 +96,8 @@ describe('Run cancellation', () => {
     expect(panel.actions.cancelling.size).toBe(0);
     release();
     await pending;
-    // The demo cancelled it, but the stale answer was not taken over.
-    expect(run(panel, 8401).status).toBe('in_progress');
+    expect(run(panel, 8401).status).toBe('completed');
+    expect(texts(panel)).toEqual([]);
   });
 });
 
@@ -127,6 +137,77 @@ describe('Actions and a refresh in flight', () => {
     fail(new Error('Repository nicht gefunden.'));
     await open;
     expect(texts(panel)).toEqual([]);
+  });
+});
+
+describe('An answer after an account switch', () => {
+  it('hides the repository, but shows no notice and no undo offer in the new view', async () => {
+    const held = deferred<void>();
+    const { panel, bridge } = await setup();
+    const hide = bridge.setRepoHidden;
+    bridge.setRepoHidden = async (...args) => {
+      await held.promise;
+      return hide(...args);
+    };
+    panel.changeAccount('demo-personal');
+    const repo = panel.repos[0]!;
+    const hiding = panel.actions.setHidden(repo, true);
+    panel.changeAccount('demo-work');
+    held.resolve();
+    await hiding;
+    expect(texts(panel)).toEqual([]);
+    expect(panel.snapshot!.hiddenRepos).toHaveLength(1);
+    expect(panel.actions.hiding.size).toBe(0);
+  });
+
+  it('removes the favorite, but shows no notice and no undo offer in the new view', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel } = await setup({ deletePin: () => answer.promise });
+    panel.changeAccount('demo-personal');
+    const loaded = panel.snapshot!;
+    const removal = panel.favorites.remove(loaded.pins[0]!.id);
+    panel.changeAccount('demo-work');
+    answer.resolve({ ...loaded, pins: [], revision: loaded.revision! + 1 });
+    await removal;
+    expect(texts(panel)).toEqual([]);
+    expect(panel.snapshot!.pins).toEqual([]);
+  });
+
+  it('keeps a refusal of either out of the new view', async () => {
+    const refused = deferred<Snapshot>();
+    const { panel } = await setup({
+      setRepoHidden: () => refused.promise,
+      deletePin: () => refused.promise,
+    });
+    panel.changeAccount('demo-personal');
+    const changes = [
+      panel.actions.setHidden(panel.repos[0]!, true),
+      panel.favorites.remove(panel.snapshot!.pins[0]!.id),
+    ];
+    panel.changeAccount('demo-work');
+    refused.reject(new Error('Nicht gespeichert.'));
+    await Promise.all(changes);
+    expect(texts(panel)).toEqual([]);
+    expect(panel.error).toBe('');
+  });
+
+  it('loads the repository the search opened', async () => {
+    const held = deferred<void>();
+    const { panel, bridge } = await setup();
+    const open = bridge.openRepository;
+    bridge.openRepository = async (id) => {
+      await held.promise;
+      return open(id);
+    };
+    const repo = panel.snapshot!.repos.find((item) => !item.selected)!;
+    const opening = panel.actions.openRepository(repo.id);
+    panel.changeAccount('demo-work');
+    held.resolve();
+    await opening;
+    expect(
+      panel.snapshot!.repos.find((item) => item.id === repo.id)!.selected,
+    ).toBe(true);
+    expect(panel.expandedRepos.size).toBe(0);
   });
 });
 
