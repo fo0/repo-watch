@@ -39,24 +39,23 @@ pub struct RunNotices {
     watched: HashMap<String, Watch>,
 }
 
-/// Times of the device's clock in UNIX seconds.
+/// How a repository is watched, in UNIX seconds.
 #[derive(Clone, Copy, Debug)]
 struct Watch {
-    /// The start of the watch, not the previous cycle: an idle repository is read less often
-    /// than the worker runs.
+    /// An end from here on is new. By GitHub's clock where the repository's runs were read as
+    /// the watch started, so this device's clock does not decide.
     since: i64,
-    /// The last cycle in which an account that sees it was current.
+    /// The last cycle in which an account that sees it was current, by the device's clock.
     current: i64,
 }
 impl Watch {
-    /// From when on an end counts as new. The clock may run ahead of GitHub's by any amount,
-    /// so it decides about single runs only after a gap.
+    /// From when on an end counts as new. After a gap the device's clock decides: one that
+    /// runs far ahead of GitHub's then drops runs that ended in the gap.
     fn news_from(self, now: i64) -> i64 {
-        let start = self.since - CLOCK_SKEW_SECONDS;
         if now - self.current > NEWS_SECONDS {
-            start.max(now - NEWS_SECONDS)
+            self.since.max(now - NEWS_SECONDS)
         } else {
-            start
+            self.since
         }
     }
 }
@@ -146,17 +145,20 @@ impl RunNotices {
         let mut watched: HashMap<String, Watch> = HashMap::new();
         for repo in watched_repos(snapshot) {
             let name = full_name(repo);
-            let known = self.watched.get(&name).copied();
-            let known = known.unwrap_or(Watch {
-                since: now,
+            let current = is_current(snapshot, &repo.account_id);
+            let known = watched.get(&name).or_else(|| self.watched.get(&name));
+            let mut watch = known.copied().unwrap_or_else(|| Watch {
+                since: if current && !repo.unread {
+                    last_end(snapshot, &repo.id)
+                } else {
+                    now - CLOCK_SKEW_SECONDS
+                },
                 current: now,
             });
-            let watch = watched.entry(name).or_insert(known);
-            // A clock set back moves the start along, so it never lies in the future.
+            // A clock set back never leaves a time of the device in the future.
             watch.since = watch.since.min(now);
-            if is_current(snapshot, &repo.account_id) {
-                watch.current = now;
-            }
+            watch.current = if current { now } else { watch.current.min(now) };
+            watched.insert(name, watch);
         }
         watched
     }
@@ -216,6 +218,16 @@ fn watched_repos(snapshot: &Snapshot) -> impl Iterator<Item = &Repo> {
             && repo.permission != Permission::Denied
             && !forbidden.contains(repo.account_id.as_str())
     })
+}
+
+/// The latest end among the runs GitHub just listed for a repository, by its clock. None ended
+/// yet: every one that does is new.
+fn last_end(snapshot: &Snapshot, repo_id: &str) -> i64 {
+    let runs = snapshot.runs.iter();
+    runs.filter(|run| run.repo_id == repo_id && run.status == RunStatus::Completed)
+        .map(changed_at)
+        .max()
+        .unwrap_or(i64::MIN)
 }
 
 /// Whether an account's data comes from its last refresh. One without a state of its own

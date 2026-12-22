@@ -333,21 +333,59 @@ fn a_long_time_offline_is_a_gap_although_the_worker_goes_on() {
 }
 
 #[test]
-fn a_clock_far_ahead_of_github_misses_no_run() {
+fn a_clock_hours_off_misses_no_run_and_reports_no_history() {
     use Conclusion::Success;
-    let ahead = 6 * 60 * 60;
-    let mut notices = RunNotices::new(&shared(&[]));
-    // GitHub's times lie hours before the device's; the first minutes cannot be told apart
-    // from history, every later end can.
-    reported_at(&mut notices, &shared(&[]), ahead);
-    let mut runs = vec![];
-    for read in 1..=20 {
-        let now = ahead + read * 3_600;
-        runs.push(done("a:1", 100 + read as u64, Success, now - ahead - 30));
-        let news = reported_at(&mut notices, &shared(&runs), now);
-        if now - ahead > ahead {
-            assert_eq!(news, [100 + read as u64], "read {read}");
+    let history = || done("a:1", 90, Success, -30);
+    for (known, off) in [
+        (vec![], 6 * 3_600),
+        (vec![history()], 6 * 3_600),
+        (vec![history()], -6 * 3_600),
+    ] {
+        let mut notices = RunNotices::new(&shared(&[]));
+        let mut runs = known;
+        assert!(reported_at(&mut notices, &shared(&runs), off).is_empty());
+        for read in 1..=20 {
+            let now = read * 600;
+            runs.push(done("a:1", 100 + read as u64, Success, now - 30));
+            let news = reported_at(&mut notices, &shared(&runs), now + off);
+            assert_eq!(news, [100 + read as u64], "off {off}, read {read}");
         }
+    }
+}
+
+#[test]
+fn a_corrected_clock_does_not_hide_a_gap() {
+    use Conclusion::Success;
+    let hour = 3_600;
+    let mut notices = RunNotices::new(&shared(&[]));
+    reported_at(&mut notices, &shared(&[]), 12 * hour);
+    let offline = Snapshot {
+        stale: true,
+        ..shared(&[])
+    };
+    reported_at(&mut notices, &offline, 0);
+    let runs: Vec<_> = (1..=10)
+        .map(|id| done("a:1", id, Success, id as i64 * hour))
+        .collect();
+    assert_eq!(reported_at(&mut notices, &shared(&runs), 11 * hour), [10]);
+}
+
+#[test]
+fn runs_that_were_not_read_when_the_watch_began_are_history() {
+    use Conclusion::Success;
+    let mut unread = shared(&[]);
+    for repo in &mut unread.repos {
+        repo.unread = true;
+    }
+    let offline = Snapshot {
+        stale: true,
+        ..shared(&[])
+    };
+    for first in [unread, offline] {
+        let mut notices = RunNotices::new(&shared(&[]));
+        reported_at(&mut notices, &first, 0);
+        let read = shared(&[done("a:1", 30, Success, -600), done("a:1", 31, Success, 40)]);
+        assert_eq!(reported_at(&mut notices, &read, 60), [31]);
     }
 }
 
