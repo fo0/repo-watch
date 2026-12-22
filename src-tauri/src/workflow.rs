@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 mod limits;
-use limits::{check_tree, check_yaml_envelope};
+mod scan;
 
 pub const MAX_WORKFLOW_BYTES: usize = 64 * 1024;
 /// The most inputs a workflow may declare; a favorite never needs to store more.
@@ -56,14 +56,7 @@ fn field<'a>(mapping: &'a Mapping, name: &str) -> Option<&'a Value> {
 /// Accept GitHub's scalar, event-list, and event-map forms of `on`.
 /// Also recognize boolean `true` as a key from YAML 1.1 producers that coerce `on`.
 pub fn parse_workflow_yaml(source: &str) -> Result<ParsedWorkflow, WorkflowError> {
-    check_yaml_envelope(source)?;
-    let document: Value = serde_yaml_ng::from_str(source).map_err(|_| {
-        error(tr(
-            "Workflow-YAML ist fehlerhaft oder enthält doppelte Schlüssel.",
-            "Workflow YAML is malformed or has duplicate keys.",
-        ))
-    })?;
-    check_tree(&document, 0)?;
+    let document = limits::read_document(source)?;
     let root = document.as_mapping().ok_or_else(|| {
         error(tr(
             "Workflow-YAML hat keine gültige Struktur.",
