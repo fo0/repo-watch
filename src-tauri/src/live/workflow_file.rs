@@ -34,11 +34,14 @@ pub(super) enum Declared {
 
 /// What a failed read of a file or the environments means for its workflow. A definite answer
 /// (a 4xx such as 404) makes it not startable; one that may pass concerns this workflow alone.
-/// An unauthorized or throttled account fails every other read alike: that is the scope's error.
+/// An unauthorized or throttled account or a missing network fails every other read alike, the
+/// latter only after a timeout each: that is the scope's error.
 fn failed_read(error: &ScopeError) -> Option<Declared> {
     match error {
         ScopeError::Unauthorized(_)
-        | ScopeError::Transient(Cause::RateLimited { .. } | Cause::Http(429)) => None,
+        | ScopeError::Transient(
+            Cause::RateLimited { .. } | Cause::Http(429) | Cause::Unreachable,
+        ) => None,
         ScopeError::Transient(Cause::Http(status)) if *status < 500 && *status != 408 => {
             Some(Declared::Unusable)
         }

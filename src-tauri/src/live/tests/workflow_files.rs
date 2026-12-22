@@ -258,6 +258,17 @@ fn an_account_level_failure_of_a_file_still_fails_the_account() {
         .is_some_and(|message| message.contains("GitHub-Limit erreicht")));
     assert_eq!(snapshot.workflows, known);
 
+    // Without a network every further file would wait for its own timeout.
+    let mut h = with_bad_file("unreachable-file");
+    h.load(&["github-1:1", "github-1:2"]);
+    h.remote().file_status.insert("build.yml", 0);
+    let files = "fixture-1/contents/.github/workflows/bad.yml";
+    let before = h.remote().count("github-1", files);
+    advance(METADATA_SECONDS);
+    let snapshot = h.live.refresh();
+    assert_eq!(snapshot.connectivity, Connectivity::Offline);
+    assert_eq!(h.remote().count("github-1", files), before);
+
     let mut h = with_bad_file("revoked-file");
     h.load(&["github-1:1", "github-1:2"]);
     h.remote().file_status.insert("build.yml", 401);
