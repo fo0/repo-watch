@@ -224,6 +224,46 @@ describe('Updater schedule', () => {
     await install;
   });
 
+  it('installs after a running check when „Installieren“ is pressed meanwhile', async () => {
+    const updater = new Updater(true);
+    ipc.call.mockResolvedValue(UPDATE);
+    await updater.check();
+    let answer: (value: unknown) => void = () => {};
+    ipc.call.mockImplementation((command) =>
+      command === 'check_update'
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve(null),
+    );
+    void updater.check(true);
+    const install = updater.install();
+    void updater.install();
+    // The press shows at once, although the shell is still busy.
+    expect(updater.phase).toBe('downloading');
+    const sent = () =>
+      ipc.call.mock.calls.filter(([command]) => command === 'install_update');
+    expect(sent()).toHaveLength(0);
+    answer(NEWER);
+    await install;
+    expect(sent()).toHaveLength(1);
+    expect(sent()[0]?.[1]).toMatchObject({ automatic: false });
+    expect(updater.info).toEqual(NEWER);
+    expect(updater.phase).toBe('installing');
+  });
+
+  it('installs nothing when the check it waited for withdraws the update', async () => {
+    const updater = new Updater(true);
+    ipc.call.mockResolvedValue(UPDATE);
+    await updater.check();
+    ipc.call.mockResolvedValue(null);
+    void updater.check();
+    await updater.install();
+    expect(updater.phase).toBe('current');
+    expect(ipc.call).not.toHaveBeenCalledWith(
+      'install_update',
+      expect.anything(),
+    );
+  });
+
   it('checks at once when the clock was set back', async () => {
     const updater = new Updater(true);
     ipc.call.mockResolvedValue(null);

@@ -293,9 +293,7 @@ test('a background check keeps the offer and its error; a newer release brings t
   const checks = async () => (await readCalls(page, 'check_update')).length;
   const before = await checks();
   await shownLater(2);
-  await expect(retry).toHaveAttribute('aria-disabled', 'true');
-  expect(await checks()).toBe(before + 1);
-  await expect(retry).not.toHaveAttribute('aria-disabled');
+  await expect.poll(checks).toBe(before + 1);
   await expect(retry).toBeFocused();
   await expect(panel.getByRole('alert')).toHaveText(
     'Datei passt nicht zum Release – nichts installiert.',

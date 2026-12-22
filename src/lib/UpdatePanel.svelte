@@ -106,6 +106,7 @@
       type="checkbox"
       title={m().updates.autoHint}
       checked={autoUpdate.value}
+      indeterminate={autoUpdate.saved === null}
       disabled={autoUpdate.saved === null}
       onchange={(event) => {
         autoUpdate.stage(event.currentTarget.checked);
@@ -172,11 +173,10 @@
         {#if error}<div class="alert danger" role="alert">
             <Icon name="warning" size={14} /><span>{error}</span>
           </div>{/if}
-        <!-- Off via aria-disabled: a background check keeps focus here. -->
+        <!-- Stays on during a background check, which it waits for. -->
         <button
           class="primary-button"
-          aria-disabled={busy ? 'true' : undefined}
-          onclick={() => !busy && install()}
+          onclick={install}
           bind:this={installButton}
         >
           {error ? m().common.retry : m().updates.install}

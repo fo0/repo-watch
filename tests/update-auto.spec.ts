@@ -178,10 +178,10 @@ test('the switch shows and takes nothing before the stored setting is read', asy
   await mock.configure({ readDelay: 400 });
   await openUpdates(page);
   await expect(toggle(page)).toBeDisabled();
-  await expect(toggle(page)).not.toBeChecked();
+  await expect(toggle(page)).toBeChecked({ indeterminate: true });
   await toggle(page).click({ force: true });
   await expect(toggle(page)).toBeEnabled();
-  await expect(toggle(page)).not.toBeChecked();
+  await expect(toggle(page)).toBeChecked({ checked: false });
   // The stored value is the baseline: switching it on is a change.
   await toggle(page).check();
   await dialog(page)
@@ -201,7 +201,7 @@ test('a setting that cannot be read says so and is read again on the next visit'
     'Dienst nicht verfügbar.',
   );
   await expect(toggle(page)).toBeDisabled();
-  await expect(toggle(page)).not.toBeChecked();
+  await expect(toggle(page)).toBeChecked({ indeterminate: true });
   await mock.configure({ readError: false });
   await dialog(page).getByRole('tab', { name: 'App', exact: true }).click();
   await dialog(page)

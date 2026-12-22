@@ -69,6 +69,10 @@ export class Updater implements ScheduledChecks {
   #background = false;
   /** A version whose automatic install failed this session; never retried automatically. */
   #autoFailed: string | null = null;
+  /** The running check, if any. */
+  #checking: Promise<void> | null = null;
+  /** „Installieren“ was pressed during a check; it starts when that ends. */
+  #queued = $state(false);
   /** An automatic install is being considered; one at a time. */
   #considering = false;
   #activity: PanelActivity;
@@ -82,7 +86,7 @@ export class Updater implements ScheduledChecks {
     return this.#info;
   }
   get phase() {
-    return this.#phase;
+    return this.#queued ? 'downloading' : this.#phase;
   }
   get progress() {
     return this.#progress;
@@ -105,6 +109,11 @@ export class Updater implements ScheduledChecks {
    */
   check = async (silent = false) => {
     if (!this.#enabled || this.#busy) return;
+    this.#checking = this.#check(silent);
+    await this.#checking;
+  };
+
+  async #check(silent: boolean) {
     const known = silent ? this.#info : null;
     this.#phase = 'checking';
     if (!known) this.#message = '';
@@ -134,7 +143,7 @@ export class Updater implements ScheduledChecks {
       this.#phase = 'idle';
       if (!silent) this.#message = errorMessage(cause);
     }
-  };
+  }
 
   /**
    * The startup check, once: after the schedule's fallback (no first
@@ -188,8 +197,16 @@ export class Updater implements ScheduledChecks {
    * to `available` with its message, so the same button retries. An
    * automatic install runs silently; one the shell did not start returns to
    * `available` quietly, and a failed one is not retried automatically.
+   * Pressed during a check, it waits for the answer: the shell does one at a
+   * time, and a newer release found then is the one to install.
    */
   install = async (automatic = false) => {
+    if (this.#phase === 'checking' && this.#info && !this.#queued) {
+      this.#progress = { downloaded: 0, total: null, stage: 'downloading' };
+      this.#queued = true;
+      await this.#checking;
+      this.#queued = false;
+    }
     if (!this.#enabled || this.#busy || !this.#info) return;
     const version = this.#info.version;
     this.#phase = 'downloading';

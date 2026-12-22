@@ -21,7 +21,7 @@ export class AutoUpdateChoice {
     this.#port = port;
   }
 
-  /** What the switch shows; off, and not editable, until the setting was read. */
+  /** What the switch shows; until the setting was read it is neither on nor off. */
   get value() {
     return this.draft ?? this.saved ?? false;
   }
