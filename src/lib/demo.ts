@@ -145,7 +145,10 @@ export function createDemoBridge(
     },
     async savePin(pin) {
       const safe = safePin(data, copy(pin));
-      data.pins = [...data.pins.filter((p) => p.id !== safe.id), safe];
+      // An edited favorite keeps its place, as natively.
+      data.pins = data.pins.some((p) => p.id === safe.id)
+        ? data.pins.map((p) => (p.id === safe.id ? safe : p))
+        : [...data.pins, safe];
       persist();
       return snapshot();
     },

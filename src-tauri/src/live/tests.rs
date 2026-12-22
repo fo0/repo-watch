@@ -8,6 +8,8 @@ mod browser_permission;
 /// Run cancellation: one POST, mapped refusals, no local status change.
 mod cancel;
 mod connect;
+/// Favorites: their order and the repository a restored one brings back.
+mod favorites;
 /// The synthetic GitHub, vault and engine shared by the orchestration and connect tests.
 mod harness;
 /// Freshness and catalog completeness per account (`Snapshot.accountStates`).

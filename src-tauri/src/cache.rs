@@ -322,11 +322,14 @@ impl Cache {
         Ok(())
     }
 
+    /// The account's favorites in the order they were added: an edit updates its row and keeps
+    /// its rowid, a new one gets the highest. A migration that rebuilds the table must copy it
+    /// in this order; `VACUUM`, which may renumber rows, is never run.
     pub fn load_pins(&self, account_id: &str) -> Result<Vec<Pin>, CacheError> {
         validate_account_id(account_id)?;
         let mut statement = self
             .connection
-            .prepare("SELECT payload FROM pins WHERE account_id=?1 ORDER BY pin_id")?;
+            .prepare("SELECT payload FROM pins WHERE account_id=?1 ORDER BY rowid")?;
         let rows = statement.query_map([account_id], |row| row.get::<_, String>(0))?;
         let mut pins = vec![];
         for row in rows {

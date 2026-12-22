@@ -459,8 +459,11 @@ impl<T: Transport> LiveStore<T> {
         self.cache
             .save_pin(&pin.account_id, &pin)
             .map_err(pin_save_error)?;
-        self.data.pins.retain(|p| p.id != pin.id);
-        self.data.pins.push(pin);
+        // An edited favorite keeps its place, as its cache row does.
+        match self.data.pins.iter_mut().find(|p| p.id == pin.id) {
+            Some(known) => *known = pin,
+            None => self.data.pins.push(pin),
+        }
         Ok(self.snapshot())
     }
     pub fn delete_pin(&mut self, id: String) -> Result<Snapshot, String> {
