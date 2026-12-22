@@ -67,6 +67,19 @@ fn an_outage_names_its_account_once_and_not_each_of_its_repositories() {
     assert!(message.contains("fixture-2") && message.ends_with("(+1 weitere)"));
 }
 
+#[test]
+fn a_network_lost_between_two_reads_ends_the_pass_at_its_first_request() {
+    let mut h = loaded("retry-network-lost", 3);
+    h.remote().runs_status.extend([(1, 0), (2, 0), (3, 0)]);
+    advance(30);
+    h.remote().requests.clear();
+    assert!(h.live.refresh_now().stale);
+    assert_eq!(h.remote().requests.len(), 1);
+    h.remote().runs_status.clear();
+    advance(RETRY_SECONDS);
+    assert!(!h.live.refresh().stale);
+}
+
 fn hide(live: &mut LiveStore<Fake>, number: u64) -> Snapshot {
     let repo = format!("github-1:{number}");
     live.set_repo_hidden("github-1".into(), repo, true).unwrap()

@@ -394,7 +394,8 @@ pub(crate) fn refresh_selected<T: Transport>(
                 pass.polled.push((repo.id.clone(), now));
             }
             Err(error) => {
-                if matches!(error, ScopeError::Unauthorized(_)) {
+                // Without a network each further request would wait out its own time limit.
+                if error.account_wide() {
                     blocked.insert(repo.account_id.clone());
                 }
                 pass.runs.extend(last());
