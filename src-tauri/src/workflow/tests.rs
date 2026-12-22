@@ -182,6 +182,20 @@ fn an_anchor_alias_or_tag_after_a_finished_text_is_still_refused() {
 }
 
 #[test]
+fn an_input_without_a_telling_description_is_labelled_with_its_name() {
+    for (settings, label) in [
+        ("{type: string}", "x"),
+        ("{description: , type: string}", "x"),
+        ("{description: ' ', type: string}", "x"),
+        ("{description: Version, type: string}", "Version"),
+    ] {
+        let source = format!("on:\n  workflow_dispatch:\n    inputs:\n      x: {settings}\n");
+        let inputs = parse_workflow_yaml(&source).unwrap().inputs;
+        assert_eq!(inputs[0].label, label, "{settings}");
+    }
+}
+
+#[test]
 fn a_choice_whose_default_is_not_listed_has_to_be_made() {
     for (default, required) in [("c", true), ("a", false), ("''", false)] {
         let source = format!(

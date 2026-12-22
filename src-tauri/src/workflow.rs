@@ -204,6 +204,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
         };
         let description = match field(settings, "description") {
             None | Some(Value::Null) => name.to_owned(),
+            Some(Value::String(blank)) if blank.trim().is_empty() => name.to_owned(),
             Some(description) => scalar_text(description).ok_or_else(|| {
                 error(trf!(
                     "Die Beschreibung von Eingabe „{label}“ muss ein Text sein.",
