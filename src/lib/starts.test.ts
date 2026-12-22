@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDemoBridge, type Bridge } from './demo';
 import { Panel } from './panel.svelte';
 import { startReasons } from './startReason';
-import type { DispatchRequest, Snapshot } from './types';
+import type { DispatchOutcome, DispatchRequest, Snapshot } from './types';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -191,6 +191,40 @@ describe('Starts local guard', () => {
     expect(held).toEqual({ ...claim, claimedAt: null });
     await panel.starts.release(held!);
     expect(panel.starts.isQuarantined(request)).toBe(false);
+  });
+
+  it('drops a refusal the next start of its target has overtaken, never an uncertain one', async () => {
+    const first: { state: 'rejected' | 'uncertain'; message: string }[] = [
+      { state: 'rejected', message: 'Nein.' },
+      { state: 'uncertain', message: 'Unterbrochen.' },
+    ];
+    for (const outcome of first) {
+      const answers: DispatchOutcome[] = [
+        outcome,
+        { state: 'accepted', runId: 9001, message: 'Angenommen.' },
+      ];
+      const { panel, bridge } = await setup({
+        dispatchWorkflow: async () => answers.shift()!,
+        releaseUncertainStart: async () => panel.snapshot!,
+      });
+      const read = deferred<Snapshot>();
+      const { snapshot } = bridge;
+      bridge.snapshot = () => read.promise;
+      const old = panel.starts.dispatch(request, { label: 'Alt' });
+      await flush();
+      bridge.snapshot = snapshot;
+      if (outcome.state === 'uncertain')
+        await panel.starts.release(panel.starts.claimFor(request)!);
+      await panel.starts.dispatch(request, { label: 'Neu' });
+      expect(texts(panel)).toEqual(['Neu: Angenommen.']);
+      read.resolve(panel.snapshot!);
+      await old;
+      expect(texts(panel)).toEqual([
+        outcome.state === 'rejected'
+          ? 'Neu: Angenommen.'
+          : 'Alt: Unterbrochen.',
+      ]);
+    }
   });
 
   it('drops a session lock once its account is gone, also after a reconnect', async () => {
