@@ -82,7 +82,8 @@ describe('A start that asks to leave inputs out', () => {
     await panel.starts.dispatch(request, { owner: () => false });
     const asked = notice()!;
     expect(asked).toMatchObject({
-      text: `Desktop build: ${message}`,
+      // Every workflow is called „Release“: the repository tells them apart.
+      text: `launch-kit-demo · Desktop build: ${message}`,
       tone: 'warning',
       action: { label: 'Ohne diese Eingabe starten' },
     });
@@ -245,7 +246,7 @@ describe('A start that asks to leave inputs out', () => {
     const pin = panel.snapshot!.pins[0]!;
     panel.favorites.launch(pin);
     await flush();
-    expect(notice()!.text).toBe(`${pin.label}: ${message}`);
+    expect(notice()!.text).toBe(`launch-kit-demo · ${pin.label}: ${message}`);
     now += RESTART_COOLDOWN;
     notice()!.action!.run();
     await flush();

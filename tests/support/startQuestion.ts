@@ -14,11 +14,20 @@ export type QuestionMock = {
 
 /** „Windows build“ of the fixture, saved for `develop`. */
 export const favorite = { ...fixture.pins[0]!, ref: 'develop' };
+/** A favorite of demo-dev's other repository on its `develop`. */
+export const siteFavorite = {
+  ...favorite,
+  id: 'demo-pin-site',
+  repoId: 'demo-personal-site',
+  workflowId: 301,
+  inputs: {} as (typeof favorite)['inputs'],
+};
 export const WITHOUT = 'Ohne diese Eingabe starten';
 
 /**
  * Labelled IPC mock of the native shell on the Favoriten page: the favorite
- * „Windows build“ starts on `develop`, whose workflow file is older.
+ * „Windows build“ starts on `develop`, whose workflow file is older. demo-dev's
+ * other repository can start there too, for a second favorite.
  */
 export async function openFavorites(
   page: Page,
@@ -36,6 +45,16 @@ export async function openFavorites(
         connectivity: state.offline ? 'offline' : 'online',
         message: undefined,
         pins: structuredClone(state.pins),
+        repos: fixture.repos.map((repo) =>
+          repo.id === 'demo-personal-site'
+            ? { ...repo, permission: 'write' }
+            : repo,
+        ),
+        workflows: fixture.workflows.map((workflow) =>
+          workflow.id === 301
+            ? { ...workflow, refs: ['main', 'develop'] }
+            : workflow,
+        ),
       });
       return async (cmd, args) => {
         if (cmd === 'snapshot' || cmd === 'refresh_snapshot') return snapshot();
@@ -80,7 +99,12 @@ export async function openFavorites(
   return mock;
 }
 
-type Request = { ref: string; inputs: object; leaveOut?: string[] };
+type Request = {
+  repoId: string;
+  ref: string;
+  inputs: object;
+  leaveOut?: string[];
+};
 /** Every start the panel sent, in order. */
 export const requests = async (page: Page) =>
   (await readCalls(page, 'dispatch_workflow')).map(

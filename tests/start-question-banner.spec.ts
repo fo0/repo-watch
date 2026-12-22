@@ -1,6 +1,13 @@
 import { expect, test, type Page } from './support/test';
-import { templateCard } from './support/demo';
-import { openFavorites, requests, WITHOUT } from './support/startQuestion';
+import { accountMenuButton, templateCard } from './support/demo';
+import {
+  favorite,
+  openFavorites,
+  requests,
+  siteFavorite,
+  WITHOUT,
+} from './support/startQuestion';
+import { pushSnapshot } from './support/tauriMock';
 
 /** The banner of a favorite's direct start that asks. */
 const questions = (page: Page) =>
@@ -38,4 +45,52 @@ test('a changed favorite ends its question; its next start sends the new values'
     { inputs: { version: '2.0.0' } },
     { inputs: { version: '2.0.0' }, leaveOut: ['dry_run'] },
   ]);
+});
+
+test('two favorites of the same name ask with their repository first', async ({
+  page,
+}) => {
+  const mock = await openFavorites(page);
+  const pins = [favorite, siteFavorite];
+  await mock.configure({
+    pins: pins.map((pin) => ({ ...pin, label: 'Release' })),
+  });
+  await pushSnapshot(page);
+  const cards = templateCard(page, 'Release');
+  await cards.nth(0).locator('.pin-start').click();
+  await expect(questions(page)).toHaveCount(1);
+  await cards.nth(1).locator('.pin-start').click();
+  await expect(questions(page).locator('> span')).toHaveText([
+    /^\s*launch-kit-demo · Release: „develop“ kennt nicht/,
+    /^\s*website-demo · Release: „develop“ kennt nicht/,
+  ]);
+  await questions(page)
+    .filter({ hasText: 'website-demo' })
+    .getByRole('button', { name: WITHOUT })
+    .click();
+  await expect(questions(page)).toHaveCount(1);
+  await expect(questions(page)).toContainText('launch-kit-demo');
+  expect((await requests(page)).at(-1)).toMatchObject({
+    repoId: 'demo-personal-site',
+    leaveOut: ['dry_run'],
+  });
+});
+
+test('a question offers its start only while its account is shown', async ({
+  page,
+}) => {
+  await openFavorites(page);
+  const choose = async (login: RegExp) => {
+    await accountMenuButton(page).click();
+    await page.getByRole('menuitemradio', { name: login }).click();
+  };
+  await templateCard(page, 'Windows build').locator('.pin-start').click();
+  const without = questions(page).getByRole('button', { name: WITHOUT });
+  await expect(without).toBeVisible();
+  await choose(/team-demo/);
+  await expect(without).toHaveCount(0);
+  await expect(questions(page)).toBeVisible();
+  await choose(/demo-dev/);
+  await expect(without).toBeVisible();
+  expect(await requests(page)).toHaveLength(1);
 });

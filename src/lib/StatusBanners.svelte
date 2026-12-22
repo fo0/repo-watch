@@ -29,7 +29,7 @@
     error: string;
     /** General notice and per-target start results, oldest first. */
     notices: Notice[];
-    /** Whether a run of this account is in the Verlauf right now. */
+    /** Whether the panel shows this account, its Verlauf included, right now. */
     showsAccount: (accountId: string) => boolean;
     /** A dialog hides the notices: none closes on its own meanwhile. */
     paused?: boolean;
@@ -79,20 +79,18 @@
     <Icon name="warning" size={16} /><span>{error}</span>
   </div>{/if}
 {#each notices as notice (notice.id)}
-  {@const runId =
-    notice.runId && (!notice.accountId || showsAccount(notice.accountId))
-      ? notice.runId
-      : undefined}
+  {@const here = !notice.accountId || showsAccount(notice.accountId)}
+  {@const runId = here ? notice.runId : undefined}
+  {@const action = here ? notice.action : undefined}
   <NoticeBanner
     key={notice.key}
     text={notice.text}
     tone={notice.tone}
-    actionLabel={notice.action?.label ??
+    actionLabel={action?.label ??
       (runId ? m().common.showInHistory : undefined)}
-    onAction={notice.action?.run ??
-      (runId ? () => onShowRun(runId) : undefined)}
-    actionOff={notice.action?.off?.()}
-    navigates={!notice.action}
+    onAction={action?.run ?? (runId ? () => onShowRun(runId) : undefined)}
+    actionOff={action?.off?.()}
+    navigates={!action}
     timeout={notice.timeout}
     {paused}
     onDismiss={() => onDismissNotice(notice.id)}

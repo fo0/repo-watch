@@ -18,7 +18,7 @@ export interface Notice {
   tone: NoticeTone;
   /** An accepted start the banner can show in the Verlauf. */
   runId?: number | undefined;
-  /** Account of that run; the activity action only fits while it is shown. */
+  /** Account it is about: `action` and `runId` are offered only while it is shown. */
   accountId?: string;
   /**
    * One follow-up action, e.g. „Rückgängig“; `off` names why it cannot run

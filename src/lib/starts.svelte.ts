@@ -279,17 +279,9 @@ export class Starts {
     const asks = !!stands && leaveOut.length > 0;
     // Its favorite changed or its account left while the answer was read.
     if (asks && !stands(panel.snapshot)) return null;
-    const key = targetKey(payload);
-    const name =
-      options.label ??
-      panel.snapshot?.workflows.find(
-        (item) =>
-          item.id === payload.workflowId && item.repoId === payload.repoId,
-      )?.name ??
-      'Workflow';
     panel.notices.show({
-      key,
-      ...startNotice(name, payload.accountId, result),
+      key: targetKey(payload),
+      ...startNotice(panel.snapshot, payload, options.label, result),
       ...(asks && startQuestion(panel, leaveOut, payload, options, stands)),
     });
     return null;
