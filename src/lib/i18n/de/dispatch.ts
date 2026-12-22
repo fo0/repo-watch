@@ -15,6 +15,8 @@ export const dispatch = {
     liveNote: 'Echter GitHub-Workflow-Start · Konto und Ziel prüfen',
     completeFavorite:
       'Ergänze die benötigten Angaben und speichere den Workflow als Favorit.',
+    /** Inputs a favorite stored that its workflow no longer has. */
+    droppedInputs: (names: string) => `Nicht mehr im Workflow: ${names}`,
     /** An open run of the chosen workflow on the chosen branch or tag. */
     alreadyRunning: (id: number) => `Läuft bereits · #${id}`,
     alreadyStarted:

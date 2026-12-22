@@ -3,11 +3,15 @@ import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { openPage, templateCard } from './support/demo';
 import { installTauriMock, readCalls } from './support/tauriMock';
 
-/** Opens the favorite „Windows build“, whose workflow declares `inputs`, with `stored` values. */
+/**
+ * Opens the favorite „Windows build“, whose workflow declares `inputs`, with `stored` values:
+ * by its name, or with the direct start that hands an incomplete one to the dialog.
+ */
 async function openFavorite(
   page: Page,
   inputs: object[],
   stored: Record<string, string | number>,
+  opener = '.pin-open',
 ) {
   await installTauriMock<
     { fixture: typeof fixture; inputs: object[]; stored: object },
@@ -28,7 +32,8 @@ async function openFavorite(
         pins: fixture.pins.map((pin) => ({ ...pin, inputs: stored })),
       };
       return (cmd) => {
-        if (cmd === 'snapshot' || cmd === 'refresh_snapshot') return snapshot;
+        if (['snapshot', 'refresh_snapshot', 'save_pin'].includes(cmd))
+          return snapshot;
         if (cmd === 'dispatch_workflow')
           return { state: 'accepted', runId: 9001, message: 'Mock-Run #9001.' };
         return null;
@@ -44,7 +49,7 @@ async function openFavorite(
   );
   await page.goto('/');
   await openPage(page, 'favorites');
-  await templateCard(page, 'Windows build').locator('.pin-open').click();
+  await templateCard(page, 'Windows build').locator(opener).click();
   return page.getByRole('dialog', { name: 'Workflow starten' });
 }
 
@@ -125,4 +130,51 @@ test('a favorite shows the default of an input its workflow gained since', async
   await expect
     .poll(() => readCalls(page, 'dispatch_workflow'))
     .toMatchObject([{ args: { request: { inputs: { publish: true } } } }]);
+});
+
+test('a favorite with an input its workflow dropped starts and saves again', async ({
+  page,
+}) => {
+  const version = { name: 'version', label: 'Version', type: 'string' };
+  const dialog = await openFavorite(
+    page,
+    [{ ...version, options: [] }],
+    { version: '1', target: 'old', flavor: 'x' },
+    '.pin-start',
+  );
+  await expect(
+    dialog.getByText('Nicht mehr im Workflow: target, flavor', { exact: true }),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Favorit aktualisieren' }).click();
+  await expect
+    .poll(() => readCalls(page, 'save_pin'))
+    .toMatchObject([{ args: { pin: { inputs: { version: '1' } } } }]);
+  await dialog.getByRole('button', { name: 'Workflow starten' }).click();
+  await expect
+    .poll(async () =>
+      (await readCalls(page, 'dispatch_workflow')).map(
+        ({ args }) => (args as { request: { inputs: object } }).request.inputs,
+      ),
+    )
+    .toEqual([{ version: '1' }]);
+});
+
+test('a stored option the workflow dropped leaves its field to choose again', async ({
+  page,
+}) => {
+  const channel = { name: 'channel', label: 'Kanal', type: 'choice' };
+  const dialog = await openFavorite(
+    page,
+    [{ ...channel, required: true, options: ['stable'] }],
+    { channel: 'beta' },
+  );
+  const field = dialog.getByRole('combobox', { name: 'Kanal' });
+  await expect(field).toHaveValue('');
+  await expect(field).toHaveAccessibleDescription(
+    'Kanal: Wähle einen verfügbaren Wert.',
+  );
+  await field.selectOption('stable');
+  await expect(
+    dialog.getByRole('button', { name: 'Workflow starten' }),
+  ).toBeEnabled();
 });

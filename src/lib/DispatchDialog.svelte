@@ -81,6 +81,12 @@
   );
   if (untrack(() => seed.favorite === 'add'))
     notice = m().dispatch.dialog.completeFavorite;
+  // Its values are not sent any more; this is also why a direct start opened.
+  const dropped = untrack(() => form.dropped);
+  if (dropped.length) {
+    noticeTone = 'warning';
+    notice = m().dispatch.dialog.droppedInputs(dropped.join(', '));
+  }
 
   const target = $derived(form.target);
   /** The target account's connection: only its own failure turns starts off. */

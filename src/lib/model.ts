@@ -40,12 +40,25 @@ export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
 
 /**
  * A favorite's stored inputs as the workflow takes them now: an input it
- * gained since has its default, which the service sends for a missing one.
+ * gained since has its default, which the service sends for a missing one;
+ * one it dropped is left out. A number or yes/no stored before its input
+ * became a text or choice counts as the text its field shows: picking the
+ * shown option again would change nothing. Any other value that no longer
+ * fits stays, for `inputProblem` to name.
  */
-export const currentInputs = (
+export function currentInputs(
   workflow: Workflow,
   stored: Record<string, InputValue>,
-): Record<string, InputValue> => ({ ...defaultInputs(workflow), ...stored });
+): Record<string, InputValue> {
+  const inputs = defaultInputs(workflow);
+  for (const { name, type } of workflow.inputs)
+    if (Object.hasOwn(stored, name))
+      inputs[name] =
+        type === 'boolean' || type === 'number'
+          ? stored[name]!
+          : String(stored[name]);
+  return inputs;
+}
 
 /**
  * A default GitHub would fill in for an input left out, so the panel cannot

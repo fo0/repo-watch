@@ -41,6 +41,15 @@ export class DispatchForm {
   inputs = $derived.by(() =>
     this.workflow ? currentInputs(this.workflow, this.#values) : {},
   );
+  /** Names a favorite stored that its workflow no longer declares. */
+  dropped = $derived.by(() =>
+    // Without `workflow_dispatch` the inputs are unknown, not gone.
+    this.workflow?.dispatch
+      ? Object.keys(this.#values).filter(
+          (name) => !Object.hasOwn(this.inputs, name),
+        )
+      : [],
+  );
   target = $derived<DispatchTarget>({
     accountId: this.repo?.accountId ?? '',
     repoId: this.repoId,

@@ -15,12 +15,16 @@ const input = (value: Partial<InputSpec> & Pick<InputSpec, 'name' | 'type'>) =>
   }) satisfies InputSpec;
 
 /** The fixture's favorite with `stored` inputs, its workflow declaring `inputs`. */
-function setup(inputs: InputSpec[], stored: Record<string, InputValue>) {
+function setup(
+  inputs: InputSpec[],
+  stored: Record<string, InputValue>,
+  dispatch = true,
+) {
   const snapshot = structuredClone(fixture) as Snapshot;
   const pin: Pin = { ...snapshot.pins[0]!, inputs: stored };
   snapshot.pins = [pin];
   const workflow = snapshot.workflows.find(({ id }) => id === pin.workflowId)!;
-  workflow.inputs = inputs;
+  Object.assign(workflow, { inputs, dispatch });
   const panel = new Panel({
     bridge: {} as Bridge,
     native: true,
@@ -63,6 +67,50 @@ describe('a favorite saved before its workflow changed', () => {
       ),
     };
     expect(form.inputs).toEqual({ publish: true });
+  });
+  it('drops inputs the workflow no longer has, and names them', () => {
+    const version = input({ name: 'version', type: 'string' });
+    const { form } = setup([version], { version: '1', target: 'old' });
+    expect(form.inputs).toEqual({ version: '1' });
+    expect(form.pin(false).inputs).toEqual({ version: '1' });
+    expect(form.dropped).toEqual(['target']);
+    expect(form.validation).toBeNull();
+    // Another workflow has nothing to do with the favorite's inputs.
+    form.selectWorkflow(form.workflowId);
+    expect(form.dropped).toEqual([]);
+  });
+  it('calls no input dropped while the workflow file cannot be used', () => {
+    const { form } = setup([], { version: '1' }, false);
+    expect(form.dropped).toEqual([]);
+  });
+  it('takes a stored number as the text its field shows', () => {
+    const { form } = setup(
+      [
+        input({ name: 'version', type: 'string' }),
+        input({ name: 'node', type: 'choice', required: true, options: ['3'] }),
+      ],
+      { version: 1.5, node: 3 },
+    );
+    expect(form.request('start').inputs).toEqual({ version: '1.5', node: '3' });
+    expect(form.validation).toBeNull();
+  });
+  it('names each stored value that no longer fits until it is set again', () => {
+    const cases = [
+      [{ type: 'choice' }, ['beta'], 'gone', 'beta'],
+      [{ type: 'number', default: 3 }, [], '', 4],
+      [{ type: 'number' }, [], 'abc', 4],
+      [{ type: 'boolean' }, [], 'yes', true],
+    ] as const;
+    for (const [declared, options, stored, chosen] of cases) {
+      const { form } = setup(
+        [input({ name: 'x', ...declared, options: [...options] })],
+        { x: stored },
+      );
+      expect(form.invalidInput).toBe('x');
+      expect(form.validation).toContain('x');
+      form.setInput('x', chosen);
+      expect(form.validation).toBeNull();
+    }
   });
   it('stays the heart favorite while it starts with the defaults', () => {
     const inputs = [
