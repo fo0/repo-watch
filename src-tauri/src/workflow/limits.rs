@@ -33,6 +33,10 @@ pub(super) fn check_yaml_envelope(source: &str) -> Result<(), WorkflowError> {
     let mut single = false;
     let mut double = false;
     let mut escaped = false;
+    // A plain (unquoted) scalar goes on over every following line indented deeper than the
+    // key or dash it belongs to; `&`, `*`, `!` and quotes there are its text, not YAML.
+    let mut plain = false;
+    let mut parent = None;
     for line in source.lines() {
         let indentation = line.bytes().take_while(|byte| *byte == b' ').count();
         if line.trim().is_empty() {
@@ -47,7 +51,9 @@ pub(super) fn check_yaml_envelope(source: &str) -> Result<(), WorkflowError> {
         if !single && !double && (indentation > MAX_YAML_DEPTH * 2 || line.starts_with('\t')) {
             return Err(too_deep());
         }
-        let mut node_start = true;
+        plain = plain && (flow_depth > 0 || parent.is_some_and(|column| indentation > column));
+        let mut node_start = !plain;
+        let mut node_column = indentation;
         let bytes = line.as_bytes();
         for (index, byte) in bytes.iter().copied().enumerate() {
             if double && escaped {
@@ -74,12 +80,14 @@ pub(super) fn check_yaml_envelope(source: &str) -> Result<(), WorkflowError> {
                 double = byte == b'"';
                 single = byte == b'\'';
                 node_start = false;
+                node_column = index;
                 continue;
             }
             let boundary = index == 0
                 || bytes[index - 1].is_ascii_whitespace()
                 || b"[{,:-".contains(&bytes[index - 1]);
             if byte == b'#' && boundary {
+                plain = false;
                 break;
             }
             if node_start && (byte == b'&' || byte == b'*') {
@@ -103,18 +111,26 @@ pub(super) fn check_yaml_envelope(source: &str) -> Result<(), WorkflowError> {
             } else if flow_depth > 0 && (byte == b']' || byte == b'}') {
                 flow_depth = flow_depth.saturating_sub(1);
                 node_start = false;
+                plain = false;
             } else if byte == b':'
                 && (flow_depth > 0 || bytes.get(index + 1).is_none_or(u8::is_ascii_whitespace))
                 || byte == b',' && flow_depth > 0
             {
                 node_start = true;
+                plain = false;
+                if flow_depth == 0 {
+                    parent = Some(node_column);
+                }
             } else if node_start
                 && (byte == b'-' || byte == b'?')
-                && bytes.get(index + 1).is_some_and(u8::is_ascii_whitespace)
+                && bytes.get(index + 1).is_none_or(u8::is_ascii_whitespace)
             {
                 // A block sequence or explicit-key indicator precedes another node.
-            } else if !byte.is_ascii_whitespace() {
+                parent = Some(index);
+            } else if node_start && !byte.is_ascii_whitespace() {
                 node_start = false;
+                node_column = index;
+                plain = true;
             }
         }
     }

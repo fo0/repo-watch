@@ -12,20 +12,11 @@ use super::{
 use crate::{
     browser_auth,
     github::Transport,
-    i18n::tr,
     models::*,
     run_history::{self, Cause, ScopeError},
     trf,
 };
 use std::collections::{BTreeMap, BTreeSet};
-
-/// Shown with an environment input whose listing exceeded the page budget.
-fn environments_unavailable() -> &'static str {
-    tr(
-        "Zu viele Umgebungen – Auswahl nicht verfügbar.",
-        "Too many environments – selection unavailable.",
-    )
-}
 
 /// The suffix naming how many further items a notice leaves out.
 pub(super) fn more_count(count: usize) -> String {
@@ -77,7 +68,12 @@ impl<T: Transport> LiveStore<T> {
         // This refresh loads the newly selected ones.
         self.selection_changed(&before);
     }
-    fn repo_metadata(&self, repo: &Repo, now: u64) -> Result<Vec<Workflow>, ScopeError> {
+    /// A repository's workflows, and why the files that cannot be used cannot (by path).
+    fn repo_metadata(
+        &self,
+        repo: &Repo,
+        now: u64,
+    ) -> Result<(Vec<Workflow>, BTreeMap<String, String>), ScopeError> {
         let base = ["repos", repo.owner.as_str(), repo.name.as_str()];
         let mut listing = RefListing::default();
         for (kind, names) in [
@@ -93,6 +89,7 @@ impl<T: Transport> LiveStore<T> {
             }
         }
         let mut workflows = vec![];
+        let mut unusable = BTreeMap::new();
         let values = list_all(
             &self.client,
             &repo.account_id,
@@ -102,46 +99,7 @@ impl<T: Transport> LiveStore<T> {
         )?;
         for value in values {
             let path = text(&value, "path")?;
-            // Fail closed when YAML cannot be read/parsed; activity remains available.
-            let mut parsed = self.yaml(repo, path, &repo.default_branch).ok();
-            if parsed
-                .as_ref()
-                .is_some_and(|p| p.inputs.iter().any(|i| i.r#type == InputType::Environment))
-            {
-                let environments = list_all(
-                    &self.client,
-                    &repo.account_id,
-                    &[base.as_slice(), &["environments"]].concat(),
-                    Some("environments"),
-                    now,
-                );
-                // A cut-off list would offer only some environments: the input offers none
-                // and says why, while the workflow, its other inputs and the runs stay live.
-                let (names, note) = match environments {
-                    Ok(values) => (
-                        values
-                            .iter()
-                            .filter_map(|v| v["name"].as_str().map(str::to_string))
-                            .collect(),
-                        None,
-                    ),
-                    Err(ScopeError::Transient(Cause::Truncated)) => {
-                        (vec![], Some(environments_unavailable().to_string()))
-                    }
-                    Err(_) => {
-                        parsed = None;
-                        (vec![], None)
-                    }
-                };
-                if let Some(p) = &mut parsed {
-                    for input in &mut p.inputs {
-                        if input.r#type == InputType::Environment {
-                            input.options = names.clone();
-                            input.note = note.clone();
-                        }
-                    }
-                }
-            }
+            let parsed = self.declared(repo, path, &mut unusable, now)?;
             workflows.push(Workflow {
                 id: number(&value, "id")?,
                 repo_id: repo.id.clone(),
@@ -173,7 +131,7 @@ impl<T: Transport> LiveStore<T> {
                 .unwrap_or_else(|| vec![repo.default_branch.clone()]);
         }
         self.fill_last_runs(repo, &mut workflows, now);
-        Ok(workflows)
+        Ok((workflows, unusable))
     }
     /// Every account and repository refreshes on its own: a failing scope keeps its last
     /// known data while the others update, and each keeps its own metadata timer. A denied
@@ -229,7 +187,10 @@ impl<T: Transport> LiveStore<T> {
             }
             if self.schedule.metadata_due(&repo.id, now) {
                 match self.repo_metadata(repo, now) {
-                    Ok(workflows) => {
+                    Ok((workflows, unusable)) => {
+                        for line in self.file_log.lines(repo, unusable) {
+                            crate::app_log::info(&line);
+                        }
                         self.schedule.metadata_read(&repo.id, None, now);
                         self.data.workflows.retain(|w| w.repo_id != repo.id);
                         self.data.workflows.extend(workflows);

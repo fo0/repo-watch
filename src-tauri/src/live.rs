@@ -4,7 +4,8 @@
 //! `transport` (HTTPS and vault-backed bearer tokens), `connect` (adding and removing
 //! accounts), `refresh` (catalog, metadata and run orchestration), `schedule` (per-scope
 //! refresh timers), `catalog` (repository and ref listings), `last_run` (the latest run of
-//! workflows without known runs), `browse` (repositories opened from the panel search),
+//! workflows without known runs), `workflow_file` (what a workflow's file declares),
+//! `browse` (repositories opened from the panel search),
 //! `dispatch` (claimed, exactly-once workflow starts), `cancel` (run cancellation),
 //! `hidden` (repositories the user hid from the panel lists), `owners` (the repository
 //! owners each account watches) and `restore` (the cached state at startup).
@@ -14,9 +15,8 @@ use crate::{
     github::{ApiClient, ApiError, ApiUrl, Transport},
     i18n::tr,
     models::*,
-    workflow::{parse_workflow_yaml, validate_non_secret_inputs},
+    workflow::validate_non_secret_inputs,
 };
-use base64::Engine as _;
 use serde_json::Value;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -38,11 +38,13 @@ mod refresh;
 mod restore;
 mod schedule;
 mod transport;
+mod workflow_file;
 
 use browse::Browsed;
 use health::Health;
 use schedule::Schedule;
 pub use transport::HttpTransport;
+use workflow_file::FileLog;
 
 pub fn now() -> u64 {
     chrono::Utc::now().timestamp().max(0) as u64
@@ -208,6 +210,8 @@ pub struct LiveStore<T: Transport = HttpTransport> {
     owner_filters: Vec<OwnerFilter>,
     /// The failing scopes last written to the log, so a lasting failure is logged once.
     failure_log: crate::app_log::FailureLog,
+    /// The unusable workflow files last written to the log.
+    file_log: FileLog,
     /// Freshness and catalog completeness per account; `data.stale` sums it up.
     health: Health,
 }
@@ -254,6 +258,7 @@ impl<T: Transport> LiveStore<T> {
             hidden,
             owner_filters,
             failure_log: crate::app_log::FailureLog::default(),
+            file_log: FileLog::default(),
             health,
         };
         store.summarize();
@@ -363,41 +368,6 @@ impl<T: Transport> LiveStore<T> {
         if failed {
             self.data.message = Some(with_notice(self.data.message.take(), cache_notice()));
         }
-    }
-    fn yaml(
-        &self,
-        repo: &Repo,
-        path: &str,
-        git_ref: &str,
-    ) -> Result<crate::workflow::ParsedWorkflow, String> {
-        if !path.starts_with(".github/workflows/")
-            || path.split('/').any(|s| s == ".." || s.is_empty())
-        {
-            return Err(tr("Workflow-Pfad ungültig.", "Invalid workflow path.").into());
-        }
-        let mut segments = vec!["repos", &repo.owner, &repo.name, "contents"];
-        segments.extend(path.split('/'));
-        let value = self
-            .one(&repo.account_id, &segments, &[("ref", git_ref)])
-            .map_err(|error| match error {
-                // Dispatch reads the default branch first; a 404 at another ref means that
-                // branch or tag is gone or does not contain the workflow file.
-                ApiError::Http(404) if git_ref != repo.default_branch => crate::trf!(
-                    "Workflow auf „{git_ref}“ nicht gefunden – der Branch oder Tag fehlt oder enthält den Workflow nicht.",
-                    "Workflow not found on “{git_ref}” – the branch or tag is missing or does not contain the workflow."
-                ),
-                other => other.to_string(),
-            })?;
-        let invalid = || tr("Workflow-Inhalt ungültig.", "Invalid workflow content.");
-        if value["encoding"] != "base64" {
-            return Err(invalid().into());
-        }
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(text(&value, "content")?.replace(['\n', '\r'], ""))
-            .map_err(|_| invalid())?;
-        let source = std::str::from_utf8(&bytes)
-            .map_err(|_| tr("Workflow ist kein UTF-8.", "Workflow is not UTF-8."))?;
-        parse_workflow_yaml(source).map_err(|e| e.to_string())
     }
     /// Pins have their own cache table, so saving or deleting one never rewrites the snapshot.
     pub fn save_pin(&mut self, pin: Pin) -> Result<Snapshot, String> {

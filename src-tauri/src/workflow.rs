@@ -127,6 +127,19 @@ pub fn parse_workflow_yaml(source: &str) -> Result<ParsedWorkflow, WorkflowError
     })
 }
 
+/// A scalar as GitHub reads it where it expects text: `1.10` is the number 1.1.
+fn scalar_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Bool(value) => Some(value.to_string()),
+        Value::Number(number) => Some(match number.as_i64() {
+            Some(whole) => whole.to_string(),
+            None => number.as_f64()?.to_string(),
+        }),
+        _ => None,
+    }
+}
+
 fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
     if inputs.len() > MAX_INPUTS {
         return Err(error(trf!(
@@ -186,29 +199,26 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
         };
         let description = match field(settings, "description") {
             None | Some(Value::Null) => name.to_owned(),
-            Some(Value::String(description)) => description.clone(),
-            _ => {
-                return Err(error(trf!(
+            Some(description) => scalar_text(description).ok_or_else(|| {
+                error(trf!(
                     "Die Beschreibung von Eingabe „{label}“ muss ein Text sein.",
                     "The description of input “{label}” must be text."
-                )))
-            }
+                ))
+            })?,
         };
         let options = match field(settings, "options") {
             None | Some(Value::Null) => vec![],
+            // An empty option is the unset input, which the panel offers by itself.
             Some(Value::Sequence(values)) if input_type == InputType::Choice => values
                 .iter()
+                .filter(|value| !matches!(value, Value::String(text) if text.trim().is_empty()))
                 .map(|value| {
-                    value
-                        .as_str()
-                        .filter(|value| !value.is_empty())
-                        .map(str::to_owned)
-                        .ok_or_else(|| {
-                            error(trf!(
-                                "Die Optionen von Eingabe „{label}“ müssen nicht leere Texte sein.",
-                                "The options of input “{label}” must be non-empty text."
-                            ))
-                        })
+                    scalar_text(value).ok_or_else(|| {
+                        error(trf!(
+                            "Die Optionen von Eingabe „{label}“ müssen Texte, Zahlen oder true/false sein.",
+                            "The options of input “{label}” must be text, numbers or true/false."
+                        ))
+                    })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
             _ => {
@@ -228,15 +238,24 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
             )));
         }
         let default = field(settings, "default")
+            .filter(|value| !value.is_null())
             .map(|value| {
-                serde_yaml_ng::from_value::<InputValue>(value.clone()).map_err(|_| {
+                match input_type {
+                    InputType::Choice => scalar_text(value).map(InputValue::String),
+                    _ => serde_yaml_ng::from_value(value.clone()).ok(),
+                }
+                .ok_or_else(|| {
                     error(trf!(
                         "Der Standardwert von Eingabe „{label}“ muss Text, Zahl oder true/false sein.",
                         "The default of input “{label}” must be text, a number or true/false."
                     ))
                 })
             })
-            .transpose()?;
+            .transpose()?
+            // An empty default leaves the input unset, a required one for the user to fill.
+            .filter(|default: &InputValue| {
+                !default.is_empty() || (input_type == InputType::String && !required)
+            });
         let spec = InputSpec {
             name: name.into(),
             label: description,

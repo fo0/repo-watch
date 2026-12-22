@@ -3,6 +3,7 @@ use crate::auth::{AuthError, SecretToken};
 use crate::browser_auth;
 use crate::github::{ApiRequest, ApiResponse, Method, TransportError};
 use crate::live::*;
+use base64::Engine as _;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
