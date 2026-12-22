@@ -146,8 +146,9 @@ impl LiveStore<HttpTransport> {
 }
 
 /// What a cancelled sign-in left in the vault because it refused the undo. The access stays
-/// there until the account is disconnected or connected again. The panel says so until then,
-/// but no longer than this session: it is not stored, and a restart only lists the account.
+/// there until the account is disconnected or connected again. The panel says so until then or
+/// until the vault turns out to be empty, but no longer than this session: it is not stored,
+/// and a restart only lists the account.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Leftover {
     /// The cancelled access took the place of the account's earlier one.

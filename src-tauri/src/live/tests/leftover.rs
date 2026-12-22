@@ -71,6 +71,28 @@ fn an_account_only_its_left_access_keeps_listed_is_not_online_before_it_was_read
 }
 
 #[test]
+fn an_access_that_may_be_left_is_no_longer_named_once_the_vault_turns_out_empty() {
+    let mut h = Harness::new("connect-left-nothing", Remote::new(), &[]);
+    h.vault.refuse_read.store(true, Ordering::SeqCst);
+    h.vault.refuse_delete.store(true, Ordering::SeqCst);
+    h.live
+        .connect_account(account("github-1"), stranded("github-1"), || true)
+        .unwrap_err();
+    let notice = "liegt möglicherweise noch im Tresor";
+    assert!(says(&h.live.snapshot(), notice));
+    // The vault answers again, but for this account GitHub does not: that says nothing of it.
+    h.remote().account_status.insert("github-1".into(), 502);
+    assert!(says(&h.live.refresh_now(), notice));
+    // Now it is read, and holds nothing.
+    h.remote().account_status.clear();
+    h.remote().missing.insert("github-1".into());
+    let missing = "Letzter Stand · Zugang von fixture-github-1 fehlt im Tresor – verbinde das Konto neu oder trenne es.";
+    for _ in 0..2 {
+        assert_eq!(h.live.refresh_now().message.as_deref(), Some(missing));
+    }
+}
+
+#[test]
 fn a_cancelled_access_that_replaced_the_earlier_one_is_named_until_the_next_connect() {
     // The cancel wins while the repositories load, or already during the vault write.
     for loading in [true, false] {

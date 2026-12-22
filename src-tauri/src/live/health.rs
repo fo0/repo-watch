@@ -29,6 +29,13 @@ impl Failure {
     fn unauthorized(&self) -> bool {
         matches!(self.error, ScopeError::Unauthorized(_))
     }
+    /// The vault answered and holds no access of the account.
+    fn without_access(&self) -> bool {
+        matches!(
+            self.error,
+            ScopeError::Unauthorized(Cause::MissingCredential)
+        )
+    }
     /// Whether a read of this repository failed, whatever that says about its account
     /// (`ScopeError::account_wide`).
     pub(super) fn met_at(&self, repo: &Repo) -> bool {
@@ -78,7 +85,8 @@ impl Health {
     }
     /// Settles a refresh per account: a failing scope makes it stale; otherwise an answer
     /// (`answered`: a success, or a repository denied for good) makes it current as of `at`.
-    /// An account the refresh sent nothing for keeps its state and its time.
+    /// An account the refresh sent nothing for keeps its state and its time. One the vault holds
+    /// no access of has nothing left there to name either.
     pub(super) fn settle(
         &mut self,
         accounts: &[Account],
@@ -96,6 +104,9 @@ impl Health {
                 self.answered.insert(account.id.clone(), at.to_owned());
             }
             if let Some(failures) = failing.remove(&account.id) {
+                if failures.iter().any(Failure::without_access) {
+                    self.settle_leftover(&account.id);
+                }
                 self.failing.insert(account.id.clone(), failures);
             } else if answered.contains(&account.id) {
                 self.failing.remove(&account.id);
@@ -170,12 +181,12 @@ impl Health {
             self.truncated.remove(account);
         }
     }
-    /// The account carries a notice until it is connected again or removed, at most for this
-    /// session.
+    /// The account carries a notice until it is connected again or removed, or the vault turns
+    /// out to hold no access of it, at most for this session.
     pub(super) fn left_over(&mut self, account: &str, leftover: Leftover) {
         self.leftovers.insert(account.to_owned(), leftover);
     }
-    /// The account is connected again: the access in the vault is the wanted one.
+    /// The access in the vault is the wanted one, as the account is connected again, or gone.
     pub(super) fn settle_leftover(&mut self, account: &str) {
         self.leftovers.remove(account);
     }
