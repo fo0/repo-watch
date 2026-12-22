@@ -322,10 +322,7 @@ impl<T: Transport> LiveStore<T> {
         now: u64,
     ) {
         if let ScopeError::Denied(_) = error {
-            self.known_repo(&repo.id, |known| {
-                known.permission = Permission::Denied;
-                known.unread = false;
-            });
+            self.known_repo(&repo.id, |known| known.permission = Permission::Denied);
             issues.failures.retain(|failure| !failure.met_at(repo));
             issues.answered.insert(repo.account_id.clone());
             return;

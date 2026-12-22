@@ -271,8 +271,9 @@ impl<T: Transport> LiveStore<T> {
         Ok(store)
     }
     /// A denied repository's open runs are frozen at their last known state; they leave the
-    /// panel instead of looking current. Completed runs stay as history. Every caller holds
-    /// the engine, so the raised `revision` orders the snapshots by the state they show.
+    /// panel instead of looking current. Completed runs stay as history. Nothing of it loads,
+    /// so its `unread` mark shows only once access returns. Every caller holds the engine, so
+    /// the raised `revision` orders the snapshots by the state they show.
     pub fn snapshot(&self) -> Snapshot {
         let mut snapshot = self.data.clone();
         self.revision.set(self.revision.get() + 1);
@@ -290,6 +291,9 @@ impl<T: Transport> LiveStore<T> {
         snapshot
             .runs
             .retain(|run| run.status == RunStatus::Completed || !denied.contains(&run.repo_id));
+        for repo in &mut snapshot.repos {
+            repo.unread &= !denied.contains(&repo.id);
+        }
         snapshot
     }
     /// An unreadable preference keeps the default: notifications off.

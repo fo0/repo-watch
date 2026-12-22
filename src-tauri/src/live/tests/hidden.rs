@@ -40,6 +40,13 @@ fn selected(snapshot: &Snapshot) -> Vec<String> {
         .collect()
 }
 
+fn hide(h: &mut Harness, number: u64) -> Snapshot {
+    let repo = format!("github-1:{number}");
+    h.live
+        .set_repo_hidden("github-1".into(), repo, true)
+        .unwrap()
+}
+
 #[test]
 fn hiding_frees_the_place_at_once_and_survives_a_restart() {
     let mut h = eleven();
@@ -217,6 +224,42 @@ fn a_repository_without_access_is_not_shown_as_loading() {
         .unwrap();
     assert_eq!(selected(&snapshot), ids(2..=11));
     assert!(unread_ids(&snapshot).is_empty(), "no refresh reads it");
+}
+
+#[test]
+fn a_repository_denied_before_its_first_read_loads_once_access_returns() {
+    let mut h = eleven();
+    h.remote().workflows_status.insert(11, 404);
+    let snapshot = hide(&mut h, 1);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert!(unread_ids(&h.live.refresh()).is_empty(), "nothing loads");
+    // Another change of the selection meanwhile, or a restart, does not make it read.
+    assert_eq!(selected(&hide(&mut h, 2)), ids(3..=11));
+    assert!(unread_ids(&h.restart().snapshot()).is_empty());
+    // The next listing grants access again, but GitHub fails for the repository.
+    h.remote().workflows_status.insert(11, 502);
+    h.remote().runs_status.insert(11, 502);
+    let mut restarted = h.restart();
+    advance(METADATA_SECONDS);
+    for live in [&mut h.live, &mut restarted] {
+        let snapshot = live.refresh();
+        assert_eq!(snapshot.repos[10].permission, Permission::Write);
+        assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    }
+    h.remote().workflows_status.clear();
+    h.remote().runs_status.clear();
+    assert!(unread_ids(&h.live.refresh_now()).is_empty());
+    // Denied after that, it is known: nothing has to load once access returns.
+    h.remote().runs_status.insert(11, 403);
+    assert_eq!(
+        h.live.refresh_now().repos[10].permission,
+        Permission::Denied
+    );
+    h.remote().runs_status.insert(11, 502);
+    advance(METADATA_SECONDS);
+    let snapshot = h.live.refresh();
+    assert_eq!(snapshot.repos[10].permission, Permission::Write);
+    assert!(unread_ids(&snapshot).is_empty());
 }
 
 #[test]

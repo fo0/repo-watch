@@ -14,7 +14,10 @@ export interface Repo {
   pushedAt: string | null;
   /** One of the account's newest repositories or of a favorite: shown in the tray. */
   selected: boolean;
-  /** Selected, but its workflows or runs were not read since; absent once both were. */
+  /**
+   * Selected, but its workflows or runs were not read since; absent once both
+   * were, and while access is denied.
+   */
   unread?: boolean;
   permission: 'write' | 'read' | 'denied';
 }

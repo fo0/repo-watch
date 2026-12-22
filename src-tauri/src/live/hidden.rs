@@ -139,8 +139,7 @@ impl<T: Transport> LiveStore<T> {
                 self.history_since.remove(&repo.id);
                 self.poll_at.remove(&repo.id);
             }
-            repo.unread =
-                repo.selected && repo.permission != Permission::Denied && known.unwrap_or(true);
+            repo.unread = repo.selected && known.unwrap_or(true);
         }
         added
     }
