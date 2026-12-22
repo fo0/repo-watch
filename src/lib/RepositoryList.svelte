@@ -5,6 +5,7 @@
   import RunStrip from './RunStrip.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
   import { minuteClock } from './clock';
+  import { focusLost } from './focus';
   import { dateTime, lastRunMoment, relativeTime } from './format';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
@@ -55,6 +56,25 @@
     /** Hides a repository from the lists, or shows a hidden one again. */
     onHide: (repo: Repo, hidden: boolean) => void;
   } = $props();
+
+  /*
+   * A row that changes its place, e.g. one the search found and that now
+   * loaded, leaves the page for a moment: focus in it comes back instead of
+   * dropping to the page.
+   */
+  let focused: HTMLElement | null = null;
+  $effect.pre(() => {
+    void groups;
+    const active = document.activeElement;
+    focused =
+      active instanceof HTMLElement && active.closest('.repository-list')
+        ? active
+        : null;
+  });
+  $effect(() => {
+    void groups;
+    if (focused?.isConnected && focusLost()) focused.focus();
+  });
 </script>
 
 {#snippet warning(label: string)}<span
