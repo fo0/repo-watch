@@ -26,7 +26,8 @@
 
   /**
    * What was typed into a number field and the value it stands for: `1.0` on
-   * the way to `1.05` stays, while the value written again would be `1`.
+   * the way to `1.05` stays, while the value written again would be `1`. A
+   * whole number too long to be sent exactly shows what is sent instead.
    */
   const typed = $state<Record<string, { text: string; value: InputValue }>>({});
   /** Text shown in a field; numbers keep their digits, unset values stay empty. */
@@ -52,7 +53,9 @@
     validity.badInput ? NaN : value === '' ? '' : Number(value);
   function typeNumber(name: string, field: HTMLInputElement) {
     const value = parseNumber(field);
-    typed[name] = { text: field.value, value };
+    if (Number.isInteger(value) && !Number.isSafeInteger(value))
+      delete typed[name];
+    else typed[name] = { text: field.value, value };
     onChange(name, value);
   }
 </script>
