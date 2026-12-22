@@ -346,13 +346,13 @@ impl Transport for Fake {
             return Err(TransportError::NoCredential);
         }
         if let Some(status) = remote.account_status.get(&account) {
-            return json(*status, serde_json::json!({}));
+            return failing(*status);
         }
         let query: BTreeMap<String, String> = uri.query_pairs().into_owned().collect();
         let segments: Vec<&str> = uri.path_segments().unwrap().collect();
         match segments.as_slice() {
             ["user", "repos"] if remote.listing_status.contains_key(&account) => {
-                json(remote.listing_status[&account], serde_json::json!({}))
+                failing(remote.listing_status[&account])
             }
             ["user", "repos"] => {
                 let listed: Vec<_> = remote

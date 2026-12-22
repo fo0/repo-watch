@@ -394,7 +394,8 @@ pub(crate) fn refresh_selected<T: Transport>(
                 pass.polled.push((repo.id.clone(), now));
             }
             Err(error) => {
-                // Without a network each further request would wait out its own time limit.
+                // Without a network each further request would wait out its own time limit. The
+                // caller puts a repository that failed last behind the others.
                 if error.account_wide() {
                     blocked.insert(repo.account_id.clone());
                 }

@@ -24,6 +24,8 @@ pub(super) struct Schedule {
     failed: BTreeMap<String, ScopeError>,
     /// Repositories whose last metadata read brought all but a workflow file.
     partial: BTreeSet<String>,
+    /// When a repository's runs last could not be read, until they are.
+    unpolled: BTreeMap<String, u64>,
     held: BTreeMap<String, (u64, ScopeError)>,
     /// Seconds between catalog reads of a healthy account.
     catalog_seconds: u64,
@@ -41,6 +43,7 @@ impl Schedule {
             metadata: BTreeMap::new(),
             failed: BTreeMap::new(),
             partial: BTreeSet::new(),
+            unpolled: BTreeMap::new(),
             held: BTreeMap::new(),
             catalog_seconds: refresh_interval::catalog_seconds(refresh_seconds),
         }
@@ -122,6 +125,24 @@ impl Schedule {
             .get(repo)
             .filter(|error| matches!(error, ScopeError::Transient(_)))
     }
+    /// Orders metadata reads: a repository whose last read failed comes after the others, the
+    /// latest failure last. One that never answers ends a pass (`RefreshIssues`), so
+    /// it must not stand before those it would keep from being read.
+    pub(super) fn metadata_turn(&self, repo: &str) -> (bool, Option<u64>) {
+        let failed = self.failed.contains_key(repo);
+        let at = self.metadata.get(repo).copied();
+        (failed, at.filter(|_| failed))
+    }
+    /// Orders run polls by the same rule.
+    pub(super) fn runs_turn(&self, repo: &str) -> Option<u64> {
+        self.unpolled.get(repo).copied()
+    }
+    pub(super) fn runs_polled(&mut self, repo: &str, failed_at: Option<u64>) {
+        match failed_at {
+            Some(now) => self.unpolled.insert(repo.to_owned(), now),
+            None => self.unpolled.remove(repo),
+        };
+    }
     /// Whether the repository's metadata was read since it was selected.
     pub(super) fn metadata_known(&self, repo: &str) -> bool {
         self.metadata.contains_key(repo) && !self.failed.contains_key(repo)
@@ -149,6 +170,7 @@ impl Schedule {
         self.metadata.remove(repo);
         self.failed.remove(repo);
         self.partial.remove(repo);
+        self.unpolled.remove(repo);
     }
     pub(super) fn hold(&mut self, account: &str, error: ScopeError, now: u64) {
         let until = now.saturating_add(METADATA_SECONDS);

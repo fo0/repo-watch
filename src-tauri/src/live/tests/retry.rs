@@ -68,16 +68,92 @@ fn an_outage_names_its_account_once_and_not_each_of_its_repositories() {
 }
 
 #[test]
-fn a_network_lost_between_two_reads_ends_the_pass_at_its_first_request() {
-    let mut h = loaded("retry-network-lost", 3);
-    h.remote().runs_status.extend([(1, 0), (2, 0), (3, 0)]);
-    advance(30);
-    h.remote().requests.clear();
-    assert!(h.live.refresh_now().stale);
-    assert_eq!(h.remote().requests.len(), 1);
-    h.remote().runs_status.clear();
+fn a_network_lost_between_two_reads_ends_the_pass_after_one_request_of_a_kind() {
+    let mut h = loaded("retry-network-lost", 5);
+    h.remote().account_status.insert("github-1".into(), 0);
+    // First only the runs are due, then the listing, the metadata and the runs.
+    for (seconds, requests) in [(30, 1), (METADATA_SECONDS, 2), (1800, 2)] {
+        advance(seconds);
+        h.remote().requests.clear();
+        assert!(h.live.refresh_now().stale);
+        assert_eq!(h.remote().requests.len(), requests, "after {seconds} s");
+    }
+    h.remote().account_status.clear();
     advance(RETRY_SECONDS);
     assert!(!h.live.refresh().stale);
+}
+
+#[test]
+fn a_request_that_never_gets_an_answer_keeps_no_other_repository_from_being_read() {
+    type Breakage = fn(&mut Remote);
+    let breakages: [(&str, Breakage); 3] = [
+        ("listing", |remote| {
+            remote.listing_status.insert("github-1".into(), 0);
+        }),
+        ("metadata", |remote| {
+            remote.workflows_status.insert(1, 0);
+        }),
+        ("runs", |remote| {
+            remote.runs_status.insert(1, 0);
+        }),
+    ];
+    for (name, breakage) in breakages {
+        let mut h = loaded(&format!("retry-silent-{name}"), 4);
+        breakage(&mut h.remote());
+        advance(1800);
+        h.live.refresh();
+        h.remote().runs.insert(3, vec![run(3, 30, "in_progress")]);
+        h.remote().requests.clear();
+        // The first pass may end early; the next one reads the others first.
+        for _ in 0..2 {
+            advance(1800);
+            assert!(h.live.refresh().stale, "{name}");
+        }
+        let shown = h.live.snapshot().runs.iter().any(|run| run.id == 30);
+        assert!(shown, "{name}");
+        for repo in 2..=4 {
+            let runs = format!("/fixture-{repo}/actions/runs");
+            assert!(h.remote().count("github-1", &runs) > 0, "{name} {repo}");
+            // Without a listing the workflows wait: every start of the account does.
+            let workflows = format!("/fixture-{repo}/actions/workflows");
+            let read = h.remote().count("github-1", &workflows) > 0;
+            assert_eq!(read, name != "listing", "{name} {repo}");
+        }
+    }
+}
+
+#[test]
+fn a_repository_that_answers_again_is_read_although_another_one_never_does() {
+    let mut h = loaded("retry-silent-two", 3);
+    h.remote().runs_status.extend([(1, 0), (2, 0)]);
+    for _ in 0..3 {
+        advance(1800);
+        h.live.refresh();
+    }
+    h.remote().runs_status.remove(&2);
+    h.remote().runs.insert(2, vec![run(2, 30, "completed")]);
+    for _ in 0..2 {
+        advance(1800);
+        h.live.refresh();
+    }
+    assert!(h.live.snapshot().runs.iter().any(|run| run.id == 30));
+}
+
+#[test]
+fn runs_that_could_not_be_read_stay_due_when_the_interval_grows() {
+    let mut h = loaded("retry-interval", 2);
+    h.live.set_refresh_interval(60).unwrap();
+    h.remote().runs_status.insert(2, 502);
+    advance(60);
+    assert!(h.live.refresh().stale);
+    h.live.set_refresh_interval(1800).unwrap();
+    advance(RETRY_SECONDS);
+    assert!(h.live.refresh().stale);
+    h.remote().runs_status.clear();
+    h.remote().requests.clear();
+    advance(RETRY_SECONDS);
+    assert!(!h.live.refresh().stale);
+    assert!(h.remote().count("github-1", "/fixture-2/actions/runs") > 0);
 }
 
 fn hide(live: &mut LiveStore<Fake>, number: u64) -> Snapshot {

@@ -19,6 +19,9 @@ use crate::{
 };
 use std::collections::{BTreeMap, BTreeSet};
 
+/// No answer in time. It may be the network or this one request, so it holds no account.
+const UNREACHABLE: ScopeError = ScopeError::Transient(Cause::Unreachable);
+
 /// The suffix naming how many further items a notice leaves out.
 pub(super) fn more_count(count: usize) -> String {
     trf!(" (+{count} weitere)", " (+{count} more)")
@@ -55,9 +58,14 @@ impl<T: Transport> LiveStore<T> {
                     if matches!(error, ScopeError::Unauthorized(_)) {
                         self.schedule.hold(&account.id, error.clone(), now);
                     }
-                    if error.account_wide() {
+                    if error.account_wide() && error != UNREACHABLE {
                         issues.block(account, error);
                     } else {
+                        // Without a network the first other read ends the pass; if only the
+                        // listing got no answer, the runs still do.
+                        if error == UNREACHABLE {
+                            issues.unreachable.insert(account.id.clone());
+                        }
                         issues.report(account, error);
                     }
                 }
@@ -199,19 +207,24 @@ impl<T: Transport> LiveStore<T> {
             }
         }
         self.catalog(&mut issues, now);
-        let selected: Vec<_> = self
+        let mut selected: Vec<_> = self
             .data
             .repos
             .iter()
             .filter(|r| r.selected)
             .cloned()
             .collect();
+        selected.sort_by_key(|repo| self.schedule.metadata_turn(&repo.id));
         let mut eligible = vec![];
         for repo in &selected {
             if issues.blocked.contains(&repo.account_id) || repo.permission == Permission::Denied {
                 continue;
             }
-            if self.schedule.metadata_due(&repo.id, now) {
+            // Each request without an answer waits out its time limit while the app stands
+            // still: after the first one the account's metadata waits for the next pass.
+            if self.schedule.metadata_due(&repo.id, now)
+                && !issues.unreachable.contains(&repo.account_id)
+            {
                 match self.repo_metadata(repo, now) {
                     Ok(read) => {
                         for line in self.file_log.lines(repo, read.unusable) {
@@ -227,6 +240,9 @@ impl<T: Transport> LiveStore<T> {
                     Err(error) => {
                         self.schedule.metadata_read(&repo.id, Some(&error), now);
                         let transient = matches!(error, ScopeError::Transient(_));
+                        if error == UNREACHABLE {
+                            issues.unreachable.insert(repo.account_id.clone());
+                        }
                         self.scope_failed(&mut issues, repo, error, now);
                         // Metadata that failed only for now stays known; the runs stay live.
                         if !transient {
@@ -240,6 +256,7 @@ impl<T: Transport> LiveStore<T> {
             }
             eligible.push(repo.clone());
         }
+        eligible.sort_by_key(|repo| self.schedule.runs_turn(&repo.id));
         let run_history::RunsRefresh {
             mut runs,
             polled,
@@ -269,6 +286,9 @@ impl<T: Transport> LiveStore<T> {
                 .cloned(),
         );
         for (repo, error) in failures {
+            // Due until it is read, also if the interval grows or the clock goes back.
+            self.poll_at.remove(&repo.id);
+            self.schedule.runs_polled(&repo.id, Some(now));
             self.scope_failed(&mut issues, &repo, error, now);
         }
         let active: BTreeSet<_> = self
@@ -285,6 +305,7 @@ impl<T: Transport> LiveStore<T> {
         run_history::follow_dispatched(&self.client, &mut self.tracked, &active, &mut runs, now);
         self.data.runs = runs;
         for (repo_id, polled_at) in polled {
+            self.schedule.runs_polled(&repo_id, None);
             self.poll_at.insert(repo_id.clone(), polled_at);
             self.history_since.insert(repo_id, polled_at);
         }
@@ -433,6 +454,8 @@ struct Metadata {
 #[derive(Default)]
 struct RefreshIssues {
     blocked: BTreeSet<String>,
+    /// Accounts with a request that got no answer: no further metadata in this refresh.
+    unreachable: BTreeSet<String>,
     failures: Vec<Failure>,
     answered: BTreeSet<String>,
 }
