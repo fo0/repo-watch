@@ -18,6 +18,8 @@ type AutoMock = {
   /** Holds `auto_update` for this many ms, like a refresh that owns the service. */
   readDelay: number;
   readError: boolean;
+  /** The demo fixture's account and runs instead of an empty panel. */
+  connected: boolean;
 };
 let mock: TauriMock<AutoMock>;
 
@@ -40,17 +42,20 @@ async function start(page: Page, state: Partial<AutoMock>) {
     ({ fixture }, state) => {
       const snapshot = {
         ...structuredClone(fixture),
-        accounts: [],
-        repos: [],
-        workflows: [],
-        runs: [],
-        pins: [],
+        ...(!state.connected && {
+          accounts: [],
+          repos: [],
+          workflows: [],
+          runs: [],
+          pins: [],
+        }),
         mode: 'live',
         stale: false,
         connectivity: 'online',
       };
       return async (cmd, args) => {
-        if (cmd === 'snapshot' || cmd === 'refresh_snapshot')
+        // An accepted cancel leaves its run open, as while GitHub stops it.
+        if (['snapshot', 'refresh_snapshot', 'cancel_run'].includes(cmd))
           return structuredClone(snapshot);
         if (cmd === 'check_update')
           return {
@@ -80,6 +85,7 @@ async function start(page: Page, state: Partial<AutoMock>) {
         shown: false,
         readDelay: 0,
         readError: false,
+        connected: false,
         ...state,
       },
     },
@@ -108,6 +114,31 @@ test('it waits while the panel is on screen and installs once it hides', async (
   await mock.configure({ shown: false });
   await page.evaluate(() => window.dispatchEvent(new Event('blur')));
   await expect.poll(async () => (await installs(page)).length).toBe(1);
+});
+
+test('an accepted cancel whose run stays open does not hold it back', async ({
+  page,
+}) => {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'repowatch.activeAccount.v1',
+      JSON.stringify('demo-personal'),
+    ),
+  );
+  await page.clock.install();
+  await start(page, { shown: true, connected: true });
+  await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
+  const stop = page.locator('button[data-cancel-run="8401"]');
+  await stop.click();
+  // The confirming click counts from 500 ms on.
+  await page.clock.runFor(500);
+  await stop.click();
+  await expect(stop).toHaveAccessibleName(/wird abgebrochen$/);
+  await expect(page.getByText('Abbruch von #8401 angefordert.')).toBeVisible();
+  await mock.configure({ shown: false });
+  await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+  await expect.poll(async () => (await installs(page)).length).toBe(1);
+  await expect(stop).toHaveAccessibleName(/wird abgebrochen$/);
 });
 
 test('a version tried before falls back to the banner and „Installieren“', async ({

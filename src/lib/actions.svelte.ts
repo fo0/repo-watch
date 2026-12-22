@@ -74,6 +74,18 @@ export class Actions {
     this.#bridge = bridge;
   }
 
+  /**
+   * A request is still unanswered. An accepted cancel is not: GitHub has it,
+   * and its run may stay open here for good once its account is out of reach.
+   */
+  get operating() {
+    return (
+      this.cancelling.size > this.#accepted.size ||
+      this.opening.size > 0 ||
+      this.hiding.size > 0
+    );
+  }
+
   /** The run's cancel request is pending or accepted and it is still open. */
   isCancelling = (run: Run) => isActive(run) && this.cancelling.has(run.id);
 

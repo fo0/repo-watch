@@ -85,7 +85,6 @@ describe('Run cancellation', () => {
     await panel.actions.cancelRun(run(panel, 8401));
     expect(calls).toBe(1);
 
-    // Closed, no request is left that would hold an automatic update back.
     show({ ...open, status: 'completed', conclusion: 'cancelled' });
     expect(panel.actions.cancelling.size).toBe(0);
     // „Re-run all jobs“ on GitHub opens the same run again.
@@ -114,6 +113,19 @@ describe('Run cancellation', () => {
     await cancel;
     expect(texts(panel)).toEqual(['Abbruch von #8401 angefordert.']);
     expect(panel.actions.cancelling.size).toBe(0);
+  });
+
+  it('holds an automatic update back only until GitHub answered the cancel', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel } = await setup({ cancelRun: () => answer.promise });
+    const open = run(panel, 8401);
+    const cancel = panel.actions.cancelRun(open);
+    expect(panel.actions.operating).toBe(true);
+    answer.resolve(panel.snapshot!);
+    await cancel;
+    expect(panel.actions.operating).toBe(false);
+    // The run stays open here, e.g. because its account was revoked.
+    expect(panel.actions.isCancelling(open)).toBe(true);
   });
 
   it('names a refusal and lets the user try again', async () => {
