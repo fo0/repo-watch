@@ -45,6 +45,22 @@ fn a_rerun_that_ended_between_two_polls_or_while_the_app_was_closed_shows_its_ne
 }
 
 #[test]
+fn a_later_change_to_a_finished_run_keeps_its_end() {
+    let mut remote = Remote::new();
+    remote
+        .runs
+        .insert(1, vec![timed(30, "completed", Some("failure"), -600, -300)]);
+    let mut h = Harness::new("touched", remote, &["github-1"]);
+    h.load(&["github-1:1"]);
+    let touched = timed(30, "completed", Some("failure"), -600, 50);
+    h.remote().runs.insert(1, vec![touched]);
+    advance(60);
+    let snapshot = h.live.refresh();
+    let run = find(&snapshot, 30).unwrap();
+    assert_eq!(run.updated_at, at(-300));
+}
+
+#[test]
 fn a_rerun_of_a_run_older_than_the_kept_history_stays_listed_once_it_completes() {
     let history: Vec<_> = (100..150)
         .map(|id| timed(id, "completed", Some("success"), id as i64 - 1000, -500))

@@ -293,14 +293,18 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
 
 /// Whether GitHub's answer replaces the known entry. A re-run keeps its ID, so a completed
 /// entry gives way to a later answer, finished or open again; an older answer, such as a list
-/// that still shows the run in progress, never replaces it.
+/// that still shows the run in progress, never replaces it. The same end with a later change
+/// time is no news: GitHub touched the finished run, and its end stays when it was.
 fn supersedes(run: &Run, known: &Run) -> bool {
     if known.status != RunStatus::Completed {
         return true;
     }
     let age = |run: &Run| (time(run.started()), time(&run.updated_at));
     let (new, old) = (age(run), age(known));
-    new > old || (new == old && run.status == RunStatus::Completed)
+    if run.status == RunStatus::Completed && new.0 == old.0 {
+        return run.conclusion != known.conclusion && new >= old;
+    }
+    new > old
 }
 
 fn time(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
