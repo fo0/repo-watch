@@ -40,8 +40,6 @@ const rowToggle = (repoId: string | null) =>
 export interface ActionHost {
   readonly viewEpoch: RequestEpoch;
   readonly expandedRepos: Set<string>;
-  /** A mutation is running; it answers with its own snapshot. */
-  readonly mutating: boolean;
   refreshing: boolean;
   accept(value: Snapshot): void;
   toggleRepo(repoId: string): void;
@@ -77,13 +75,13 @@ export class Actions {
   cancelRun = async (run: Run) => {
     if (this.cancelling.has(run.id) || !isActive(run)) return;
     this.cancelling = new Set(this.cancelling).add(run.id);
-    const ticket = this.#ticket();
+    this.#supersedeReads();
     // A changed account cleared the set: its answer belongs to another view.
     const current = () => this.cancelling.has(run.id);
     try {
       const value = await this.#bridge.cancelRun(run.repoId, run.id);
       if (!current()) return;
-      this.#accept(ticket, value);
+      this.#host.accept(value);
       this.#host.showNotice(m().actions.cancelRequested(run.id));
     } catch (cause) {
       if (!current()) return;
@@ -97,10 +95,10 @@ export class Actions {
     if (this.opening.has(repoId)) return;
     this.opening = new Set(this.opening).add(repoId);
     if (!this.#host.expandedRepos.has(repoId)) this.#host.toggleRepo(repoId);
-    const ticket = this.#ticket();
+    this.#supersedeReads();
     try {
       const value = await this.#bridge.openRepository(repoId);
-      if (this.opening.has(repoId)) this.#accept(ticket, value);
+      if (this.opening.has(repoId)) this.#host.accept(value);
     } catch (cause) {
       if (!this.opening.has(repoId)) return;
       if (this.#host.expandedRepos.has(repoId)) this.#host.toggleRepo(repoId);
@@ -120,14 +118,14 @@ export class Actions {
     this.hiding = new Set(this.hiding).add(repo.id);
     const key = hideNotice(repo.accountId, repo.id);
     const next = hasDom() ? neighbourRow(repo.id) : null;
-    const ticket = this.#ticket();
+    this.#supersedeReads();
     try {
       const value = await this.#bridge.setRepoHidden(
         repo.accountId,
         repo.id,
         hidden,
       );
-      this.#accept(ticket, value);
+      this.#host.accept(value);
       this.#forget(key);
       if (!hidden)
         return this.#host.showNotice(m().actions.repoShown(repo.name));
@@ -154,13 +152,13 @@ export class Actions {
    * shell's message, which the dialog shows.
    */
   unhide = async (entry: HiddenRepo) => {
-    const ticket = this.#ticket();
+    this.#supersedeReads();
     const value = await this.#bridge.setRepoHidden(
       entry.accountId,
       entry.repoId,
       false,
     );
-    this.#accept(ticket, value);
+    this.#host.accept(value);
     this.#forget(hideNotice(entry.accountId, entry.repoId));
   };
 
@@ -169,8 +167,8 @@ export class Actions {
    * Rejects with the shell's message, which the dialog shows.
    */
   setOwners = async (accountId: string, owners: string[]) => {
-    const ticket = this.#ticket();
-    this.#accept(ticket, await this.#bridge.setOwnerFilter(accountId, owners));
+    this.#supersedeReads();
+    this.#host.accept(await this.#bridge.setOwnerFilter(accountId, owners));
   };
 
   async #restore(repo: Repo) {
@@ -184,18 +182,12 @@ export class Actions {
   }
 
   /**
-   * The answer is newer than any read in flight, so those reads are cancelled
-   * and the refresh button is free again. A running mutation keeps its
-   * ticket: it accepts its own, fresher answer (as `Starts.release` does).
+   * The answer will be newer than any read in flight, so those reads have
+   * nothing left to report and the refresh button is free again.
    */
-  #ticket(): number | null {
-    if (this.#host.mutating) return null;
+  #supersedeReads() {
     this.#host.refreshing = false;
-    return this.#host.viewEpoch.next();
-  }
-  #accept(ticket: number | null, value: Snapshot) {
-    if (ticket === null || this.#host.viewEpoch.current(ticket))
-      this.#host.accept(value);
+    this.#host.viewEpoch.invalidate();
   }
 
   /** A new account's view starts without the previous one's requests. */

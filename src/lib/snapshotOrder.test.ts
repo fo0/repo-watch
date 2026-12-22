@@ -181,3 +181,66 @@ describe('A newer snapshot counts whatever the panel is busy with', () => {
     expect(panel.snapshot!.pins).toEqual([]);
   });
 });
+
+describe('Two actions in flight', () => {
+  it('a repository opened first is loaded while a second one still loads or fails', async () => {
+    const { panel, bridge } = await setup();
+    const open = bridge.openRepository;
+    const [first, second] = panel.snapshot!.repos.filter(
+      (repo) => !repo.selected,
+    );
+    const answers = new Map([
+      [first!.id, deferred<void>()],
+      [second!.id, deferred<void>()],
+    ]);
+    bridge.openRepository = async (id) => {
+      await answers.get(id)!.promise;
+      return open(id);
+    };
+    const loaded = () =>
+      panel.snapshot!.repos.find((repo) => repo.id === first!.id)!.selected;
+    const opening = panel.actions.openRepository(first!.id);
+    const failing = panel.actions.openRepository(second!.id);
+    answers.get(first!.id)!.resolve();
+    await opening;
+    expect(loaded()).toBe(true);
+    answers.get(second!.id)!.reject(new Error('GitHub nicht erreichbar.'));
+    await failing;
+    expect(loaded()).toBe(true);
+    expect([...panel.expandedRepos]).toEqual([first!.id]);
+  });
+
+  it('a hidden repository stays hidden when a later one fails', async () => {
+    const { panel, bridge } = await setup();
+    const hide = bridge.setRepoHidden;
+    const [first, second] = panel.repos;
+    bridge.setRepoHidden = async (accountId, repoId, hidden) => {
+      if (repoId === second!.id) throw new Error('Nicht gespeichert.');
+      return hide(accountId, repoId, hidden);
+    };
+    await Promise.all([
+      panel.actions.setHidden(first!, true),
+      panel.actions.setHidden(second!, true),
+    ]);
+    expect(rows(panel)).not.toContain(first!.id);
+    expect(rows(panel)).toContain(second!.id);
+  });
+
+  it('answers that arrive in reverse order leave the newer one', async () => {
+    const held = deferred<void>();
+    const { panel, bridge } = await setup();
+    const hide = bridge.setRepoHidden;
+    const [first, second] = panel.repos;
+    bridge.setRepoHidden = async (accountId, repoId, hidden) => {
+      const value = await hide(accountId, repoId, hidden);
+      if (repoId === first!.id) await held.promise;
+      return value;
+    };
+    const late = panel.actions.setHidden(first!, true);
+    await panel.actions.setHidden(second!, true);
+    held.resolve();
+    await late;
+    expect(rows(panel)).not.toContain(first!.id);
+    expect(rows(panel)).not.toContain(second!.id);
+  });
+});
