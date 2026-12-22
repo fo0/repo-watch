@@ -1,6 +1,6 @@
 <script lang="ts">
   import { m } from './i18n/index.svelte';
-  import { hasDefault } from './model';
+  import { hasDefault, inputOptions } from './model';
   import type { InputSpec, InputValue, Workflow } from './types';
 
   let {
@@ -78,7 +78,7 @@
         >
           {#if !input.required && !hasDefault(input)}<option value="">
               {m().dispatch.inputs.unset}
-            </option>{/if}{#each input.options as option, index (index)}<option
+            </option>{/if}{#each inputOptions(input) as option, index (index)}<option
               value={option}
             >
               {option}

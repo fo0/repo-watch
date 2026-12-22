@@ -5,7 +5,7 @@ import { openPage, templateCard } from './support/demo';
 
 const NOTE = 'Zu viele Umgebungen – Auswahl nicht verfügbar.';
 
-test('an environment input the service could not list shows its note and offers no values', async ({
+test('an environment input the service could not list shows its note and offers only its default', async ({
   page,
 }) => {
   await installTauriMock<{ fixture: typeof fixture; note: string }, object>(
@@ -26,6 +26,15 @@ test('an environment input the service could not list shows its note and offers 
               label: 'Umgebung',
               type: 'environment',
               required: false,
+              options: [],
+              note,
+            },
+            {
+              name: 'deploy_default',
+              label: 'Ziel',
+              type: 'environment',
+              required: true,
+              default: 'production',
               options: [],
               note,
             },
@@ -54,4 +63,12 @@ test('an environment input the service could not list shows its note and offers 
   const select = dialog.getByRole('combobox', { name: 'Umgebung' });
   await expect(select).toHaveAccessibleDescription(NOTE);
   await expect(select.locator('option')).toHaveText(['Nicht gesetzt']);
+  // The workflow author's own default stays startable.
+  const target = dialog.getByRole('combobox', { name: 'Ziel' });
+  await expect(target.locator('option')).toHaveText(['production']);
+  await target.selectOption('production');
+  await expect(target).toHaveAccessibleDescription(NOTE);
+  await expect(
+    dialog.getByRole('button', { name: 'Workflow starten' }),
+  ).toBeEnabled();
 });

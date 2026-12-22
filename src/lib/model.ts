@@ -44,6 +44,19 @@ export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
 export const hasDefault = (input: InputSpec) =>
   input.type !== 'string' && String(input.default ?? '').trim() !== '';
 
+/**
+ * The values a choice or environment input offers. The workflow author's own
+ * default environment is always one of them, also while the service could not
+ * list the environments (`InputSpec.note`); the service takes it as well.
+ */
+export const inputOptions = ({ type, options, default: value }: InputSpec) =>
+  type === 'environment' &&
+  typeof value === 'string' &&
+  value.trim() &&
+  !options.includes(value)
+    ? [value, ...options]
+    : options;
+
 export function validateDispatch(
   snapshot: Snapshot,
   request: DispatchRequest,
@@ -106,7 +119,7 @@ export function inputProblem(
       return problem(text.text(input.label));
     if (
       ['choice', 'environment'].includes(input.type) &&
-      !input.options.includes(String(value))
+      !inputOptions(input).includes(String(value))
     )
       return problem(text.option(input.label));
   }

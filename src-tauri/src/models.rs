@@ -75,7 +75,7 @@ pub struct InputSpec {
     pub default: Option<InputValue>,
     #[serde(default)]
     pub options: Vec<String>,
-    /// Why the input offers no choice right now (in the app's language, shown with it); no value is valid then.
+    /// Why the input offers no choice right now (in the app's language, shown with it); only its declared default is valid then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
