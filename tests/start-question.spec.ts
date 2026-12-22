@@ -56,6 +56,31 @@ test('the dialog asks and starts the form as it is now without the input', async
   expect((await requests(page))[0]).not.toHaveProperty('leaveOut');
 });
 
+test('the second click of a double-click never answers the next question', async ({
+  page,
+}) => {
+  const mock = await openFavorites(page);
+  const dialog = await openDialog(page);
+  await dialog.getByRole('button', { name: 'Workflow starten' }).click();
+  const without = dialog.getByRole('button', { name: WITHOUT });
+  await expect(without).toBeVisible();
+  // The service asks once more before the second click arrives.
+  await mock.configure({ missing: ['dry_run', 'version'] });
+  await without.click();
+  const again = dialog.getByRole('button', {
+    name: 'Ohne diese Eingaben starten',
+  });
+  await again.hover();
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
+  await expect(again).toBeVisible();
+  expect(await requests(page)).toHaveLength(2);
+  // A click of its own answers it.
+  await again.click();
+  await expect(dialog.locator('.outcome')).toContainText('Mock-Run #9001.');
+  expect((await requests(page))[2]!.leaveOut).toEqual(['dry_run', 'version']);
+});
+
 test('another target or closing drops the question', async ({ page }) => {
   await openFavorites(page);
   const dialog = await openDialog(page);

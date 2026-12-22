@@ -121,3 +121,22 @@ test('closing a notice by key never starts what the next one asks about', async 
   await expect(questions(page)).toHaveCount(0);
   expect(await requests(page)).toHaveLength(2);
 });
+
+test('a key held since before it reached a question starts nothing', async ({
+  page,
+}) => {
+  await openFavorites(page);
+  await templateCard(page, 'Windows build').locator('.pin-start').click();
+  const without = questions(page).getByRole('button', { name: WITHOUT });
+  await expect(without).toBeVisible();
+  for (const key of ['Enter', 'Space']) {
+    // Pressed on the page's title, then repeated on the button.
+    await page.locator('[data-focus-landing]').focus();
+    await page.keyboard.down(key);
+    await without.focus();
+    for (let repeat = 0; repeat < 3; repeat++) await page.keyboard.down(key);
+    await page.keyboard.up(key);
+    await expect(without).toBeFocused();
+  }
+  expect(await requests(page)).toHaveLength(1);
+});
