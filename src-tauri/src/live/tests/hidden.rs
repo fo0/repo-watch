@@ -215,7 +215,7 @@ fn a_moved_up_repository_is_retried_soon_only_for_what_may_pass() {
 }
 
 #[test]
-fn a_repository_without_access_is_not_shown_as_loading() {
+fn a_repository_without_access_stays_marked_as_never_read() {
     let mut h = eleven();
     h.live.data.repos[10].permission = Permission::Denied;
     let snapshot = h
@@ -223,7 +223,9 @@ fn a_repository_without_access_is_not_shown_as_loading() {
         .set_repo_hidden("github-1".into(), "github-1:1".into(), true)
         .unwrap();
     assert_eq!(selected(&snapshot), ids(2..=11));
-    assert!(unread_ids(&snapshot).is_empty(), "no refresh reads it");
+    // Without the mark its row would claim that it has no workflows and no runs.
+    assert_eq!(snapshot.repos[10].permission, Permission::Denied);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
 }
 
 #[test]
@@ -232,10 +234,12 @@ fn a_repository_denied_before_its_first_read_loads_once_access_returns() {
     h.remote().workflows_status.insert(11, 404);
     let snapshot = hide(&mut h, 1);
     assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
-    assert!(unread_ids(&h.live.refresh()).is_empty(), "nothing loads");
+    let snapshot = h.live.refresh();
+    assert_eq!(snapshot.repos[10].permission, Permission::Denied);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
     // Another change of the selection meanwhile, or a restart, does not make it read.
     assert_eq!(selected(&hide(&mut h, 2)), ids(3..=11));
-    assert!(unread_ids(&h.restart().snapshot()).is_empty());
+    assert_eq!(unread_ids(&h.restart().snapshot()), ["github-1:11"]);
     // The next listing grants access again, but GitHub fails for the repository.
     h.remote().workflows_status.insert(11, 502);
     h.remote().runs_status.insert(11, 502);

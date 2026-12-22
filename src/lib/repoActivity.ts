@@ -27,8 +27,9 @@ export function repositoryActivity(
     (repo) => !accountId || repo.accountId === accountId,
   );
   const hidden = (repo: Repo) => isHidden(snapshot.hiddenRepos, repo);
-  /** Nothing loads for an account that must be reconnected first. */
+  /** Nothing loads without access, or before its account is reconnected. */
   const paused = (repo: Repo) =>
+    repo.permission === 'denied' ||
     accountState(snapshot, repo.accountId).connectivity === 'forbidden';
   const listed = (repo: Repo) =>
     !hidden(repo) && !isFilteredOut(snapshot.ownerFilters, repo);

@@ -16,7 +16,7 @@ export interface Repo {
   selected: boolean;
   /**
    * Selected, but its workflows or runs were not read since; absent once both
-   * were, and while access is denied.
+   * were. It loads next, unless access is denied (`permission`).
    */
   unread?: boolean;
   permission: 'write' | 'read' | 'denied';

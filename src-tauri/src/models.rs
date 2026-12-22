@@ -47,9 +47,9 @@ pub struct Repo {
     #[serde(default)]
     pub pushed_at: Option<String>,
     pub selected: bool,
-    /// Selected, but its workflows or its runs were not read since: the panel says it loads
-    /// instead of claiming it has none. Omitted once both were, in snapshots also while access
-    /// is denied; older cache rows lack it.
+    /// Selected, but its workflows or its runs were not read since: the panel says it loads,
+    /// or that access is denied, instead of claiming it has none. Omitted once both were;
+    /// older cache rows lack it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub unread: bool,
     pub permission: Permission,

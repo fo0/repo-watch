@@ -15,7 +15,12 @@ const body = (page: Page) => row(page).locator('.repository-actions');
  */
 async function openUnread(
   page: Page,
-  given: { workflows?: boolean; runs?: boolean; revoked?: boolean },
+  given: {
+    workflows?: boolean;
+    runs?: boolean;
+    revoked?: boolean;
+    denied?: boolean;
+  },
 ) {
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -27,7 +32,12 @@ async function openUnread(
     page,
     ({ fixture, given }) => {
       const id = 'demo-personal-kit';
-      const connectivity = given.revoked ? 'forbidden' : 'offline';
+      const connectivity = given.revoked
+        ? 'forbidden'
+        : given.denied
+          ? 'online'
+          : 'offline';
+      const permission = given.denied ? 'denied' : 'write';
       const snapshot = {
         ...fixture,
         mode: 'live',
@@ -35,7 +45,7 @@ async function openUnread(
         connectivity,
         message: 'Letzter Stand · Mock.',
         repos: fixture.repos.map((repo) =>
-          repo.id === id ? { ...repo, unread: true } : repo,
+          repo.id === id ? { ...repo, unread: true, permission } : repo,
         ),
         workflows: fixture.workflows.filter(
           (workflow) => workflow.repoId !== id || given.workflows,
@@ -90,4 +100,28 @@ test('an account to reconnect loads nothing, so its repository does not say it d
   await expect(body(page).locator('.repository-info')).toBeVisible();
   await expect(body(page).locator('.repository-no-actions')).toHaveCount(0);
   await expect(row(page)).not.toContainText('Wird geladen …');
+});
+
+test('a repository without access that was never read claims nothing about it', async ({
+  page,
+}) => {
+  await openUnread(page, { denied: true });
+  // Neither „0 Workflows“ nor „Noch keine Runs“: nobody could read them.
+  await expect(meta(page)).toHaveText(/^Push [\d.]+\s*Kein Zugriff$/);
+  await expect(row(page).locator('.run-strip')).toHaveCount(0);
+  await expect(body(page).locator('.repository-info')).toBeVisible();
+  await expect(body(page).locator('.repository-no-actions')).toHaveCount(0);
+  await expect(row(page)).not.toContainText('Wird geladen …');
+});
+
+test('runs known from a repository without access stay, its workflows are not claimed', async ({
+  page,
+}) => {
+  await openUnread(page, { denied: true, runs: true });
+  await expect(meta(page).locator('.repository-tag')).toHaveText(
+    'Kein Zugriff',
+  );
+  await expect(meta(page).locator('.repository-last')).toBeVisible();
+  await expect(meta(page)).not.toContainText('Workflows');
+  await expect(body(page).locator('.repository-no-actions')).toHaveCount(0);
 });

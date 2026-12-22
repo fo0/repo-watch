@@ -82,6 +82,10 @@
 
 {#snippet dot()}<span class="meta-dot" aria-hidden="true">·</span>{/snippet}
 
+{#snippet access({ permission }: Repo)}<span class="repository-tag">
+    {permission === 'read' ? m().repos.list.readOnly : m().repos.list.noAccess}
+  </span>{/snippet}
+
 {#snippet when(at: string, label: string, prefix = '')}<time
     class="repository-when"
     datetime={at}
@@ -138,6 +142,8 @@
                     group.repo.pushedAt,
                     m().repos.lastPush,
                     m().repos.pushPrefix,
+                  )}{/if}{#if group.loaded && group.repo.permission === 'denied'}{@render access(
+                    group.repo,
                   )}{/if}{:else if nothingYet}{m().repos.list
                   .loading}{:else}<!-- With a last run the count goes to assistive tech only: the
                      time is what the row is for, and the expanded card
@@ -160,13 +166,9 @@
                     class="repository-status"
                   >
                     <span>{m().repos.list.noRunsYet}</span>
-                  </span>{/if}{#if group.repo.permission !== 'write'}<span
-                    class="repository-tag"
-                  >
-                    {group.repo.permission === 'read'
-                      ? m().repos.list.readOnly
-                      : m().repos.list.noAccess}
-                  </span>{/if}{#if group.last}<span class="repository-last">
+                  </span>{/if}{#if group.repo.permission !== 'write'}{@render access(
+                    group.repo,
+                  )}{/if}{#if group.last}<span class="repository-last">
                     <span>
                       {@render dot()}{@render when(
                         group.last.at,
