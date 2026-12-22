@@ -280,7 +280,7 @@ fn a_backward_clock_jump_neither_stalls_reads_nor_extends_a_hold() {
                 Some(created.1.into_owned())
             })
             .expect("a discovery window");
-        let opened = chrono::DateTime::from_timestamp(clock() as i64 - 2, 0).unwrap();
+        let opened = chrono::DateTime::from_timestamp(clock() as i64 - 300, 0).unwrap();
         assert_eq!(
             window,
             format!(">={}", opened.to_rfc3339()),

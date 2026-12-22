@@ -93,11 +93,11 @@ fn a_discovery_window_past_the_page_budget_keeps_its_newest_runs_and_the_reposit
         &BTreeMap::new(),
         &BTreeMap::from([("fixture-repo".to_string(), 100)]),
         &mut blocked,
-        pace(200),
+        pace(1000),
     );
     // Only the newest runs of the window matter; the cut is accepted, not a failure.
     assert!(first.failures.is_empty(), "{:?}", first.failures);
-    assert_eq!(first.polled, vec![("fixture-repo".to_string(), 200)]);
+    assert_eq!(first.polled, vec![("fixture-repo".to_string(), 1000)]);
     assert_eq!(first.runs.iter().map(|run| run.id).collect::<Vec<_>>(), [3]);
     let windows = |remote: &Remote| {
         remote
@@ -107,25 +107,25 @@ fn a_discovery_window_past_the_page_budget_keeps_its_newest_runs_and_the_reposit
             .count()
     };
     assert_eq!(windows(&remote.lock().unwrap()), 20, "the page budget");
-    // The next window opens where this pass ended, so the repository keeps updating.
+    // The next window opens shortly before this pass ended, so the repository keeps updating.
     remote.lock().unwrap().created = vec![run(4, "in_progress"), run(3, "completed")];
     let second = refresh_selected(
         &client,
         &[repo()],
         &first.runs,
-        &BTreeMap::from([("fixture-repo".to_string(), 200)]),
-        &BTreeMap::from([("fixture-repo".to_string(), 200)]),
+        &BTreeMap::from([("fixture-repo".to_string(), 1000)]),
+        &BTreeMap::from([("fixture-repo".to_string(), 1000)]),
         &mut blocked,
-        pace(300),
+        pace(1100),
     );
     assert!(second.failures.is_empty(), "{:?}", second.failures);
-    assert_eq!(second.polled, vec![("fixture-repo".to_string(), 300)]);
+    assert_eq!(second.polled, vec![("fixture-repo".to_string(), 1100)]);
     let mut ids: Vec<_> = second.runs.iter().map(|run| run.id).collect();
     ids.sort_unstable();
     assert_eq!(ids, [3, 4]);
     let opened = format!(
         ">={}",
-        chrono::DateTime::from_timestamp(198, 0)
+        chrono::DateTime::from_timestamp(1000 - 300, 0)
             .unwrap()
             .to_rfc3339()
     );

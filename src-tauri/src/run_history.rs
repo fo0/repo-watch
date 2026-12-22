@@ -17,6 +17,9 @@ use std::collections::{BTreeMap, BTreeSet};
 pub(crate) const COMPLETED_LIMIT: usize = 50;
 /// Runs in the newest page, which every poll reads: a full completed history.
 const NEWEST_PAGE: &str = "50";
+/// How far a discovery window reaches back before the last poll: GitHub may list a run late,
+/// and the local clock may be ahead of GitHub's. Known run IDs are never listed twice.
+const WINDOW_OVERLAP_SECONDS: u64 = 5 * 60;
 /// GitHub drops a job that waited 24 hours for a runner; a run it still lists as queued
 /// after that is an orphan that never starts and whose cancel GitHub refuses (409).
 pub(crate) const STUCK_AFTER_SECONDS: u64 = 24 * 60 * 60;
@@ -201,7 +204,8 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
         // still holds the newest runs: open ones are listed completely above and only
         // COMPLETED_LIMIT completed runs are kept. Accepting the cut lets the next window start
         // from now instead of failing on an ever longer window.
-        let start = chrono::DateTime::from_timestamp(since.saturating_sub(2) as i64, 0)
+        let start = since.saturating_sub(WINDOW_OVERLAP_SECONDS) as i64;
+        let start = chrono::DateTime::from_timestamp(start, 0)
             .ok_or(tr("Run-Zeitfenster ungültig.", "Invalid run time window."))?;
         let reaches_back = !newest.truncated
             || listed

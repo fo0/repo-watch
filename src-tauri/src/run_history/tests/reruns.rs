@@ -88,3 +88,47 @@ fn a_poll_pages_the_window_only_when_the_newest_page_does_not_reach_back_to_it()
     assert_eq!(windows(&calls), 0);
     assert_eq!(runs.len(), 1);
 }
+
+#[test]
+fn the_window_reaches_back_minutes_so_a_run_listed_late_is_still_found() {
+    let at = |offset: i64| {
+        let seconds = 1_800_000_000 + offset;
+        chrono::DateTime::from_timestamp(seconds, 0)
+            .unwrap()
+            .to_rfc3339()
+    };
+    let created = |id: u64, offset: i64| {
+        let mut value = run(id, "completed");
+        value["created_at"] = serde_json::json!(at(offset));
+        value
+    };
+    let since = 1_800_000_000;
+    let known = parse_run(&repo().id, &created(1, -200)).unwrap();
+    // The local clock is ahead of GitHub's: run 2 started after the last poll, yet reads
+    // earlier, and a burst pushed it off the newest page.
+    let remote = Remote {
+        recent: vec![created(4, 30), created(3, -60)],
+        created: vec![
+            created(4, 30),
+            created(3, -60),
+            created(2, -90),
+            created(1, -200),
+        ],
+        endless_created: true,
+        ..Remote::default()
+    };
+    let (runs, calls) = poll(remote, std::slice::from_ref(&known), Some(since));
+    let windows: Vec<_> = calls
+        .iter()
+        .filter_map(|uri| {
+            let uri = reqwest::Url::parse(uri).unwrap();
+            let created = uri.query_pairs().find(|(key, _)| key == "created")?;
+            Some(created.1.into_owned())
+        })
+        .collect();
+    assert_eq!(windows.first(), Some(&format!(">={}", at(-300))));
+    // The known run inside the overlap is listed once and unchanged.
+    let ids: Vec<_> = runs.iter().map(|run| run.id).collect();
+    assert_eq!(ids, [4, 3, 2, 1]);
+    assert!(runs.contains(&known));
+}
