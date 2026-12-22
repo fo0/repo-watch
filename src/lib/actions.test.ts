@@ -93,6 +93,11 @@ describe('Run cancellation', () => {
     expect(panel.actions.isCancelling(run(panel, 8401))).toBe(false);
     await panel.actions.cancelRun(run(panel, 8401));
     expect(calls).toBe(2);
+    // The end and the re-run both came between two reads.
+    show({ ...open, startedAt: '2026-10-31T11:00:00Z' });
+    expect(panel.actions.isCancelling(run(panel, 8401))).toBe(false);
+    await panel.actions.cancelRun(run(panel, 8401));
+    expect(calls).toBe(3);
     show();
     expect(panel.actions.cancelling.size).toBe(0);
   });

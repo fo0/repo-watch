@@ -10,7 +10,7 @@ import { hiddenKey } from './hiddenRepos';
 import { m } from './i18n/index.svelte';
 import type { RequestEpoch } from './model';
 import type { Notices } from './notices.svelte';
-import { isActive } from './runs';
+import { isActive, runStart } from './runs';
 import type { HiddenRepo, Repo, Run, Snapshot } from './types';
 
 type ActionPort = Pick<
@@ -96,16 +96,18 @@ export class Actions {
   };
 
   /**
-   * Drops accepted cancel requests whose run the panel's snapshot shows closed
-   * or no longer lists; called for every snapshot it takes. A re-run opens the
-   * same run again, and that attempt was never asked to stop.
+   * Drops accepted cancel requests whose run the panel's snapshot shows closed,
+   * no longer lists or shows in a later attempt; called for every snapshot it
+   * takes. A re-run opens the same run again, and that attempt was never asked
+   * to stop.
    */
   settle() {
-    for (const [id, { repoId }] of this.#accepted) {
+    for (const [id, cancelled] of this.#accepted) {
       const listed = this.#host.snapshot?.runs.find(
-        (run) => run.id === id && run.repoId === repoId,
+        (run) => run.id === id && run.repoId === cancelled.repoId,
       );
-      if (listed && isActive(listed)) continue;
+      const same = listed && runStart(listed) === runStart(cancelled);
+      if (same && isActive(listed)) continue;
       this.#accepted.delete(id);
       this.#drop('cancelling', id);
     }
