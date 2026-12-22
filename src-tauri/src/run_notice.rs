@@ -16,6 +16,7 @@ pub struct Cycle<'a> {
     pub ended: Vec<&'a Run>,
     /// A shown repository has an open run.
     pub active: bool,
+    /// The run that ended last failed, for a workflow of a shown repository.
     pub failed: bool,
 }
 
@@ -92,9 +93,7 @@ impl RunNotices {
         Cycle {
             ended,
             active: open.iter().any(|run| run.status.is_open()),
-            failed: completed
-                .iter()
-                .any(|run| run.conclusion == Some(Conclusion::Failure)),
+            failed: a_workflow_fails(snapshot, &completed),
         }
     }
 
@@ -114,6 +113,28 @@ impl RunNotices {
                     .get(&run.repo_id)
                     .is_some_and(|since| at >= since - CLOCK_SKEW_SECONDS)
     }
+}
+
+/// Whether any workflow's last ended run failed; an older failure is settled by it. Accounts
+/// that see the same repository count together, so one that cannot refresh keeps no old failure.
+fn a_workflow_fails(snapshot: &Snapshot, completed: &[&Run]) -> bool {
+    let names: HashMap<_, _> = snapshot
+        .repos
+        .iter()
+        .map(|repo| (repo.id.as_str(), (repo.owner.as_str(), repo.name.as_str())))
+        .collect();
+    let mut latest: HashMap<_, &Run> = HashMap::new();
+    for &run in completed {
+        let newest = latest
+            .entry((names.get(run.repo_id.as_str()), run.workflow_id))
+            .or_insert(run);
+        if (changed_at(run), run.id) > (changed_at(newest), newest.id) {
+            *newest = run;
+        }
+    }
+    latest
+        .values()
+        .any(|run| run.conclusion == Some(Conclusion::Failure))
 }
 
 /// The shown repositories GitHub lets their account read. One without access starts over when
@@ -400,5 +421,40 @@ mod tests {
         reported_at(&mut notices, &shared(&[]), 0);
         let ended = shared(&[done("a:1", 31, Success, 60)]);
         assert_eq!(reported_at(&mut notices, &ended, 90), [31]);
+    }
+
+    #[test]
+    fn the_tray_shows_an_error_only_while_a_workflows_last_run_failed() {
+        use Conclusion::{Cancelled, Failure, Success};
+        let failed = |runs: &[Run]| {
+            let snapshot = shared(runs);
+            RunNotices::new(&snapshot).cycle(&snapshot, START).failed
+        };
+        let old = done("a:1", 30, Failure, -90_000);
+        assert!(failed(std::slice::from_ref(&old)));
+        assert!(!failed(&[done("a:1", 31, Success, 0), old.clone()]));
+        assert!(!failed(&[old.clone(), done("a:1", 31, Cancelled, 0)]));
+        // An open run settles nothing yet.
+        assert!(failed(&[open("a:1", 31, 0), old.clone()]));
+        // A re-run of an older run that fails is the latest result.
+        let rerun = done("a:1", 30, Failure, 60);
+        assert!(failed(&[done("a:1", 31, Success, 0), rerun]));
+        // Another account's outdated copy of the same repository.
+        assert!(!failed(&[
+            done("a:1", 31, Success, 0),
+            done("b:1", 30, Failure, -60)
+        ]));
+        // Another workflow of the repository keeps its own result.
+        let other = Run {
+            workflow_id: 8,
+            ..old.clone()
+        };
+        assert!(failed(&[done("a:1", 31, Success, 0), other]));
+        // Another repository does too, unless it is not shown.
+        let mut snapshot = shared(&[done("a:1", 31, Success, 0), done("b:1", 30, Failure, -60)]);
+        snapshot.repos[1].name = "other".into();
+        assert!(RunNotices::new(&snapshot).cycle(&snapshot, START).failed);
+        snapshot.repos[1].selected = false;
+        assert!(!RunNotices::new(&snapshot).cycle(&snapshot, START).failed);
     }
 }
