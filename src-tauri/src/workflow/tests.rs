@@ -33,11 +33,9 @@ fn parses_all_typed_inputs_and_keeps_false_and_zero() {
 }
 
 #[test]
-fn rejects_aliases_tags_oversize_and_deep_documents() {
+fn rejects_unknown_aliases_tags_oversize_and_deep_documents() {
     for source in [
-        "on: &event workflow_dispatch\ncopy: *event",
-        "on: &-event workflow_dispatch\ncopy: *-event",
-        "on: &évent workflow_dispatch\ncopy: *évent",
+        "copy: *event\non: &event workflow_dispatch",
         "on: !!str workflow_dispatch",
         "on: [workflow_dispatch, *unknown]",
     ] {
@@ -120,8 +118,16 @@ fn rejects_unknown_inputs_wrong_types_missing_required_and_invalid_choices() {
             "Eingabe „x“ erwartet eine Zahl.",
         ),
         (
-            "on: &a workflow_dispatch",
-            "YAML-Anker und -Aliase werden nicht unterstützt.",
+            "on: &a workflow_dispatch\nname: &a x",
+            "Der YAML-Anker „a“ ist mehrfach vergeben – das unterstützt RepoWatch nicht.",
+        ),
+        (
+            "on: {workflow_dispatch: {inputs: {x: {<<: {type: file}}}}}",
+            "YAML-Merge-Keys („<<“) unterstützt GitHub Actions nicht.",
+        ),
+        (
+            "on: !!str workflow_dispatch",
+            "YAML-Tags werden nicht unterstützt.",
         ),
     ] {
         assert_eq!(
@@ -159,7 +165,7 @@ fn a_continued_plain_text_is_no_anchor_alias_tag_or_block() {
 }
 
 #[test]
-fn an_anchor_alias_or_tag_after_a_finished_text_is_still_refused() {
+fn an_anchor_alias_or_tag_after_a_finished_text_is_still_one() {
     for rest in [
         "a: b\nc: &x d\n",
         "a: b\n&x c: d\n",
@@ -172,13 +178,21 @@ fn an_anchor_alias_or_tag_after_a_finished_text_is_still_refused() {
         "a: [b,\n  &x c]\n",
         "a: {b: c\n  d, e: *x}\n",
         "a: b\n  || c\nd:\n  e: &x f\n",
-        "a: b\nc: !tag d\n",
     ] {
         let source = format!("on: workflow_dispatch\n{rest}");
-        let refused = parse_workflow_yaml(&source).unwrap_err().0;
-        assert!(refused.contains("nicht unterstützt"), "{source}: {refused}");
+        // One that no anchor precedes, or that the parser gives up on, is malformed.
+        let plain = serde_yaml_ng::from_str::<Value>(&source);
+        let parsed = parse_workflow_yaml(&source);
+        assert_eq!(parsed.is_ok(), plain.is_ok(), "{source}: {parsed:?}");
+        let tagged = source.replace(['&', '*'], "!");
+        let refused = scan::check(&tagged).unwrap_err().0;
+        assert_eq!(refused, "YAML-Tags werden nicht unterstützt.", "{tagged}");
     }
-    assert!(parse_workflow_yaml("---\n&x on: workflow_dispatch\n").is_err());
+    assert!(
+        parse_workflow_yaml("---\n&x on: workflow_dispatch\n")
+            .unwrap()
+            .dispatch
+    );
 }
 
 #[test]

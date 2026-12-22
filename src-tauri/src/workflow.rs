@@ -285,6 +285,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
             validate_value(&spec, default)?;
         }
         result.push(spec);
+        limits::check_inputs(&result)?;
     }
     Ok(result)
 }
