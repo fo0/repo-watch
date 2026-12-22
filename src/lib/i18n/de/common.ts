@@ -56,6 +56,7 @@ export const common = {
     requestId: 'Die Anfrage benötigt eine eindeutige ID.',
     unknownInput: 'Unbekannte Workflow-Eingabe.',
     required: (label: string) => `${label} ist erforderlich.`,
+    empty: (label: string) => `${label} darf nicht leer sein.`,
     boolean: (label: string) => `${label} muss Ja oder Nein sein.`,
     number: (label: string) => `${label} muss eine Zahl sein.`,
     text: (label: string) => `${label} muss Text sein.`,

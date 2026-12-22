@@ -1,5 +1,6 @@
 <script lang="ts">
   import { m } from './i18n/index.svelte';
+  import { hasDefault } from './model';
   import type { InputSpec, InputValue, Workflow } from './types';
 
   let {
@@ -24,7 +25,11 @@
   const types = $derived(m().dispatch.inputs.types);
 
   /** Text shown in a field; numbers keep their digits, unset values stay empty. */
-  const text = (input: InputSpec) => String(values[input.name] ?? '');
+  const text = (input: InputSpec) => {
+    const value = values[input.name] ?? '';
+    // A half-typed number: the browser keeps what was typed so far.
+    return Number.isNaN(value) ? '' : String(value);
+  };
   /** The field's note and, while it blocks the start, the message naming it. */
   const description = (input: InputSpec) =>
     [
@@ -35,9 +40,9 @@
       .join(' ') || undefined;
   const invalidFlag = (input: InputSpec) =>
     input.name === invalid ? 'true' : undefined;
-  /** An empty number field is unset, not zero. */
-  const parseNumber = (value: string): InputValue =>
-    value === '' ? '' : Number(value);
+  /** An empty number field is unset, not zero; a half-typed one is no number. */
+  const parseNumber = ({ value, validity }: HTMLInputElement): InputValue =>
+    validity.badInput ? NaN : value === '' ? '' : Number(value);
 </script>
 
 {#if inputs.length}<div class="input-heading">
@@ -71,7 +76,7 @@
           onchange={(event) => onChange(input.name, event.currentTarget.value)}
           {disabled}
         >
-          {#if !input.required}<option value="">
+          {#if !input.required && !hasDefault(input)}<option value="">
               {m().dispatch.inputs.unset}
             </option>{/if}{#each input.options as option, index (index)}<option
               value={option}
@@ -86,7 +91,7 @@
           aria-describedby={description(input)}
           value={text(input)}
           oninput={(event) =>
-            onChange(input.name, parseNumber(event.currentTarget.value))}
+            onChange(input.name, parseNumber(event.currentTarget))}
           step="any"
           {disabled}
         />{:else}<input

@@ -272,7 +272,14 @@ pub fn validate_inputs(specs: &[InputSpec], supplied: &Inputs) -> Result<Inputs,
     }
     let mut normalized = Inputs::new();
     for spec in specs {
-        let value = supplied.get(&spec.name).or(spec.default.as_ref());
+        let value = match supplied.get(&spec.name) {
+            Some(value) if unset(spec, value) => {
+                check_may_be_unset(spec)?;
+                None
+            }
+            Some(value) => Some(value),
+            None => spec.default.as_ref(),
+        };
         match value {
             Some(value) => {
                 validate_value(spec, value)?;
@@ -289,6 +296,38 @@ pub fn validate_inputs(specs: &[InputSpec], supplied: &Inputs) -> Result<Inputs,
         }
     }
     Ok(normalized)
+}
+
+/// An empty choice, number or environment is no value; only a text can be empty on purpose.
+fn unset(spec: &InputSpec, value: &InputValue) -> bool {
+    value.is_empty()
+        && matches!(
+            spec.r#type,
+            InputType::Choice | InputType::Number | InputType::Environment
+        )
+}
+
+/// GitHub fills the default of every input it is not sent, so an emptied input with one is
+/// refused instead of starting with a value the user did not see.
+fn check_may_be_unset(spec: &InputSpec) -> Result<(), WorkflowError> {
+    let name = shown(&spec.name);
+    if spec.required {
+        return Err(required_empty(&name));
+    }
+    if spec.default.is_some() {
+        return Err(error(trf!(
+            "Eingabe „{name}“ darf nicht leer sein – sonst gilt ihr Standardwert.",
+            "Input “{name}” must not be empty – its default would apply."
+        )));
+    }
+    Ok(())
+}
+
+fn required_empty(name: &str) -> WorkflowError {
+    error(trf!(
+        "Pflichtfeld „{name}“ darf nicht leer sein.",
+        "Required field “{name}” must not be empty."
+    ))
 }
 
 fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowError> {
@@ -324,10 +363,7 @@ fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowEr
         )));
     }
     if spec.required && value.is_empty() {
-        return Err(error(trf!(
-            "Pflichtfeld „{name}“ darf nicht leer sein.",
-            "Required field “{name}” must not be empty."
-        )));
+        return Err(required_empty(&name));
     }
     Ok(())
 }

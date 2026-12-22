@@ -34,3 +34,4 @@ mod reruns;
 /// Startup with an unreadable cache row: what stays, what is skipped and what is refused.
 mod restore;
 mod store;
+mod workflow_files;

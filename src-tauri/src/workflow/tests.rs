@@ -196,6 +196,51 @@ fn an_input_without_a_choice_still_takes_its_declared_default() {
 }
 
 #[test]
+fn an_empty_choice_number_or_environment_is_sent_as_nothing() {
+    let parsed = parse_workflow_yaml("on:\n  workflow_dispatch:\n    inputs:\n      channel: {type: choice, options: [beta, stable]}\n      retries: {type: number}\n      target: {type: environment}\n      note: {type: string, default: hello}\n").unwrap();
+    let supplied: Inputs = serde_json::from_value(
+        serde_json::json!({"channel": "", "retries": "", "target": " ", "note": ""}),
+    )
+    .unwrap();
+    // A text may be empty on purpose; its default must not come back.
+    assert_eq!(
+        validate_inputs(&parsed.inputs, &supplied).unwrap(),
+        Inputs::from([("note".into(), InputValue::String(String::new()))])
+    );
+}
+
+#[test]
+fn an_emptied_input_with_a_default_is_refused_instead_of_starting_with_it() {
+    for (settings, message) in [
+        (
+            "{type: number, default: 3}",
+            "Eingabe „x“ darf nicht leer sein – sonst gilt ihr Standardwert.",
+        ),
+        (
+            "{type: choice, options: [a, b], default: b}",
+            "Eingabe „x“ darf nicht leer sein – sonst gilt ihr Standardwert.",
+        ),
+        (
+            "{type: environment, default: production}",
+            "Eingabe „x“ darf nicht leer sein – sonst gilt ihr Standardwert.",
+        ),
+        (
+            "{type: choice, options: [a, b], required: true}",
+            "Pflichtfeld „x“ darf nicht leer sein.",
+        ),
+    ] {
+        let source = format!("on:\n  workflow_dispatch:\n    inputs:\n      x: {settings}\n");
+        let specs = parse_workflow_yaml(&source).unwrap().inputs;
+        let emptied = Inputs::from([("x".into(), InputValue::String(String::new()))]);
+        assert_eq!(
+            validate_inputs(&specs, &emptied).unwrap_err(),
+            error(message),
+            "{settings}"
+        );
+    }
+}
+
+#[test]
 fn pin_inputs_are_bounded_in_count_and_characters() {
     let text = |chars: usize| InputValue::String("ä".repeat(chars));
     let widest: Inputs = (0..MAX_INPUTS)

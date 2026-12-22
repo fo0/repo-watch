@@ -3,6 +3,7 @@ import { m } from './i18n/index.svelte';
 import type {
   DispatchRequest,
   DispatchTarget,
+  InputSpec,
   InputValue,
   Pin,
   Repo,
@@ -35,6 +36,13 @@ export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
     ]),
   );
 }
+
+/**
+ * A default GitHub would fill in for an input left out, so the panel cannot
+ * offer „Nicht gesetzt“ for it. An empty text is a value of its own.
+ */
+export const hasDefault = (input: InputSpec) =>
+  input.type !== 'string' && String(input.default ?? '').trim() !== '';
 
 export function validateDispatch(
   snapshot: Snapshot,
@@ -78,10 +86,11 @@ export function inputProblem(
   const text = m().common.validation;
   for (const input of workflow.inputs) {
     const value = inputs[input.name];
-    const absent =
-      value === undefined || (typeof value === 'string' && !value.trim());
+    const empty = typeof value === 'string' && !value.trim();
+    const absent = value === undefined || empty;
     const problem = (message: string) => ({ name: input.name, message });
     if (absent && input.required) return problem(text.required(input.label));
+    if (empty && hasDefault(input)) return problem(text.empty(input.label));
     if (absent) continue;
     if (input.type === 'boolean' && typeof value !== 'boolean')
       return problem(text.boolean(input.label));

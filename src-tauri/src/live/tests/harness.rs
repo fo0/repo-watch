@@ -102,6 +102,8 @@ pub(super) struct Remote {
     pub(super) requests: Vec<(String, Method, String)>,
     /// Claim rows in the cache file at the moment each dispatch POST left.
     pub(super) claims_at_post: Vec<i64>,
+    /// The JSON body of every POST that carried one.
+    pub(super) bodies: Vec<Value>,
     pub(super) db: PathBuf,
 }
 impl Remote {
@@ -300,6 +302,9 @@ impl Transport for Fake {
         remote
             .requests
             .push((account.clone(), request.method(), target));
+        if let Some(body) = request.body() {
+            remote.bodies.push(serde_json::from_slice(body).unwrap());
+        }
         if remote.missing.contains(&account) {
             return Err(TransportError::NoCredential);
         }

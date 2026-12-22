@@ -8,7 +8,13 @@ import {
   targetKey,
   validateDispatch,
 } from './model';
-import type { DispatchRequest, Pin, Snapshot, Workflow } from './types';
+import type {
+  DispatchRequest,
+  InputSpec,
+  Pin,
+  Snapshot,
+  Workflow,
+} from './types';
 
 const snapshot = () => structuredClone(fixture) as Snapshot;
 const request = (
@@ -162,6 +168,32 @@ describe('input problems', () => {
         request({ inputs: { ...inputs, target: 'linux' } }),
       ),
     ).toBe(problem?.message);
+  });
+  it('takes an empty value as unset, unless GitHub would fill a default', () => {
+    const workflow = (input: Partial<InputSpec>): Workflow => ({
+      ...snapshot().workflows[0]!,
+      inputs: [
+        {
+          name: 'x',
+          label: 'X',
+          type: 'choice',
+          required: false,
+          options: ['a', 'b'],
+          ...input,
+        },
+      ],
+    });
+    const empty = (input: Partial<InputSpec>) =>
+      inputProblem(workflow(input), { x: '' })?.message ?? null;
+    expect(empty({})).toBeNull();
+    expect(empty({ type: 'number', options: [] })).toBeNull();
+    expect(empty({ default: 'a' })).toBe('X darf nicht leer sein.');
+    expect(empty({ type: 'number', options: [], default: 0 })).toBe(
+      'X darf nicht leer sein.',
+    );
+    expect(empty({ required: true, default: 'a' })).toBe('X ist erforderlich.');
+    // A text can be empty on purpose.
+    expect(empty({ type: 'string', options: [], default: 'a' })).toBeNull();
   });
 });
 

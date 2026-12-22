@@ -55,20 +55,20 @@ Binding rules: [owner UX rules](../agent_docs/ux_rules.md). This page lists the 
 
 Playwright specs (`tests/<name>.spec.ts`) run against the browser demo and, where noted, a labelled native IPC mock (`tests/support/tauriMock.ts`). The mocks perform no real authorization, download or installation.
 
-| Area                   | Specs                                                                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Layout at 360/480 px   | `panel`, `repositories`, `run-actions`, `uncertain-help`, `demo-connection`, `templates`                                                          |
-| Overview, maximize     | `overview`, `overview-caps`, `overview-visuals`                                                                                                   |
-| Repositories           | `repositories`, `repo-menu`, `repository-access`                                                                                                  |
-| Favorites              | `templates`, `favorite-start`, `favorite-undo`, `launch-names`                                                                                    |
-| Verlauf                | `activity`, `run-actions`, `forced-colors`                                                                                                        |
-| Starts and locks       | `launch`, `start-comfort`, `start-result`, `start-locks`, `start-reasons`, `uncertain-help`, `uncertain-release`, `reconnect-locks`, `input-note` |
-| Keyboard and focus     | `shortcuts`, `settings`, `favorite-undo`, `account-menu`, `focus-keep`                                                                            |
-| Notices and refresh    | `notices`, `panel-actions`, `refresh-recovery`                                                                                                    |
-| Accounts (native mock) | `account-menu-native`, `onboarding`, `account-selection`, `account-disconnect`, `native`, `token-permissions`                                     |
-| Sign-in                | `local-auth*`, `browser-auth`, `demo-connection`                                                                                                  |
-| Settings               | `settings`, `settings-save`, `startup`, `theme`                                                                                                   |
-| Updates (native mock)  | `update-install`, `native`                                                                                                                        |
+| Area                   | Specs                                                                                                                                                             |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Layout at 360/480 px   | `panel`, `repositories`, `run-actions`, `uncertain-help`, `demo-connection`, `templates`                                                                          |
+| Overview, maximize     | `overview`, `overview-caps`, `overview-visuals`                                                                                                                   |
+| Repositories           | `repositories`, `repo-menu`, `repository-access`                                                                                                                  |
+| Favorites              | `templates`, `favorite-start`, `favorite-undo`, `launch-names`                                                                                                    |
+| Verlauf                | `activity`, `run-actions`, `forced-colors`                                                                                                                        |
+| Starts and locks       | `launch`, `start-comfort`, `start-result`, `start-locks`, `start-reasons`, `uncertain-help`, `uncertain-release`, `reconnect-locks`, `input-note`, `input-values` |
+| Keyboard and focus     | `shortcuts`, `settings`, `favorite-undo`, `account-menu`, `focus-keep`                                                                                            |
+| Notices and refresh    | `notices`, `panel-actions`, `refresh-recovery`                                                                                                                    |
+| Accounts (native mock) | `account-menu-native`, `onboarding`, `account-selection`, `account-disconnect`, `native`, `token-permissions`                                                     |
+| Sign-in                | `local-auth*`, `browser-auth`, `demo-connection`                                                                                                                  |
+| Settings               | `settings`, `settings-save`, `startup`, `theme`                                                                                                                   |
+| Updates (native mock)  | `update-install`, `native`                                                                                                                                        |
 
 Unit tests (`src/lib/*.test.ts`) cover the model, run lists, formatting, account selection, the panel controller, the page state (`view`), starts and start reasons, favorites, notices, shortcut and menu keys, the demo, the run-link parser (`fixtures/run-links.json`) and repository link check, the IPC contract, the automatic repository rule (`autoRepos`), staged autostart (`autostart`), the update flow and changelog summary (`updates`), the theme preference and the design tokens.
 
