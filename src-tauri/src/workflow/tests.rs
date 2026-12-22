@@ -347,3 +347,35 @@ fn pin_inputs_are_bounded_in_count_and_characters() {
         "Eingabewerte eines Favoriten dürfen höchstens 8000 Zeichen lang sein."
     );
 }
+
+#[derive(serde::Deserialize)]
+struct Vector {
+    name: String,
+    input: InputSpec,
+    supplied: Inputs,
+    /// What GitHub gets; `None` when the start is refused.
+    sent: Option<Inputs>,
+}
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Vectors {
+    inputs: Vec<Vector>,
+    secret_names: Vec<String>,
+    other_names: Vec<String>,
+}
+
+#[test]
+fn inputs_and_secret_names_follow_the_vectors_shared_with_the_panel() {
+    let vectors: Vectors =
+        serde_json::from_str(include_str!("../../../fixtures/dispatch-inputs.json")).unwrap();
+    for vector in vectors.inputs {
+        let sent = validate_inputs(&[vector.input], &vector.supplied).ok();
+        assert_eq!(sent, vector.sent, "{}", vector.name);
+    }
+    for name in vectors.secret_names {
+        assert!(sensitive_key(&name), "{name}");
+    }
+    for name in vectors.other_names {
+        assert!(!sensitive_key(&name), "{name}");
+    }
+}

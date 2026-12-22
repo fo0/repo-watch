@@ -26,6 +26,7 @@ flowchart TD
         AccountSel["accountSelection.ts"]
         DemoFixture[("fixtures/demo.json")]
         RunLinksFixture[("fixtures/run-links.json shared vectors")]
+        InputsFixture[("fixtures/dispatch-inputs.json shared vectors")]
     end
 
     subgraph "Tauri Desktop Shell"
@@ -143,6 +144,8 @@ flowchart TD
     LibRs --> DemoRs
     LibRs --> RunLinkRs
     RunLinkRs -.->|"test vectors"| RunLinksFixture
+    ModelTs -.->|"same rules"| InputsFixture
+    WorkflowRs -.->|"test vectors"| InputsFixture
     LiveRs --> LiveMods
     LiveMods --> GithubRs
     LiveMods --> RunHistory
@@ -202,6 +205,7 @@ flowchart TD
     click AccountSel "src/lib/accountSelection.ts"
     click DemoFixture "fixtures/demo.json"
     click RunLinksFixture "fixtures/run-links.json"
+    click InputsFixture "fixtures/dispatch-inputs.json"
     click MainRs "src-tauri/src/main.rs"
     click DesktopRs "src-tauri/src/desktop.rs"
     click DesktopAuth "src-tauri/src/desktop_auth.rs"
@@ -239,6 +243,6 @@ flowchart TD
 
     class AppSvelte,PanelTs,StartsTs,NoticesTs,FavoritesTs,ModalsTs,ViewTs,DispatchFormTs,UpdaterTs,AutostartTs,AutoReposTs,Components,FocusTs,Styles,ThemeTs,I18nTs,Bridge,IpcTs,ClockTs,ShortcutsTs,SafeUrlTs,DemoTs,ModelTs,AccountSel frontend
     class MainRs,DesktopRs,DesktopAuth,DesktopStartup,TrayPopup,DesktopUpdates,LibRs,LiveRs,LiveMods,GithubRs,GithubMods,RunHistory,AutoReposRs,WorkflowRs,ModelsRs,AuthRs,BrowserAuth,LocalAuth,CacheRs,StartupRs,PopupRs,RunLinkRs,UpdatesRs,DemoRs,I18nRs,AppLogRs backend
-    class DemoFixture,RunLinksFixture,SQLite database
+    class DemoFixture,RunLinksFixture,InputsFixture,SQLite database
     class GitHubApi,Keyring,Releases,RunKey external
     class Checks,RustTests,IpcContract,ReleaseYml,ReleaseScripts infra

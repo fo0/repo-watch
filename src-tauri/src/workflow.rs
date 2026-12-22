@@ -274,6 +274,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
 }
 
 /// Validate types before dispatch and fill declared defaults. Never coerce booleans/numbers.
+/// The panel checks by the same rules (`inputProblem`): `fixtures/dispatch-inputs.json`.
 pub fn validate_inputs(specs: &[InputSpec], supplied: &Inputs) -> Result<Inputs, WorkflowError> {
     let names: BTreeSet<_> = specs.iter().map(|spec| spec.name.as_str()).collect();
     if names.len() != specs.len() {
@@ -387,6 +388,7 @@ fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowEr
     Ok(())
 }
 
+/// Same names (`fixtures/dispatch-inputs.json`) as `isSecretName` in the panel.
 pub fn sensitive_key(key: &str) -> bool {
     let normalized: String = key
         .chars()

@@ -23,9 +23,10 @@ export function targetKey(value: DispatchTarget): string {
   ]);
 }
 
+/** Same names (fixtures/dispatch-inputs.json) as `sensitive_key` in the service. */
 export const isSecretName = (name: string) =>
-  /(?:token|secret|password|credential|private[_-]?key|api[_-]?key)/i.test(
-    name,
+  /token|password|passwd|secret|credential|authorization|apikey|privatekey|accesskey/.test(
+    name.replace(/[^a-z0-9]/gi, '').toLowerCase(),
   );
 
 export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
@@ -90,7 +91,9 @@ export function validateDispatch(
 
 /**
  * The first workflow input whose value would block a start, with the
- * message that names it; the start dialog marks that field.
+ * message that names it; the start dialog marks that field. The service
+ * decides by the same rules (`validate_inputs`); both run the vectors in
+ * fixtures/dispatch-inputs.json.
  */
 export function inputProblem(
   workflow: Workflow,
@@ -104,7 +107,7 @@ export function inputProblem(
     const problem = (message: string) => ({ name: input.name, message });
     if (absent && input.required) return problem(text.required(input.label));
     if (empty && hasDefault(input)) return problem(text.empty(input.label));
-    if (absent) continue;
+    if (value === undefined || (empty && input.type !== 'boolean')) continue;
     if (input.type === 'boolean' && typeof value !== 'boolean')
       return problem(text.boolean(input.label));
     if (

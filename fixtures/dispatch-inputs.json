@@ -1,0 +1,707 @@
+{
+  "inputs": [
+    {
+      "name": "optional text left empty stays an empty text",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": {
+        "x": ""
+      }
+    },
+    {
+      "name": "emptied text with a default stays empty",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": [],
+        "default": "hello"
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": {
+        "x": ""
+      }
+    },
+    {
+      "name": "text of blanks is sent as typed",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": "  "
+      },
+      "sent": {
+        "x": "  "
+      }
+    },
+    {
+      "name": "text is sent as typed, blanks included",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": " 1.2 "
+      },
+      "sent": {
+        "x": " 1.2 "
+      }
+    },
+    {
+      "name": "number for a text",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": 1
+      },
+      "sent": null
+    },
+    {
+      "name": "required text",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": true,
+        "options": []
+      },
+      "supplied": {
+        "x": "1.2"
+      },
+      "sent": {
+        "x": "1.2"
+      }
+    },
+    {
+      "name": "required text left empty",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": true,
+        "options": []
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "required text of blanks",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": true,
+        "options": []
+      },
+      "supplied": {
+        "x": " "
+      },
+      "sent": null
+    },
+    {
+      "name": "required text missing",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": true,
+        "options": []
+      },
+      "supplied": {},
+      "sent": null
+    },
+    {
+      "name": "optional text missing",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {},
+      "sent": {}
+    },
+    {
+      "name": "optional number left empty is not sent",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": {}
+    },
+    {
+      "name": "optional number of blanks is not sent",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": " "
+      },
+      "sent": {}
+    },
+    {
+      "name": "emptied number with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": [],
+        "default": 3
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "emptied number with the default zero",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": [],
+        "default": 0
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "required number left empty",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": true,
+        "options": []
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "number zero",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": true,
+        "options": []
+      },
+      "supplied": {
+        "x": 0
+      },
+      "sent": {
+        "x": 0
+      }
+    },
+    {
+      "name": "decimal number",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": 1.5
+      },
+      "sent": {
+        "x": 1.5
+      }
+    },
+    {
+      "name": "number as text",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": "3"
+      },
+      "sent": null
+    },
+    {
+      "name": "boolean for a number",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": true
+      },
+      "sent": null
+    },
+    {
+      "name": "boolean false",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": true,
+        "options": []
+      },
+      "supplied": {
+        "x": false
+      },
+      "sent": {
+        "x": false
+      }
+    },
+    {
+      "name": "boolean true",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": false,
+        "options": [],
+        "default": false
+      },
+      "supplied": {
+        "x": true
+      },
+      "sent": {
+        "x": true
+      }
+    },
+    {
+      "name": "boolean as text",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": "true"
+      },
+      "sent": null
+    },
+    {
+      "name": "boolean left empty",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "number for a boolean",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": 1
+      },
+      "sent": null
+    },
+    {
+      "name": "choice",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["a", "b"]
+      },
+      "supplied": {
+        "x": "b"
+      },
+      "sent": {
+        "x": "b"
+      }
+    },
+    {
+      "name": "optional choice left empty is not sent",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["a", "b"]
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": {}
+    },
+    {
+      "name": "emptied choice with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["a", "b"],
+        "default": "a"
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "required choice left empty",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": true,
+        "options": ["a", "b"]
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "unknown option",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["a", "b"]
+      },
+      "supplied": {
+        "x": "c"
+      },
+      "sent": null
+    },
+    {
+      "name": "option with blanks",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["a", "b"]
+      },
+      "supplied": {
+        "x": " a"
+      },
+      "sent": null
+    },
+    {
+      "name": "option in another case",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["a", "b"]
+      },
+      "supplied": {
+        "x": "A"
+      },
+      "sent": null
+    },
+    {
+      "name": "number for a choice",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": false,
+        "options": ["18", "20"]
+      },
+      "supplied": {
+        "x": 18
+      },
+      "sent": null
+    },
+    {
+      "name": "environment",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": ["staging"]
+      },
+      "supplied": {
+        "x": "staging"
+      },
+      "sent": {
+        "x": "staging"
+      }
+    },
+    {
+      "name": "optional environment left empty is not sent",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": ["staging"]
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": {}
+    },
+    {
+      "name": "emptied environment with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": ["staging"],
+        "default": "staging"
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "default environment the repository does not list",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": ["staging"],
+        "default": "production"
+      },
+      "supplied": {
+        "x": "production"
+      },
+      "sent": {
+        "x": "production"
+      }
+    },
+    {
+      "name": "boolean for an environment",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": ["staging"]
+      },
+      "supplied": {
+        "x": true
+      },
+      "sent": null
+    },
+    {
+      "name": "environment without a choice left empty is not sent",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": [],
+        "note": "Fixture note."
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": {}
+    },
+    {
+      "name": "guessed environment without a choice",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": [],
+        "note": "Fixture note."
+      },
+      "supplied": {
+        "x": "production"
+      },
+      "sent": null
+    },
+    {
+      "name": "default environment without a choice",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": [],
+        "note": "Fixture note.",
+        "default": "production"
+      },
+      "supplied": {
+        "x": "production"
+      },
+      "sent": {
+        "x": "production"
+      }
+    },
+    {
+      "name": "required default environment without a choice",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": true,
+        "options": [],
+        "note": "Fixture note.",
+        "default": "production"
+      },
+      "supplied": {
+        "x": "production"
+      },
+      "sent": {
+        "x": "production"
+      }
+    },
+    {
+      "name": "other environment than the default without a choice",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": [],
+        "note": "Fixture note.",
+        "default": "production"
+      },
+      "supplied": {
+        "x": "staging"
+      },
+      "sent": null
+    },
+    {
+      "name": "required environment without a choice left empty",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": true,
+        "options": [],
+        "note": "Fixture note."
+      },
+      "supplied": {
+        "x": ""
+      },
+      "sent": null
+    },
+    {
+      "name": "unknown input",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": "1",
+        "y": "2"
+      },
+      "sent": null
+    },
+    {
+      "name": "input name in another case",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "X": "1"
+      },
+      "sent": null
+    }
+  ],
+  "secretNames": [
+    "token",
+    "GitHubToken",
+    "password",
+    "DB_PASSWORD",
+    "passwd",
+    "smtp-passwd",
+    "client-secret",
+    "credentials",
+    "Authorization",
+    "api_key",
+    "api-key",
+    "API KEY",
+    "apikey",
+    "private.key",
+    "privateKey",
+    "AWS_ACCESS_KEY_ID",
+    "accesskey"
+  ],
+  "otherNames": [
+    "version",
+    "target",
+    "dry_run",
+    "tag",
+    "key",
+    "primary_key",
+    "monkey",
+    "author",
+    "access",
+    "pass",
+    "cache-key"
+  ]
+}
