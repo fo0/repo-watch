@@ -1,8 +1,9 @@
 // Repository rows: activity, search reach and when each last ran.
+import { accountState } from './accountState';
 import { isHidden } from './hiddenRepos';
 import { isFilteredOut } from './ownerFilter';
 import { fullRepo } from './model';
-import { isActive, recentRuns, repositoryStatus } from './runs';
+import { isActive, recentRuns, repositoryStatus, runStart } from './runs';
 import { matchesTerms, searchTerms } from './search';
 import type { Repo, Run, Snapshot, Workflow } from './types';
 
@@ -26,6 +27,10 @@ export function repositoryActivity(
     (repo) => !accountId || repo.accountId === accountId,
   );
   const hidden = (repo: Repo) => isHidden(snapshot.hiddenRepos, repo);
+  /** Nothing loads without access, or before its account is reconnected. */
+  const paused = (repo: Repo) =>
+    repo.permission === 'denied' ||
+    accountState(snapshot, repo.accountId).connectivity === 'forbidden';
   const listed = (repo: Repo) =>
     !hidden(repo) && !isFilteredOut(snapshot.ownerFilters, repo);
   const loaded = ofAccount
@@ -44,6 +49,7 @@ export function repositoryActivity(
       return {
         repo,
         hidden: hidden(repo),
+        paused: paused(repo),
         loaded: true,
         runs,
         workflows,
@@ -74,6 +80,7 @@ export function repositoryActivity(
     .map((repo) => ({
       repo,
       hidden: hidden(repo),
+      paused: paused(repo),
       loaded: false,
       runs: [] as Run[],
       workflows: [] as Workflow[],
@@ -135,7 +142,7 @@ export function lastRun(
   };
   for (const run of snapshot.runs)
     if (inScope(run.repoId, run.workflowId)) {
-      consider(run.createdAt);
+      consider(runStart(run));
       active ||= isActive(run);
     }
   for (const workflow of snapshot.workflows)

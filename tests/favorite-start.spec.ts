@@ -22,8 +22,9 @@ const claim = {
 
 /**
  * Labelled IPC mock of the native shell on the Favoriten page: the stored
- * favorites lose their required `version` (`incomplete`), a persisted claim
- * locks `main` (`locked`), and only `accept` lets a dispatch succeed.
+ * favorites lose their required `version`, which then has no default either
+ * (`incomplete`), a persisted claim locks `main` (`locked`), and only `accept`
+ * lets a dispatch succeed.
  */
 async function nativeFavorites(
   page: Page,
@@ -53,6 +54,14 @@ async function nativeFavorites(
               }
             : pin,
         ),
+        workflows: fixture.workflows.map((workflow) => ({
+          ...workflow,
+          inputs: workflow.inputs.map((input) =>
+            options.incomplete && input.name === 'version'
+              ? { ...input, default: undefined }
+              : input,
+          ),
+        })),
       };
       return (cmd) => {
         if (cmd === 'snapshot' || cmd === 'refresh_snapshot') return snapshot;

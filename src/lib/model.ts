@@ -3,6 +3,7 @@ import { m } from './i18n/index.svelte';
 import type {
   DispatchRequest,
   DispatchTarget,
+  InputSpec,
   InputValue,
   Pin,
   Repo,
@@ -22,9 +23,10 @@ export function targetKey(value: DispatchTarget): string {
   ]);
 }
 
+/** Same names (fixtures/dispatch-inputs.json) as `sensitive_key` in the service. */
 export const isSecretName = (name: string) =>
-  /(?:token|secret|password|credential|private[_-]?key|api[_-]?key)/i.test(
-    name,
+  /token|password|passwd|secret|credential|authorization|apikey|privatekey|accesskey/.test(
+    name.replace(/[^a-z0-9]/gi, '').toLowerCase(),
   );
 
 export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
@@ -35,6 +37,48 @@ export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
     ]),
   );
 }
+
+/**
+ * A favorite's stored inputs as the workflow takes them now: an input it
+ * gained since has its default, which the service sends for a missing one;
+ * one it dropped is left out. A number or yes/no stored before its input
+ * became a text or choice counts as the text its field shows: picking the
+ * shown option again would change nothing. Any other value that no longer
+ * fits stays, for `inputProblem` to name.
+ */
+export function currentInputs(
+  workflow: Workflow,
+  stored: Record<string, InputValue>,
+): Record<string, InputValue> {
+  const inputs = defaultInputs(workflow);
+  for (const { name, type } of workflow.inputs)
+    if (Object.hasOwn(stored, name))
+      inputs[name] =
+        type === 'boolean' || type === 'number'
+          ? stored[name]!
+          : String(stored[name]);
+  return inputs;
+}
+
+/**
+ * A default GitHub would fill in for an input left out, so the panel cannot
+ * offer „Nicht gesetzt“ for it. An empty text is a value of its own.
+ */
+export const hasDefault = (input: InputSpec) =>
+  input.type !== 'string' && String(input.default ?? '').trim() !== '';
+
+/**
+ * The values a choice or environment input offers. The workflow author's own
+ * default environment is always one of them, also while the service could not
+ * list the environments (`InputSpec.note`); the service takes it as well.
+ */
+export const inputOptions = ({ type, options, default: value }: InputSpec) =>
+  type === 'environment' &&
+  typeof value === 'string' &&
+  value.trim() &&
+  !options.includes(value)
+    ? [value, ...options]
+    : options;
 
 export function validateDispatch(
   snapshot: Snapshot,
@@ -69,7 +113,10 @@ export function validateDispatch(
 
 /**
  * The first workflow input whose value would block a start, with the
- * message that names it; the start dialog marks that field.
+ * message that names it; the start dialog marks that field. A missing input
+ * counts as its default, which the service sends. The service decides by the
+ * same rules (`validate_inputs`); both run the vectors in
+ * fixtures/dispatch-inputs.json.
  */
 export function inputProblem(
   workflow: Workflow,
@@ -77,12 +124,13 @@ export function inputProblem(
 ): { name: string; message: string } | null {
   const text = m().common.validation;
   for (const input of workflow.inputs) {
-    const value = inputs[input.name];
-    const absent =
-      value === undefined || (typeof value === 'string' && !value.trim());
+    const value = inputs[input.name] ?? input.default;
+    const empty = typeof value === 'string' && !value.trim();
+    const absent = value === undefined || empty;
     const problem = (message: string) => ({ name: input.name, message });
     if (absent && input.required) return problem(text.required(input.label));
-    if (absent) continue;
+    if (empty && hasDefault(input)) return problem(text.empty(input.label));
+    if (value === undefined || (empty && input.type !== 'boolean')) continue;
     if (input.type === 'boolean' && typeof value !== 'boolean')
       return problem(text.boolean(input.label));
     if (
@@ -97,7 +145,7 @@ export function inputProblem(
       return problem(text.text(input.label));
     if (
       ['choice', 'environment'].includes(input.type) &&
-      !input.options.includes(String(value))
+      !inputOptions(input).includes(String(value))
     )
       return problem(text.option(input.label));
   }

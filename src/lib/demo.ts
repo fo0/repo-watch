@@ -5,7 +5,7 @@ import { demoHidden } from './hiddenRepos';
 import { m } from './i18n/index.svelte';
 import { demoLog } from './logLevel';
 import { safePin, targetKey, validateDispatch } from './model';
-import { demoOwners } from './ownerFilter';
+import { demoOwners, isFilteredOut } from './ownerFilter';
 import { demoRefresh } from './refresh';
 import type { Bridge, DemoControls, PreferenceStorage } from './bridgeTypes';
 import type {
@@ -27,6 +27,12 @@ const fingerprint = (request: DispatchRequest) =>
     targetKey(request),
     Object.entries(request.inputs).sort(([a], [b]) => a.localeCompare(b)),
   ]);
+
+/** For saving favorites: natively a repository need not be shown for that. */
+const withAllShown = (data: Snapshot): Snapshot => ({
+  ...data,
+  repos: data.repos.map((repo) => ({ ...repo, selected: true })),
+});
 
 /** The fixture under the native rule: each account's newest repositories. */
 function initial(
@@ -50,6 +56,9 @@ export function createDemoBridge(
   let scenario: DemoScenario = 'normal';
   let nextRun = 9000;
   let generation = 0;
+  let revision = 0;
+  /** Opened from the search: they stay for the session, as natively. */
+  const opened = new Set<string>();
   const pending = new Set<string>();
   const uncertain = new Map<string, UncertainStart>();
   const claims = new Map<string, string>();
@@ -61,10 +70,7 @@ export function createDemoBridge(
     const stored = JSON.parse(storage?.getItem(PREFERENCE_KEY) ?? 'null');
     if (stored && Array.isArray(stored.pins)) {
       // A saved pin may belong to any fixture repository; it keeps it shown.
-      const validation = copy(data);
-      validation.repos.forEach((r) => {
-        r.selected = true;
-      });
+      const validation = withAllShown(data);
       data = initial(
         stored.pins.flatMap((pin: Pin) => {
           try {
@@ -128,6 +134,7 @@ export function createDemoBridge(
           : scenario === 'forbidden'
             ? m().demo.forbidden
             : undefined,
+      revision: ++revision,
     });
   };
   const reject = (message: string): DispatchOutcome => ({
@@ -144,13 +151,28 @@ export function createDemoBridge(
       return snapshot();
     },
     async savePin(pin) {
-      const safe = safePin(data, copy(pin));
-      data.pins = [...data.pins.filter((p) => p.id !== safe.id), safe];
+      const safe = safePin(withAllShown(data), copy(pin));
+      // An edited favorite keeps its place, as natively.
+      data.pins = data.pins.some((p) => p.id === safe.id)
+        ? data.pins.map((p) => (p.id === safe.id ? safe : p))
+        : [...data.pins, safe];
+      // A favorite selects its repository, also one deselected before an undo.
+      data.repos.find((r) => r.id === safe.repoId)!.selected = true;
       persist();
       return snapshot();
     },
     async deletePin(pinId) {
+      const pin = data.pins.find((p) => p.id === pinId);
       data.pins = data.pins.filter((p) => p.id !== pinId);
+      // A repository only this favorite kept leaves at once, as natively.
+      const repo = data.repos.find((r) => r.id === pin?.repoId);
+      if (repo && !opened.has(repo.id))
+        repo.selected = autoSelect(
+          data.repos,
+          data.pins,
+          hidden.list,
+          owners.list,
+        ).some((r) => r.id === repo.id && r.selected);
       persist();
       return snapshot();
     },
@@ -210,6 +232,7 @@ export function createDemoBridge(
           status: 'queued',
           conclusion: null,
           createdAt: now,
+          startedAt: now,
           updatedAt: now,
           htmlUrl: '',
         });
@@ -246,6 +269,7 @@ export function createDemoBridge(
       await delay();
       const repo = data.repos.find((r) => r.id === repoId);
       if (!repo) throw new Error(m().demo.repoNotFound);
+      if (!repo.selected) opened.add(repoId);
       repo.selected = true;
       return snapshot();
     },
@@ -253,6 +277,7 @@ export function createDemoBridge(
       data.repos = hidden.change(data.repos, accountId, repoId, hide, (list) =>
         autoSelect(data.repos, data.pins, list, owners.list),
       );
+      if (hide) opened.delete(repoId);
       return snapshot();
     },
     async setOwnerFilter(accountId, watched) {
@@ -263,6 +288,8 @@ export function createDemoBridge(
         watched,
         (list) => autoSelect(data.repos, data.pins, hidden.list, list),
       );
+      for (const repo of data.repos)
+        if (isFilteredOut(owners.list, repo)) opened.delete(repo.id);
       return snapshot();
     },
     async releaseUncertainStart(start) {
@@ -286,6 +313,7 @@ export function createDemoBridge(
       generation++;
       hidden.reset();
       owners.reset();
+      opened.clear();
       data = initial();
       scenario = 'normal';
       nextRun = 9000;

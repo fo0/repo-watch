@@ -36,9 +36,7 @@
       panel.mutating ||
       panel.starts.any ||
       panel.starts.releasing.size > 0 ||
-      panel.actions.cancelling.size > 0 ||
-      panel.actions.opening.size > 0 ||
-      panel.actions.hiding.size > 0,
+      panel.actions.operating,
   }));
   const snapshot = $derived(panel.snapshot);
   const demo = $derived(panel.demo);

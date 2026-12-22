@@ -8,6 +8,7 @@ fn request() -> DispatchRequest {
         git_ref: "main".into(),
         inputs: Inputs::new(),
         request_id: "start-1".into(),
+        leave_out: Vec::new(),
     }
 }
 

@@ -19,6 +19,8 @@
     claim,
     openRun,
     releasing,
+    startOff,
+    onStartWithout,
     onCheckStatus,
     onRelease,
     onShowRun,
@@ -42,6 +44,10 @@
     /** An open run of the chosen workflow on the chosen ref, shown without a result. */
     openRun?: Run | null | undefined;
     releasing: boolean;
+    /** Why no start can go out right now, as the start button's tooltip. */
+    startOff: string | null;
+    /** Starts without the inputs the outcome asks about. */
+    onStartWithout: (leaveOut: string[]) => void;
     onCheckStatus: () => void;
     onRelease: (claim?: UncertainStart) => Promise<void>;
     onShowRun: (runId: number) => void;
@@ -50,6 +56,8 @@
   let box = $state<HTMLElement>();
   let errorBox = $state<HTMLElement>();
   let noticeBox = $state<HTMLElement>();
+  /** The start waits for an answer; nothing was refused for good. */
+  const asks = $derived(!!outcome?.leftOut?.length);
   const runUrl = $derived(safeGitHubUrl(outcome?.htmlUrl ?? ''));
 
   /** Brings a fresh result or error into view and moves focus to it. */
@@ -98,8 +106,8 @@
 {#if outcome}<div
     class="outcome"
     class:accepted={outcome.state === 'accepted'}
-    class:uncertain={outcome.state === 'uncertain'}
-    class:rejected={outcome.state === 'rejected'}
+    class:uncertain={outcome.state === 'uncertain' || asks}
+    class:rejected={outcome.state === 'rejected' && !asks}
     role="status"
     tabindex="-1"
     bind:this={box}
@@ -113,7 +121,9 @@
             : m().dispatch.outcome.accepted
           : outcome.state === 'uncertain'
             ? m().dispatch.uncertain.title
-            : m().dispatch.outcome.rejected}
+            : asks
+              ? m().dispatch.outcome.notStartedYet
+              : m().dispatch.outcome.rejected}
       </strong>
       <p>{outcome.message}</p>
       {#if outcome.state === 'accepted' && outcome.runId}
@@ -132,6 +142,16 @@
           {m().dispatch.outcome.showInHistory}<Icon name="arrow" size={13} />
         </button>
       {/if}
+      {#if outcome.leftOut?.length}{@const names = outcome.leftOut}<button
+          type="button"
+          class="text-button"
+          onclick={(event) =>
+            event.detail <= 1 && !startOff && onStartWithout(names)}
+          aria-disabled={startOff ? 'true' : undefined}
+          title={startOff ?? undefined}
+        >
+          {m().dispatch.outcome.startWithout(names.length)}
+        </button>{/if}
       {#if outcome.state === 'uncertain'}{@render checkStatus()}{/if}
     </div>
   </div>

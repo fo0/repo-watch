@@ -14,6 +14,7 @@ fn repo(number: u64, day: Option<u64>, selected: bool) -> Repo {
         default_branch: "main".into(),
         pushed_at: day.map(|day| format!("2026-10-{day:02}T08:00:00Z")),
         selected,
+        unread: false,
         permission: Permission::Write,
     }
 }
@@ -98,7 +99,7 @@ fn a_repository_that_becomes_one_of_the_newest_loads_its_initial_history() {
     h.load(&first.iter().map(String::as_str).collect::<Vec<_>>());
     assert!(h.live.snapshot().runs.iter().any(|run| run.id == 10));
     assert_eq!(h.remote().count("github-1", "/fixture-2/"), 0);
-    let initial = |n: u64| format!("/fixture-{n}/actions/runs?per_page=50");
+    let newest = |n: u64| format!("/fixture-{n}/actions/runs?per_page=50");
     let window = |n: u64| format!("/fixture-{n}/actions/runs?per_page=100&created");
 
     // Its newest push grows old: the repository leaves the selection and is not read.
@@ -109,7 +110,7 @@ fn a_repository_that_becomes_one_of_the_newest_loads_its_initial_history() {
     assert_eq!(selected_ids(&snapshot), ids(2..=11));
     assert!(!snapshot.runs.iter().any(|run| run.id == 10));
     assert_eq!(h.remote().count("github-1", "/fixture-1/"), 0);
-    assert_eq!(h.remote().count("github-1", &initial(2)), 1);
+    assert_eq!(h.remote().count("github-1", &newest(2)), 1);
 
     // A new push brings it back with its initial history, not just the runs since then.
     h.remote().pushed.insert(1, "2026-10-31T08:00:00Z".into());
@@ -119,10 +120,10 @@ fn a_repository_that_becomes_one_of_the_newest_loads_its_initial_history() {
     assert_eq!(selected_ids(&snapshot), first);
     assert!(snapshot.runs.iter().any(|run| run.id == 10));
     let remote = h.remote();
-    assert_eq!(remote.count("github-1", &initial(1)), 1);
+    assert_eq!(remote.count("github-1", &newest(1)), 1);
     assert_eq!(remote.count("github-1", &window(1)), 0);
     assert_eq!(
-        remote.count("github-1", &window(3)),
+        remote.count("github-1", &newest(3)),
         1,
         "a kept one polls on"
     );

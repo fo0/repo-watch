@@ -58,6 +58,7 @@ export const repos: typeof German = {
     workflows: (count: number) =>
       count === 1 ? '1 workflow' : `${count} workflows`,
     noRunsYet: 'No runs yet',
+    loading: 'Loading…',
     readOnly: 'Read only',
     noAccess: 'No access',
     loadingWorkflows: 'Loading workflows…',

@@ -158,6 +158,7 @@ pub(super) fn account_repos<T: Transport>(
                 .filter(|pushed| push_time(Some(pushed)).is_some())
                 .map(str::to_owned),
             selected: false,
+            unread: false,
             permission,
         });
     }

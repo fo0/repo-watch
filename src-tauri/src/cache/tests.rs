@@ -447,6 +447,29 @@ fn deleting_one_accounts_pin_does_not_delete_another_accounts_same_id() {
 }
 
 #[test]
+fn favorites_load_in_the_order_they_were_added_and_an_edit_keeps_its_place() {
+    let cache = Cache::in_memory().unwrap();
+    let mut pin = DemoStore::new().snapshot().pins.remove(0);
+    let ids = |cache: &Cache| -> Vec<String> {
+        let pins = cache.load_pins("demo-personal").unwrap();
+        pins.into_iter().map(|pin| pin.id).collect()
+    };
+    for id in ["f3", "a1", "c2"] {
+        pin.id = id.into();
+        cache.save_pin("demo-personal", &pin).unwrap();
+    }
+    assert_eq!(ids(&cache), ["f3", "a1", "c2"]);
+    pin.id = "f3".into();
+    pin.label = "Edited".into();
+    cache.save_pin("demo-personal", &pin).unwrap();
+    assert_eq!(ids(&cache), ["f3", "a1", "c2"]);
+    // Removed and saved again (undo): at the end, like a new one.
+    cache.delete_pin("demo-personal", "f3").unwrap();
+    cache.save_pin("demo-personal", &pin).unwrap();
+    assert_eq!(ids(&cache), ["a1", "c2", "f3"]);
+}
+
+#[test]
 fn a_file_cache_uses_wal_with_full_sync_so_a_dispatch_claim_survives_power_loss() {
     let path = temp_db("durability");
     let cache = Cache::open(&path).unwrap();

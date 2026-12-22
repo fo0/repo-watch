@@ -75,9 +75,9 @@ export function shortcutFor(event: KeyPress): Shortcut | null {
     if (isComma(event)) return { kind: 'settings' };
     // Ctrl+F is the familiar find key; it searches the panel's lists.
     if (isLetter(event, 'f')) return { kind: 'find' };
+    // The keypad counts by its key: without NumLock it is End, Down, Page Down.
     const digit =
-      /^(?:Digit|Numpad)([1-3])$/.exec(event.code)?.[1] ??
-      /^[1-3]$/.exec(event.key)?.[0];
+      /^Digit([1-3])$/.exec(event.code)?.[1] ?? /^[1-3]$/.exec(event.key)?.[0];
     const page = digit ? SECTION_ORDER[Number(digit) - 1] : undefined;
     return page ? { kind: 'section', page } : null;
   }

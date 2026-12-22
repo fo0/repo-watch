@@ -4,21 +4,22 @@
 //! `transport` (HTTPS and vault-backed bearer tokens), `connect` (adding and removing
 //! accounts), `refresh` (catalog, metadata and run orchestration), `schedule` (per-scope
 //! refresh timers), `catalog` (repository and ref listings), `last_run` (the latest run of
-//! workflows without known runs), `browse` (repositories opened from the panel search),
+//! workflows without known runs), `workflow_file` (what a workflow's file declares),
+//! `browse` (repositories opened from the panel search),
 //! `dispatch` (claimed, exactly-once workflow starts), `cancel` (run cancellation),
-//! `hidden` (repositories the user hid from the panel lists) and `owners` (the repository
-//! owners each account watches).
+//! `hidden` (repositories the user hid from the panel lists), `owners` (the repository
+//! owners each account watches) and `restore` (the cached state at startup).
 use crate::{
     auth::NativeKeyring,
     cache::{AppSettings, Cache, CacheError},
     github::{ApiClient, ApiError, ApiUrl, Transport},
     i18n::tr,
     models::*,
-    workflow::{parse_workflow_yaml, validate_non_secret_inputs},
+    workflow::validate_non_secret_inputs,
 };
-use base64::Engine as _;
 use serde_json::Value;
 use std::{
+    cell::Cell,
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
@@ -33,14 +34,18 @@ mod health;
 mod hidden;
 mod last_run;
 mod owners;
+mod pace;
 mod refresh;
+mod restore;
 mod schedule;
 mod transport;
+mod workflow_file;
 
 use browse::Browsed;
 use health::Health;
 use schedule::Schedule;
 pub use transport::HttpTransport;
+use workflow_file::FileLog;
 
 pub fn now() -> u64 {
     chrono::Utc::now().timestamp().max(0) as u64
@@ -97,7 +102,15 @@ pub fn empty_snapshot() -> Snapshot {
         hidden_repos: vec![],
         owner_filters: vec![],
         account_states: vec![],
+        revision: None,
     }
+}
+/// Every account shows its cached data until its first refresh.
+fn unchecked_notice() -> &'static str {
+    tr(
+        "Letzter gespeicherter Stand · Verbindung wird geprüft.",
+        "Last saved state · checking the connection.",
+    )
 }
 fn cache_notice() -> &'static str {
     tr(
@@ -191,14 +204,21 @@ pub struct LiveStore<T: Transport = HttpTransport> {
     clock: fn() -> u64,
     /// The user's refresh interval (`refresh_interval`), read once and kept in step on save.
     refresh_seconds: u64,
+    /// The worker refreshes at its next tick: a repository moved up into the selection, or a
+    /// cancelled sign-in left an access behind that the panel has not heard of.
+    wake: bool,
     /// Repositories the user hid (`AppSettings::hidden_repos`), kept in step on save.
     hidden: Vec<HiddenRepo>,
     /// The owners each account watches (`AppSettings::owner_filters`), kept in step on save.
     owner_filters: Vec<OwnerFilter>,
     /// The failing scopes last written to the log, so a lasting failure is logged once.
     failure_log: crate::app_log::FailureLog,
+    /// The unusable workflow files last written to the log.
+    file_log: FileLog,
     /// Freshness and catalog completeness per account; `data.stale` sums it up.
     health: Health,
+    /// `Snapshot::revision` of the last snapshot handed out.
+    revision: Cell<u64>,
 }
 impl LiveStore<HttpTransport> {
     pub fn new(cache: Cache, keyring: Arc<dyn NativeKeyring>) -> Result<Self, String> {
@@ -212,32 +232,7 @@ impl<T: Transport> LiveStore<T> {
         keyring: Arc<dyn NativeKeyring>,
         client: ApiClient<T>,
     ) -> Result<Self, String> {
-        let mut data = empty_snapshot();
-        let mut health = Health::default();
-        for account in cache.account_ids().map_err(|_| {
-            tr(
-                "Konten konnten nicht geladen werden.",
-                "Accounts could not be loaded.",
-            )
-        })? {
-            if let Some(cached) = cache.load_snapshot(&account).map_err(|_| {
-                tr(
-                    "Cache konnte nicht geladen werden.",
-                    "Cache could not be loaded.",
-                )
-            })? {
-                if cached.mode != Mode::Live {
-                    continue;
-                }
-                health.cached(&account, &cached.updated_at);
-                data.accounts.extend(cached.accounts);
-                data.repos.extend(cached.repos);
-                data.workflows.extend(cached.workflows);
-                data.runs.extend(cached.runs);
-                data.pins.extend(cached.pins);
-                data.updated_at = cached.updated_at;
-            }
-        }
+        let (data, health) = restore::restore(&cache)?;
         let claims = cache.uncertain_starts().map_err(|_| {
             tr(
                 "Startsperren konnten nicht geladen werden.",
@@ -250,18 +245,7 @@ impl<T: Transport> LiveStore<T> {
         crate::app_log::set_level(settings.log_level.unwrap_or_default());
         let hidden = settings.hidden_repos;
         let owner_filters = settings.owner_filters;
-        if !data.accounts.is_empty() {
-            data.stale = true;
-            data.connectivity = Connectivity::Offline;
-            data.message = Some(
-                tr(
-                    "Letzter gespeicherter Stand · Verbindung wird geprüft.",
-                    "Last saved state · checking the connection.",
-                )
-                .into(),
-            );
-        }
-        Ok(Self {
+        let mut store = Self {
             client,
             data,
             keyring,
@@ -275,16 +259,24 @@ impl<T: Transport> LiveStore<T> {
             claims,
             clock: now,
             refresh_seconds,
+            wake: false,
             hidden,
             owner_filters,
             failure_log: crate::app_log::FailureLog::default(),
+            file_log: FileLog::default(),
             health,
-        })
+            revision: Cell::new(0),
+        };
+        store.summarize();
+        Ok(store)
     }
     /// A denied repository's open runs are frozen at their last known state; they leave the
-    /// panel instead of looking current. Completed runs stay as history.
+    /// panel instead of looking current. Completed runs stay as history. Every caller holds
+    /// the engine, so the raised `revision` orders the snapshots by the state they show.
     pub fn snapshot(&self) -> Snapshot {
         let mut snapshot = self.data.clone();
+        self.revision.set(self.revision.get() + 1);
+        snapshot.revision = Some(self.revision.get());
         snapshot.uncertain_starts = self.claims.clone();
         snapshot.hidden_repos = self.hidden_of_accounts();
         snapshot.owner_filters = self.owner_filters_of_accounts();
@@ -351,27 +343,6 @@ impl<T: Transport> LiveStore<T> {
         crate::app_log::info(&format!("settings: log level={}", level.label()));
         Ok(level)
     }
-    /// Whether the panel shows an open run (queued, running, waiting; not stuck), or a started run is still
-    /// being followed, so a refresh is due every 15 seconds
-    /// (`refresh_interval::OPEN_RUN_SECONDS`). Matches `snapshot`: a denied repository's
-    /// frozen open runs do not count.
-    pub fn has_open_run(&self) -> bool {
-        let open = self.data.runs.iter().any(|run| {
-            run.status.is_open()
-                && !self
-                    .data
-                    .repos
-                    .iter()
-                    .any(|repo| repo.id == run.repo_id && repo.permission == Permission::Denied)
-        });
-        // A started run the history does not list yet, e.g. after its first follow-up read
-        // failed, is followed at the open-run pace too, as long as a refresh still reads it.
-        open || self.tracked.values().any(|tracker| {
-            self.data.repos.iter().any(|repo| {
-                repo.id == tracker.repo_id && repo.selected && repo.permission != Permission::Denied
-            })
-        })
-    }
     fn pages(
         &self,
         account: &str,
@@ -391,53 +362,24 @@ impl<T: Transport> LiveStore<T> {
             .next()
             .ok_or(ApiError::InvalidResponse)
     }
-    /// Writes the public metadata cache. A failed write never marks data stale: what is in
-    /// memory is still what GitHub returned, so the failure only becomes a notice.
+    /// Writes the public metadata cache, each account's row with the time of its own last
+    /// refresh, or none before its first one. A failed write never marks data stale: what is
+    /// in memory is still what GitHub returned, so the failure only becomes a notice.
     fn persist(&mut self) {
         let mut failed = false;
+        let summary = self.data.updated_at.clone();
         for account in &self.data.accounts {
+            let own = self.health.updated_at(&account.id).unwrap_or_default();
+            self.data.updated_at = own.to_owned();
             failed |= self.cache.save_snapshot(&account.id, &self.data).is_err();
         }
+        self.data.updated_at = summary;
         if failed {
             self.data.message = Some(with_notice(self.data.message.take(), cache_notice()));
         }
     }
-    fn yaml(
-        &self,
-        repo: &Repo,
-        path: &str,
-        git_ref: &str,
-    ) -> Result<crate::workflow::ParsedWorkflow, String> {
-        if !path.starts_with(".github/workflows/")
-            || path.split('/').any(|s| s == ".." || s.is_empty())
-        {
-            return Err(tr("Workflow-Pfad ungültig.", "Invalid workflow path.").into());
-        }
-        let mut segments = vec!["repos", &repo.owner, &repo.name, "contents"];
-        segments.extend(path.split('/'));
-        let value = self
-            .one(&repo.account_id, &segments, &[("ref", git_ref)])
-            .map_err(|error| match error {
-                // Dispatch reads the default branch first; a 404 at another ref means that
-                // branch or tag is gone or does not contain the workflow file.
-                ApiError::Http(404) if git_ref != repo.default_branch => crate::trf!(
-                    "Workflow auf „{git_ref}“ nicht gefunden – der Branch oder Tag fehlt oder enthält den Workflow nicht.",
-                    "Workflow not found on “{git_ref}” – the branch or tag is missing or does not contain the workflow."
-                ),
-                other => other.to_string(),
-            })?;
-        let invalid = || tr("Workflow-Inhalt ungültig.", "Invalid workflow content.");
-        if value["encoding"] != "base64" {
-            return Err(invalid().into());
-        }
-        let bytes = base64::engine::general_purpose::STANDARD
-            .decode(text(&value, "content")?.replace(['\n', '\r'], ""))
-            .map_err(|_| invalid())?;
-        let source = std::str::from_utf8(&bytes)
-            .map_err(|_| tr("Workflow ist kein UTF-8.", "Workflow is not UTF-8."))?;
-        parse_workflow_yaml(source).map_err(|e| e.to_string())
-    }
-    /// Pins have their own cache table, so saving or deleting one never rewrites the snapshot.
+    /// Pins have their own cache table: saving or deleting one rewrites the snapshot only when
+    /// that changes the selection.
     pub fn save_pin(&mut self, pin: Pin) -> Result<Snapshot, String> {
         validate_pin_fields(&pin)?;
         check_pin_room(&self.data.pins, &pin.id)?;
@@ -474,17 +416,33 @@ impl<T: Transport> LiveStore<T> {
         self.cache
             .save_pin(&pin.account_id, &pin)
             .map_err(pin_save_error)?;
-        self.data.pins.retain(|p| p.id != pin.id);
-        self.data.pins.push(pin);
+        let mut repos = self.data.repos.iter();
+        let shown = repos.any(|r| r.id == pin.repo_id && r.selected);
+        // An edited favorite keeps its place, as its cache row does.
+        match self.data.pins.iter_mut().find(|p| p.id == pin.id) {
+            Some(known) => *known = pin,
+            None => self.data.pins.push(pin),
+        }
+        // A favorite always shows its repository. One restored by „Rückgängig“ may have lost
+        // it to a listing that came in between: it is selected and loads again at once.
+        if !shown {
+            self.reselect();
+        }
         Ok(self.snapshot())
     }
+    /// A repository only this favorite kept leaves the selection at once, and what failed for
+    /// it goes along. Its workflows stay known, which „Rückgängig“ (`save_pin`) needs.
     pub fn delete_pin(&mut self, id: String) -> Result<Snapshot, String> {
-        if let Some(pin) = self.data.pins.iter().find(|p| p.id == id) {
-            self.cache
-                .delete_pin(&pin.account_id, &id)
-                .map_err(|_| pin_delete_failed())?;
+        let Some(index) = self.data.pins.iter().position(|p| p.id == id) else {
+            return Ok(self.snapshot());
+        };
+        self.cache
+            .delete_pin(&self.data.pins[index].account_id, &id)
+            .map_err(|_| pin_delete_failed())?;
+        let removed = self.data.pins.remove(index);
+        if !self.data.pins.iter().any(|p| p.repo_id == removed.repo_id) {
+            self.reselect();
         }
-        self.data.pins.retain(|p| p.id != id);
         Ok(self.snapshot())
     }
 }

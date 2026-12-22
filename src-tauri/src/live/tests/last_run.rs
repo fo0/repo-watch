@@ -34,14 +34,13 @@ fn a_workflow_without_known_runs_shows_its_latest_run_and_one_with_runs_needs_no
     let mut remote = Remote::new();
     remote.extra_workflows.push(workflow(12, "release"));
     remote.runs.insert(1, vec![run(1, 10, "completed")]);
-    // The release ran long ago: only its own run listing still reaches it.
-    remote.archived.insert(
-        1,
-        vec![
-            workflow_run(4, 12, "2026-08-01T08:00:00Z"),
-            workflow_run(5, 12, "2026-09-15T08:00:00Z"),
-        ],
-    );
+    // The release ran long ago: only its own run listing still reaches it. Its newest run was
+    // re-run later, which GitHub dates by `run_started_at`.
+    let mut rerun = workflow_run(5, 12, "2026-09-01T08:00:00Z");
+    rerun["run_started_at"] = "2026-09-15T08:00:00Z".into();
+    remote
+        .archived
+        .insert(1, vec![workflow_run(4, 12, "2026-08-01T08:00:00Z"), rerun]);
     let mut h = Harness::new("last-run", remote, &["github-1"]);
     h.load(&["github-1:1"]);
     // The first metadata read comes before any run is known, so both are looked up, each

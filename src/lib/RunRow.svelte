@@ -8,6 +8,7 @@
   import {
     isActive,
     runLabel,
+    runStart,
     runTone,
     shortRepo,
     statusLabel,
@@ -69,16 +70,6 @@
   /** „Run abbrechen“ asks once more before it cancels. */
   const confirm = new ArmedConfirm<true>();
   onDestroy(confirm.disarm);
-  /**
-   * Escape on the armed button disarms it and focus stays, as in „Läuft
-   * gerade“; the prevented key never reaches the panel, which would leave
-   * the Verlauf.
-   */
-  function disarmOnEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !confirm.is(true)) return;
-    event.preventDefault();
-    confirm.disarm();
-  }
 </script>
 
 <article class="run" class:expanded data-run={`${run.repoId}:${run.id}`}>
@@ -135,7 +126,7 @@
       </div>
       <div class="run-fact">
         <span>{m().common.moment.started}</span><strong>
-          {dayTime(run.createdAt, now)}{demo ? m().common.demoTime : ''}
+          {dayTime(runStart(run), now)}{demo ? m().common.demoTime : ''}
         </strong>
       </div>
       <div class="run-fact">
@@ -174,10 +165,11 @@
             class:armed={confirm.is(true)}
             aria-disabled={cancelling ? 'true' : undefined}
             title={confirm.is(true) ? cancelText.confirmTitle : undefined}
-            onclick={() =>
-              !cancelling && confirm.press(true, () => onCancel?.())}
+            onclick={(event) =>
+              !cancelling &&
+              confirm.press(true, event.detail, () => onCancel?.())}
             onblur={confirm.disarm}
-            onkeydown={disarmOnEscape}
+            onkeydown={(event) => confirm.keydown(event, true)}
           >
             <Icon name="stop" size={13} />{cancelling
               ? cancelText.pendingTitle

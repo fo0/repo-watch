@@ -4,7 +4,7 @@
 use super::LiveStore;
 use crate::i18n::tr;
 use crate::{auto_repos::auto_select, github::Transport, models::*};
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 
 /// Hidden repositories kept at most; far below the settings row's size limit.
 pub(super) const MAX_HIDDEN_REPOS: usize = 1000;
@@ -117,18 +117,41 @@ impl<T: Transport> LiveStore<T> {
         Ok(())
     }
 
+    /// The selected repositories by ID, each with its `unread` mark, for `selection_changed`.
+    pub(super) fn selection(&self) -> BTreeMap<String, bool> {
+        let selected = self.data.repos.iter().filter(|repo| repo.selected);
+        selected
+            .map(|repo| (repo.id.clone(), repo.unread))
+            .collect()
+    }
+
+    /// Settles a changed selection; `before` is the earlier one. A newly selected repository's
+    /// runs left the snapshot when it was deselected, so the next refresh loads its metadata
+    /// and its initial history instead of following its old timers; until both were read it is
+    /// `unread`. Returns whether there is one.
+    pub(super) fn selection_changed(&mut self, before: &BTreeMap<String, bool>) -> bool {
+        let mut added = false;
+        for repo in &mut self.data.repos {
+            let known = before.get(&repo.id).copied();
+            if repo.selected && known.is_none() {
+                added = true;
+                self.schedule.metadata_now(&repo.id);
+                self.history_since.remove(&repo.id);
+                self.poll_at.remove(&repo.id);
+            }
+            repo.unread = repo.selected && known.unwrap_or(true);
+        }
+        added
+    }
+
     /// The automatic selection over the known catalog, as the next listing would make it
     /// (hidden repositories and owner filters included), keeping the repositories opened from
-    /// the search. A newly selected repository loads its initial history on the next refresh;
-    /// a deselected one's runs leave the snapshot, as a refresh would drop them.
+    /// the search. A newly selected repository wakes the desktop worker, whose refresh loads
+    /// it (`selection_changed`); a deselected one's runs leave the snapshot, as a refresh
+    /// would drop them, and so do its failures. An account whose failed read went with them is
+    /// settled by its listing instead.
     pub(super) fn reselect(&mut self) {
-        let before: BTreeSet<_> = self
-            .data
-            .repos
-            .iter()
-            .filter(|repo| repo.selected)
-            .map(|repo| repo.id.clone())
-            .collect();
+        let before = self.selection();
         auto_select(
             &mut self.data.repos,
             &self.data.pins,
@@ -136,18 +159,15 @@ impl<T: Transport> LiveStore<T> {
             &self.owner_filters,
         );
         self.keep_browsed();
-        let selected: BTreeSet<_> = self
-            .data
-            .repos
-            .iter()
-            .filter(|repo| repo.selected)
-            .map(|repo| repo.id.clone())
-            .collect();
-        for id in selected.difference(&before) {
-            self.history_since.remove(id);
-            self.poll_at.remove(id);
+        self.wake |= self.selection_changed(&before);
+        let selected = self.selection();
+        self.data
+            .runs
+            .retain(|run| selected.contains_key(&run.repo_id));
+        for account in self.health.selection_changed(&self.data.repos) {
+            self.schedule.catalog_now(&account);
         }
-        self.data.runs.retain(|run| selected.contains(&run.repo_id));
+        self.summarize();
         self.persist();
     }
 }

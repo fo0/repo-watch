@@ -5,6 +5,7 @@
   import RunStrip from './RunStrip.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
   import { minuteClock } from './clock';
+  import { holdFocus } from './focus';
   import { dateTime, lastRunMoment, relativeTime } from './format';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
@@ -55,6 +56,19 @@
     /** Hides a repository from the lists, or shows a hidden one again. */
     onHide: (repo: Repo, hidden: boolean) => void;
   } = $props();
+
+  // A row can change its place, e.g. one the search found and that now loaded.
+  let restoreFocus = () => {};
+  $effect.pre(() => {
+    void groups;
+    restoreFocus = holdFocus((active) =>
+      active.closest('.repository-list') ? () => active : undefined,
+    );
+  });
+  $effect(() => {
+    void groups;
+    restoreFocus();
+  });
 </script>
 
 {#snippet warning(label: string)}<span
@@ -67,6 +81,10 @@
   </span>{/snippet}
 
 {#snippet dot()}<span class="meta-dot" aria-hidden="true">·</span>{/snippet}
+
+{#snippet access({ permission }: Repo)}<span class="repository-tag">
+    {permission === 'read' ? m().repos.list.readOnly : m().repos.list.noAccess}
+  </span>{/snippet}
 
 {#snippet when(at: string, label: string, prefix = '')}<time
     class="repository-when"
@@ -89,6 +107,14 @@
       repoId: group.repo.id,
     }).length}
     {@const status = group.status}
+    <!-- An older cache does not say whether a repository without access was
+         ever read, so nothing known of it counts as not read. -->
+    {@const read =
+      !group.repo.unread &&
+      (group.repo.permission !== 'denied' ||
+        group.workflows.length > 0 ||
+        !!group.latest)}
+    {@const nothingYet = !read && !group.latest}
     <section
       class="repository-card"
       class:open
@@ -118,18 +144,21 @@
                 )}{/if}
             </span>
             <small class="repository-meta">
-              {#if !group.loaded}{#if group.repo.pushedAt}{@render when(
+              {#if !group.loaded || (nothingYet && group.paused)}{#if group.repo.pushedAt}{@render when(
                     group.repo.pushedAt,
                     m().repos.lastPush,
                     m().repos.pushPrefix,
-                  )}{/if}{:else}<!-- With a last run the count goes to assistive tech only: the
+                  )}{/if}{#if group.loaded && group.repo.permission === 'denied'}{@render access(
+                    group.repo,
+                  )}{/if}{:else if nothingYet}{m().repos.list
+                  .loading}{:else}<!-- With a last run the count goes to assistive tech only: the
                      time is what the row is for, and the expanded card
-                     lists the workflows. --><span
-                  class="repository-count"
-                  class:sr-only={!!group.last}
-                >
-                  {m().repos.list.workflows(group.workflows.length)}
-                </span>{#if status}{#if !group.last}{@render dot()}{/if}<span
+                     lists the workflows. -->{#if read}<span
+                    class="repository-count"
+                    class:sr-only={!!group.last}
+                  >
+                    {m().repos.list.workflows(group.workflows.length)}
+                  </span>{/if}{#if status}{#if read && !group.last}{@render dot()}{/if}<span
                     class="repository-status"
                     data-tone={status.tone}
                     title={status.tone === 'stuck'
@@ -143,13 +172,9 @@
                     class="repository-status"
                   >
                     <span>{m().repos.list.noRunsYet}</span>
-                  </span>{/if}{#if group.repo.permission !== 'write'}<span
-                    class="repository-tag"
-                  >
-                    {group.repo.permission === 'read'
-                      ? m().repos.list.readOnly
-                      : m().repos.list.noAccess}
-                  </span>{/if}{#if group.last}<span class="repository-last">
+                  </span>{/if}{#if group.repo.permission !== 'write'}{@render access(
+                    group.repo,
+                  )}{/if}{#if group.last}<span class="repository-last">
                     <span>
                       {@render dot()}{@render when(
                         group.last.at,
@@ -159,7 +184,9 @@
                   </span>{/if}{/if}
             </small>
           </span>
-          {#if group.loaded}<RunStrip cells={group.recent} />{/if}
+          {#if group.loaded && !nothingYet}<RunStrip
+              cells={group.recent}
+            />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
         </button>
         <RepoMenu
@@ -258,9 +285,11 @@
                 <Icon name="play" size={12} />{m().repos.list.start}
               </button>
             </div>
-          {:else}<p class="repository-no-actions">
-              {m().repos.list.noMatchingWorkflows}
-            </p>{/each}{/if}
+          {:else}{#if read || !group.paused}<p class="repository-no-actions">
+                {read
+                  ? m().repos.list.noMatchingWorkflows
+                  : m().repos.list.loading}
+              </p>{/if}{/each}{/if}
       </div>
     </section>
   {/each}

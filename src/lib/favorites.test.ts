@@ -141,12 +141,11 @@ describe('Favorite start', () => {
     });
     return { ...context, sent };
   }
-  /** The demo favorite without its required `version` input. */
-  const incomplete = (pin: Pin): Pin => {
-    const inputs = { ...pin.inputs };
-    delete inputs.version;
-    return { ...pin, inputs };
-  };
+  /** The demo favorite with its required `version` input left empty. */
+  const incomplete = (pin: Pin): Pin => ({
+    ...pin,
+    inputs: { ...pin.inputs, version: '' },
+  });
 
   it('starts a complete favorite at once, whatever its legacy quickStart says', async () => {
     const { panel, sent } = await starting();
@@ -163,6 +162,17 @@ describe('Favorite start', () => {
       inputs: pin.inputs,
     });
     expect(texts(panel)).toEqual(['Windows build: Angenommen.']);
+  });
+
+  it('starts a favorite without a required input that has a default', async () => {
+    const { panel, sent } = await starting();
+    const pin = panel.snapshot!.pins[0]!;
+    // The service sends the default for the missing `version`.
+    const { version, ...inputs } = pin.inputs;
+    expect(version).toBeDefined();
+    expect(panel.favorites.launch({ ...pin, inputs })).toBeUndefined();
+    await flush();
+    expect(sent.map((request) => request.inputs)).toEqual([inputs]);
   });
 
   it('hands an incomplete favorite to the start dialog without sending', async () => {

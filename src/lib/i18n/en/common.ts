@@ -48,6 +48,7 @@ export const common: typeof German = {
     requestId: 'The request needs a unique ID.',
     unknownInput: 'Unknown workflow input.',
     required: (label: string) => `${label} is required.`,
+    empty: (label: string) => `${label} must not be empty.`,
     boolean: (label: string) => `${label} must be yes or no.`,
     number: (label: string) => `${label} must be a number.`,
     text: (label: string) => `${label} must be text.`,

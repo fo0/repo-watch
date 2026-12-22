@@ -1,7 +1,7 @@
 import type { DispatchSeed } from './DispatchDialog.svelte';
 import { m } from './i18n/index.svelte';
 import { lastRef } from './lastRefs';
-import { defaultInputs, inputProblem, validateDispatch } from './model';
+import { currentInputs, inputProblem, validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import type { DispatchRequest, DispatchTarget, InputValue, Pin } from './types';
 
@@ -14,7 +14,8 @@ export class DispatchForm {
   repoId = $state('');
   workflowId = $state(0);
   ref = $state('main');
-  inputs = $state<Record<string, InputValue>>({});
+  /** What the favorite stored or the user set; `inputs` adds the defaults. */
+  #values = $state<Record<string, InputValue>>({});
   pinLabel = $state('');
   /** The legacy `Pin.quickStart` the edited favorite had; saved unchanged. */
   #pinQuickStart = false;
@@ -36,12 +37,34 @@ export class DispatchForm {
   workflow = $derived(
     this.workflows.find((workflow) => workflow.id === this.workflowId),
   );
+  /** What the form shows, sends and saves. */
+  inputs = $derived.by(() =>
+    this.workflow ? currentInputs(this.workflow, this.#values) : {},
+  );
+  /** Names a favorite stored that its workflow no longer declares. */
+  dropped = $derived.by(() =>
+    // Without `workflow_dispatch` the inputs are unknown, not gone.
+    this.workflow?.dispatch
+      ? Object.keys(this.#values).filter(
+          (name) => !Object.hasOwn(this.inputs, name),
+        )
+      : [],
+  );
   target = $derived<DispatchTarget>({
     accountId: this.repo?.accountId ?? '',
     repoId: this.repoId,
     workflowId: this.workflowId,
     ref: this.ref,
   });
+  /**
+   * Refs of the workflow with an uncertain start that it no longer lists.
+   * The form offers them for the release only: `validation` refuses a start.
+   */
+  lockedRefs = $derived.by(() =>
+    this.#panel.starts
+      .uncertainRefs(this.target)
+      .filter((ref) => !this.workflow?.refs.includes(ref)),
+  );
   validation = $derived.by(() =>
     this.#panel.snapshot && this.repo && this.workflow
       ? validateDispatch(this.#panel.snapshot, this.request('validation'))
@@ -70,7 +93,7 @@ export class DispatchForm {
     if (pin) {
       this.selectWorkflow(pin.workflowId);
       this.ref = pin.ref;
-      this.inputs = { ...pin.inputs };
+      this.#values = { ...pin.inputs };
       this.pinLabel = pin.label;
       this.#pinQuickStart = pin.quickStart === true;
       this.editingPinId = pin.id;
@@ -85,25 +108,22 @@ export class DispatchForm {
     this.workflowId = value;
     this.editingPinId = null;
     const workflow = this.workflows.find((item) => item.id === value);
-    this.inputs = workflow ? defaultInputs(workflow) : {};
-    // The ref of this workflow's last start here, while the workflow still lists it.
-    const last =
-      workflow &&
-      this.#lastRefs &&
-      lastRef({
-        accountId: this.repo?.accountId ?? '',
-        repoId: this.repoId,
-        workflowId: value,
-      });
-    this.ref =
-      last && workflow.refs.includes(last)
-        ? last
-        : (this.repo?.defaultBranch ?? 'main');
-    if (workflow && !workflow.refs.includes(this.ref))
-      this.ref = workflow.refs[0] ?? '';
+    this.#values = {};
+    this.ref = this.#initialRef();
     this.pinLabel = workflow?.name ?? '';
     this.#pinQuickStart = false;
   };
+  /** The ref the form opens the workflow with. */
+  #initialRef() {
+    const { repo, workflow } = this;
+    // The ref of this workflow's last start here, while the workflow still lists it.
+    const last = workflow && this.#lastRefs && lastRef(this.target);
+    if (last && workflow.refs.includes(last)) return last;
+    const main = repo?.defaultBranch ?? 'main';
+    return workflow && !workflow.refs.includes(main)
+      ? (workflow.refs[0] ?? '')
+      : main;
+  }
   selectRepo = (value: string) => {
     this.repoId = value;
     // `workflows` already follows the new repository.
@@ -115,8 +135,16 @@ export class DispatchForm {
     this.#onRetarget();
     this.ref = value;
   };
+  /** After a release: a ref that only its lock kept offered gives way to a listed one. */
+  leaveReleasedRef() {
+    if (
+      !this.workflow?.refs.includes(this.ref) &&
+      !this.lockedRefs.includes(this.ref)
+    )
+      this.changeRef(this.#initialRef());
+  }
   setInput = (name: string, value: InputValue) => {
-    this.inputs = { ...this.inputs, [name]: value };
+    this.#values = { ...this.#values, [name]: value };
   };
   /** The favorite to save: the edited one, or a new copy. */
   pin(asNew: boolean): Pin {

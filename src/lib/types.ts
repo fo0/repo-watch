@@ -14,6 +14,11 @@ export interface Repo {
   pushedAt: string | null;
   /** One of the account's newest repositories or of a favorite: shown in the tray. */
   selected: boolean;
+  /**
+   * Selected, but its workflows or runs were not read since; absent once both
+   * were. It loads next, unless access is denied (`permission`).
+   */
+  unread?: boolean;
   permission: 'write' | 'read' | 'denied';
 }
 export interface InputSpec {
@@ -55,6 +60,11 @@ export interface Run {
   status: 'queued' | 'in_progress' | 'completed' | 'waiting' | 'stuck';
   conclusion: 'success' | 'failure' | 'cancelled' | null;
   createdAt: string;
+  /**
+   * Start (ISO 8601) of the latest attempt: a re-run keeps `createdAt`. Absent
+   * in older cached snapshots; read it through `runStart`.
+   */
+  startedAt?: string;
   updatedAt: string;
   htmlUrl: string;
 }
@@ -80,6 +90,7 @@ export interface Snapshot {
   pins: Pin[];
   mode: 'demo' | 'live';
   connectivity: 'online' | 'offline' | 'forbidden';
+  /** When the shown data was read; empty while an account was never read. */
   updatedAt: string;
   stale: boolean;
   message?: string | undefined;
@@ -95,6 +106,11 @@ export interface Snapshot {
    * and apply to an account without an entry; read them through `accountState`.
    */
   accountStates?: AccountState[];
+  /**
+   * Order of this session's snapshots: a higher one never shows older state.
+   * Absent in labelled mocks, which are taken as they come.
+   */
+  revision?: number;
 }
 /**
  * Mirrors `AccountState` in src-tauri/src/models.rs: a failing or held
@@ -150,12 +166,19 @@ export interface DispatchRequest {
   ref: string;
   inputs: Record<string, InputValue>;
   requestId: string;
+  /** Untouched inputs the user agreed to start without where the ref lacks them. */
+  leaveOut?: string[];
 }
 export interface DispatchOutcome {
   state: 'accepted' | 'uncertain' | 'rejected';
   runId?: number;
   htmlUrl?: string;
   message: string;
+  /**
+   * Only on a rejected start that asks: the inputs the ref does not declare.
+   * Nothing was sent; a start with them as `leaveOut` goes without them.
+   */
+  leftOut?: string[];
 }
 /** The local log's level (`Level` in src-tauri/src/app_log.rs); info is the default. */
 export type LogLevel = 'info' | 'debug';

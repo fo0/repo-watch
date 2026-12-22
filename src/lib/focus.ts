@@ -22,11 +22,14 @@ export function landing() {
   return document.querySelector<HTMLElement>('[data-focus-landing]');
 }
 
-/** The first control of the notice next to this one, after it first. */
+/**
+ * The close button of the notice next to this one, after it first: never its
+ * action, which a press meant for closing would run.
+ */
 export function neighbourNotice(node: HTMLElement) {
   for (const sibling of [node.nextElementSibling, node.previousElementSibling])
     if (sibling?.matches('.notice-banner'))
-      return sibling.querySelector<HTMLElement>('button');
+      return sibling.querySelector<HTMLElement>('.icon-button');
   return null;
 }
 
@@ -38,6 +41,29 @@ export function focusAfterNotice(neighbour: HTMLElement | null) {
   (neighbour?.isConnected ? neighbour : landing())?.focus();
 }
 
+/** For a notice's buttons: a held key that closed another one leaves this alone. */
+export function ignoreHeld(event: KeyboardEvent) {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' '))
+    event.preventDefault();
+}
+
+/** The repository listed after (else before) a repository, by its id. */
+export function neighbourRow(repoId: string) {
+  const row = document.querySelector(`[data-repo-id="${CSS.escape(repoId)}"]`);
+  return (
+    [row?.nextElementSibling, row?.previousElementSibling]
+      .map((item) => item?.getAttribute('data-repo-id'))
+      .find(Boolean) ?? null
+  );
+}
+/** The toggle of a repository's row. */
+export const rowToggle = (repoId: string | null) =>
+  repoId
+    ? document.querySelector<HTMLElement>(
+        `[data-repo-id="${CSS.escape(repoId)}"] .repository-toggle`,
+      )
+    : null;
+
 /** Focus moves only in the panel; the unit tests run without a DOM. */
 export const hasDom = () => typeof document !== 'undefined';
 
@@ -47,6 +73,34 @@ export function usable(target: HTMLElement | null | undefined) {
     !!target?.isConnected &&
     !(target instanceof HTMLButtonElement && target.disabled)
   );
+}
+
+/** Whether any part of a control shows in the scrolling page body. */
+function inView(node: HTMLElement) {
+  const view = node.closest('.content')?.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  return !view || (box.bottom > view.top && box.top < view.bottom);
+}
+
+/**
+ * Keeps focus in a list whose rows change their place: a row that moves
+ * leaves the page for a moment, which drops focus to the page. Called before
+ * the update; the result runs after it and focuses what `find` answered with
+ * for the focused control. The list scrolls along only if that control was
+ * in view: a row the user scrolled away from never pulls the list to it.
+ */
+export function holdFocus(
+  find: (
+    active: HTMLElement,
+  ) => (() => HTMLElement | null | undefined) | undefined,
+): () => void {
+  const active = hasDom() ? document.activeElement : null;
+  const target = active instanceof HTMLElement ? find(active) : undefined;
+  if (!target) return () => {};
+  const follow = inView(active as HTMLElement);
+  return () => {
+    if (focusLost()) target()?.focus({ preventScroll: !follow });
+  };
 }
 
 /**

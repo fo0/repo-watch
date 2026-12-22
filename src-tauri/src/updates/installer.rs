@@ -191,6 +191,7 @@ pub fn download(installer: &Installer, progress: impl FnMut(u64)) -> Result<Vec<
         .connect_timeout(CONNECT_TIMEOUT)
         .timeout(STALL_TIMEOUT)
         .https_only(true)
+        .no_gzip()
         .redirect(reqwest::redirect::Policy::custom(|attempt| {
             // `previous` starts with the original URL, so its length is this hop's number.
             if redirect_allowed(attempt.previous().len(), attempt.url()) {

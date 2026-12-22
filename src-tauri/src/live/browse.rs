@@ -11,7 +11,7 @@ pub(super) const BROWSED_REPOS: usize = 5;
 /// persisted: after a restart only the automatic selection and favorites remain. A dropped
 /// repository just loses this protection; the next catalog listing deselects it unless it is
 /// auto-selected or pinned.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Browsed(VecDeque<String>);
 impl Browsed {
     /// Moves the repository to the newest place, adding it if needed.
@@ -40,6 +40,7 @@ impl<T: Transport> LiveStore<T> {
     /// newest place of the session's opened repositories. The panel calls this only for a
     /// repository that is not selected, so in practice the 5 places go in first-open order.
     pub fn open_repository(&mut self, repo_id: String) -> Result<Snapshot, String> {
+        let before = self.selection();
         let accounts: BTreeSet<_> = self.data.accounts.iter().map(|a| a.id.as_str()).collect();
         let repo = self
             .data
@@ -50,11 +51,7 @@ impl<T: Transport> LiveStore<T> {
         if !repo.selected {
             repo.selected = true;
             self.browsed.visit(&repo_id);
-            // Its runs left the snapshot when it was deselected: it loads its metadata and
-            // its initial history now, not on the old timers.
-            self.schedule.metadata_now(&repo_id);
-            self.history_since.remove(&repo_id);
-            self.poll_at.remove(&repo_id);
+            self.selection_changed(&before);
         } else if self.browsed.contains(&repo_id) {
             self.browsed.visit(&repo_id);
         }

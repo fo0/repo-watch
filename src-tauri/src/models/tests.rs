@@ -1,4 +1,5 @@
-//! Pin and request bounds, git ref rules, the bounded outcome cache and the owner filter.
+//! Pin and request bounds, git ref rules, the bounded outcome cache and the snapshot's
+//! optional fields.
 use super::*;
 
 fn pin(id: &str, label: &str) -> Pin {
@@ -198,4 +199,57 @@ fn a_snapshot_omits_account_states_when_none_and_reads_an_older_one() {
         .unwrap()
         .get("updatedAt")
         .is_none());
+}
+
+#[test]
+fn a_run_cached_before_attempt_starts_existed_reads_its_creation_as_its_start() {
+    let older = serde_json::json!({
+        "id": 1, "repoId": "repo", "workflowId": 7, "name": "Build", "branch": "main",
+        "status": "completed", "conclusion": "success", "createdAt": "2026-10-01T08:00:00Z",
+        "updatedAt": "2026-10-01T08:05:00Z", "htmlUrl": ""
+    });
+    let mut run: Run = serde_json::from_value(older).unwrap();
+    assert_eq!(run.started(), "2026-10-01T08:00:00Z");
+    run.started_at = Some("2026-10-04T08:00:00Z".into());
+    assert_eq!(run.started(), "2026-10-04T08:00:00Z");
+    let value = serde_json::to_value(&run).unwrap();
+    assert_eq!(value["startedAt"], "2026-10-04T08:00:00Z");
+}
+#[test]
+fn a_repo_omits_its_unread_mark_once_read_and_reads_an_older_one() {
+    // A cached repository from before the mark existed counts as read.
+    let older = serde_json::json!({
+        "id": "github-1:1", "accountId": "github-1", "owner": "fixture-owner",
+        "name": "fixture-1", "defaultBranch": "main", "selected": true, "permission": "write"
+    });
+    let mut repo: Repo = serde_json::from_value(older).unwrap();
+    assert!(!repo.unread);
+    let value = serde_json::to_value(&repo).unwrap();
+    assert!(value.get("unread").is_none());
+    repo.unread = true;
+    assert_eq!(serde_json::to_value(&repo).unwrap()["unread"], true);
+}
+
+#[test]
+fn a_start_and_its_outcome_omit_left_out_inputs_when_none_and_read_an_older_one() {
+    let older = serde_json::json!({
+        "accountId": "github-1", "repoId": "github-1:1", "workflowId": 9, "ref": "v1",
+        "inputs": {}, "requestId": "start-1"
+    });
+    let mut request: DispatchRequest = serde_json::from_value(older.clone()).unwrap();
+    assert!(request.leave_out.is_empty());
+    assert_eq!(serde_json::to_value(&request).unwrap(), older);
+    request.leave_out = vec!["dry_run".into()];
+    let value = serde_json::to_value(&request).unwrap();
+    assert_eq!(value["leaveOut"], serde_json::json!(["dry_run"]));
+
+    let mut outcome = DispatchOutcome::rejected("Nein.");
+    let value = serde_json::to_value(&outcome).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({"state": "rejected", "message": "Nein."})
+    );
+    outcome.left_out = vec!["dry_run".into()];
+    let value = serde_json::to_value(&outcome).unwrap();
+    assert_eq!(value["leftOut"], serde_json::json!(["dry_run"]));
 }

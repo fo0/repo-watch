@@ -5,7 +5,7 @@ import {
   expectPage,
   maximizeButton,
 } from './support/demo';
-import { installTauriMock } from './support/tauriMock';
+import { installTauriMock, type TauriMock } from './support/tauriMock';
 
 type SectionName = keyof typeof SECTION_TITLES;
 
@@ -72,6 +72,10 @@ test.describe('capped overview', () => {
     stale: false,
   };
 
+  /** The runs of the next snapshot. */
+  type RunsState = { runs: object[] };
+  let mock: TauriMock<RunsState>;
+
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() =>
       localStorage.setItem(
@@ -80,14 +84,14 @@ test.describe('capped overview', () => {
       ),
     );
     // Labelled IPC mock with synthetic data only.
-    await installTauriMock<{ snapshot: typeof snapshot }, object>(
+    mock = await installTauriMock<{ snapshot: typeof snapshot }, RunsState>(
       page,
-      ({ snapshot }) =>
+      ({ snapshot }, state) =>
         (cmd) =>
           cmd === 'snapshot' || cmd === 'refresh_snapshot'
-            ? structuredClone(snapshot)
+            ? structuredClone({ ...snapshot, runs: state.runs })
             : null,
-      { arg: { snapshot }, state: {} },
+      { arg: { snapshot }, state: { runs: snapshot.runs } },
     );
     await page.goto('/');
     await expect(maximizeButton(page, 'runs')).toBeVisible();
@@ -144,6 +148,29 @@ test.describe('capped overview', () => {
       page.getByRole('button', { name: /^Aktiv\b/ }),
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('article.run')).toHaveCount(5);
+  });
+
+  test('the failed chip counts the runs its list shows: 50 at most, only matches in a search', async ({
+    page,
+  }) => {
+    await mock.configure({
+      runs: Array.from({ length: 60 }, (_, index) => ({
+        ...snapshot.runs[index % 2]!,
+        id: 8000 + index,
+        status: 'completed',
+        conclusion: 'failure',
+        createdAt: ago(10 + index),
+      })),
+    });
+    await page.keyboard.press('F5');
+    await maximizeButton(page, 'runs').click();
+    const chip = page.getByRole('button', { name: /^Fehlgeschlagen, / });
+    await chip.click();
+    await expect(page.locator('article.run')).toHaveCount(50);
+    await expect(chip.locator('b')).toHaveText('50');
+    await page.getByLabel('Verlauf durchsuchen').fill('cap-repo-01');
+    await expect(page.locator('article.run')).toHaveCount(30);
+    await expect(chip.locator('b')).toHaveText('30');
   });
 
   test('a search lifts the caps', async ({ page }) => {

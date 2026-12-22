@@ -8,8 +8,11 @@ export const RUN_URL =
   'https://github.com/demo-dev/launch-kit-demo/actions/runs/8401';
 export type ActivityMock = { openError: string };
 
-/** Native panel (labelled IPC mock) with one running and one finished run. */
-export async function openNativeActivity(page: Page) {
+/**
+ * Native panel (labelled IPC mock) with one running and one finished run;
+ * `running` changes fields of the running one.
+ */
+export async function openNativeActivity(page: Page, running: object = {}) {
   await page.clock.install({ time: NOW - 5_000 });
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -18,11 +21,11 @@ export async function openNativeActivity(page: Page) {
     ),
   );
   const mock = await installTauriMock<
-    { fixture: typeof fixture; now: number; url: string },
+    { fixture: typeof fixture; now: number; url: string; running: object },
     ActivityMock
   >(
     page,
-    ({ fixture, now, url }, state) => {
+    ({ fixture, now, url, running }, state) => {
       const ago = (minutes: number) =>
         new Date(now - minutes * 60_000).toISOString();
       const snapshot = {
@@ -38,6 +41,7 @@ export async function openNativeActivity(page: Page) {
             createdAt: ago(3),
             updatedAt: ago(2),
             htmlUrl: url,
+            ...running,
           },
           {
             ...fixture.runs[4],
@@ -54,7 +58,10 @@ export async function openNativeActivity(page: Page) {
         return null;
       };
     },
-    { arg: { fixture, now: NOW, url: RUN_URL }, state: { openError: '' } },
+    {
+      arg: { fixture, now: NOW, url: RUN_URL, running },
+      state: { openError: '' },
+    },
   );
   await page.goto('/');
   // Paused, so the view reads exactly NOW when it subscribes to the clock.

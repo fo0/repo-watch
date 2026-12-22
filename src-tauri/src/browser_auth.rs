@@ -104,6 +104,7 @@ impl NativeOAuthTransport {
             client: reqwest::blocking::Client::builder()
                 .timeout(Duration::from_secs(20))
                 .redirect(reqwest::redirect::Policy::none())
+                .no_gzip()
                 .user_agent(concat!("RepoWatch/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .map_err(|_| text::service_unavailable())?,
@@ -407,15 +408,16 @@ pub fn access_token(
     }
     Ok(rotate(keyring, account, transport, credential, now)?)
 }
-/// Commit only while the originating auth attempt still owns the result. The check
-/// after a potentially blocking vault write is the commit point; cancellation that
-/// wins before it restores the old entry while all other writers are excluded.
+/// Commit only while the originating auth attempt still owns the result. Cancellation
+/// that wins before the check after a potentially blocking vault write restores the old
+/// entry while all other writers are excluded. Returns the entry it replaced, so a connect
+/// cancelled later can put it back with `restore_credential`.
 pub fn commit_credential(
     keyring: &dyn NativeKeyring,
     account: &str,
     credential: &SecretToken,
     still_current: impl Fn() -> bool,
-) -> Result<(), String> {
+) -> Result<Option<SecretToken>, String> {
     let _guard = CREDENTIALS.lock().map_err(|_| text::reauth())?;
     if !still_current() {
         return Err(text::cancelled().into());
@@ -427,15 +429,31 @@ pub fn commit_credential(
         .write_token(account, credential)
         .map_err(|_| text::not_saved())?;
     if !still_current() {
-        let rollback = if let Some(previous) = previous {
-            keyring.write_token(account, &previous)
-        } else {
-            keyring.delete_token(account)
-        };
-        rollback.map_err(|_| text::rollback_failed())?;
+        put_back(keyring, account, previous.as_ref())?;
         return Err(text::cancelled().into());
     }
-    Ok(())
+    Ok(previous)
+}
+/// Undoes a committed credential: the entry it replaced returns, or none remains.
+pub fn restore_credential(
+    keyring: &dyn NativeKeyring,
+    account: &str,
+    previous: Option<&SecretToken>,
+) -> Result<(), String> {
+    let _guard = CREDENTIALS.lock().map_err(|_| text::rollback_failed())?;
+    put_back(keyring, account, previous)
+}
+/// The caller holds the `CREDENTIALS` lock.
+fn put_back(
+    keyring: &dyn NativeKeyring,
+    account: &str,
+    previous: Option<&SecretToken>,
+) -> Result<(), String> {
+    match previous {
+        Some(previous) => keyring.write_token(account, previous),
+        None => keyring.delete_token(account),
+    }
+    .map_err(|_| text::rollback_failed().into())
 }
 /// A refresh already in progress finishes before deletion; it can never recreate
 /// a credential after this operation completes. New sign-ins use the same lock.
@@ -486,6 +504,14 @@ fn rotate(
     Ok(credential.tokens.access)
 }
 
+/// The vault refused to undo a cancelled sign-in, so the account goes on with its access.
+pub(crate) fn rollback_failed() -> &'static str {
+    text::rollback_failed()
+}
+/// Whether a commit error is [`rollback_failed`], in either language.
+pub(crate) fn is_rollback_failed(message: &str) -> bool {
+    text::is_rollback_failed(message)
+}
 /// Whether a poll error is the transient "GitHub unreachable" one, in either language.
 pub fn is_network_error(message: &str) -> bool {
     text::is_network(message)

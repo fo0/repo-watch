@@ -85,6 +85,7 @@ mod tests {
             default_branch: "main".into(),
             pushed_at: pushed_at.map(str::to_owned),
             selected: false,
+            unread: false,
             permission: Permission::Write,
         }
     }

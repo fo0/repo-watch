@@ -134,6 +134,29 @@ fn no_owners_removes_the_filter_and_watches_all_again() {
 }
 
 #[test]
+fn a_filter_that_moves_repositories_up_loads_them_at_the_workers_next_tick() {
+    let mut h = eleven();
+    h.live.set_refresh_interval(1800).unwrap();
+    let save = |h: &mut Harness, names: &[&str]| {
+        h.live
+            .set_owner_filter("github-1".into(), owners(names))
+            .unwrap()
+    };
+    let snapshot = save(&mut h, &["fixture-owner"]);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert_eq!(h.live.worker_wait(), 0);
+    assert!(unread_ids(&h.live.refresh()).is_empty());
+    assert_eq!(h.live.worker_wait(), 1800);
+    // Watching all owners again brings the even ones back; 2 has a run.
+    let snapshot = save(&mut h, &[]);
+    assert_eq!(unread_ids(&snapshot), ids([2, 4, 6, 8, 10]));
+    assert_eq!(h.live.worker_wait(), 0);
+    let snapshot = h.live.refresh();
+    assert!(unread_ids(&snapshot).is_empty());
+    assert!(snapshot.runs.iter().any(|run| run.id == 20));
+}
+
+#[test]
 fn only_a_connected_account_and_valid_owners_are_accepted() {
     let mut h = eleven();
     for account in ["github-2", "", "github-1\n"] {

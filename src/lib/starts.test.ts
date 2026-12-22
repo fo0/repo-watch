@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDemoBridge, type Bridge } from './demo';
 import { Panel } from './panel.svelte';
 import { startReasons } from './startReason';
-import type { DispatchRequest, Snapshot } from './types';
+import type { DispatchOutcome, DispatchRequest, Snapshot } from './types';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -49,8 +49,7 @@ const texts = (panel: Panel) => panel.notices.items.map((item) => item.text);
 describe('Starts and running mutations', () => {
   it('a catch-up after a start never cancels a favorite removal in flight', async () => {
     const deletion = deferred<Snapshot>();
-    let reads = 0;
-    const { panel, bridge } = await setup({
+    const { panel } = await setup({
       deletePin: () => deletion.promise,
       dispatchWorkflow: async () => ({
         state: 'accepted',
@@ -58,18 +57,51 @@ describe('Starts and running mutations', () => {
         message: 'Angenommen.',
       }),
     });
-    const snapshot = bridge.snapshot;
-    bridge.snapshot = () => (reads++, snapshot());
-    const loaded = panel.snapshot!;
-    const removal = panel.favorites.remove(loaded.pins[0]!.id);
+    const removal = panel.favorites.remove(panel.snapshot!.pins[0]!.id);
     await panel.starts.dispatch(other, { label: 'Checks' });
-    const after = { ...loaded, pins: [] };
+    const read = panel.snapshot!;
+    const after = { ...read, pins: [], revision: read.revision! + 1 };
     deletion.resolve(after);
     await removal;
     expect(panel.snapshot).toBe(after);
     expect(texts(panel)).toContain('Favorit „Windows build“ entfernt.');
-    // The removal's own answer is the fresh snapshot: no extra read.
-    expect(reads).toBe(0);
+  });
+
+  it('shows the started run although a change running meanwhile fails', async () => {
+    let refuse!: (cause: unknown) => void;
+    const { panel } = await setup({
+      deletePin: () => new Promise((_, fail) => (refuse = fail)),
+    });
+    const removal = panel.favorites.remove(panel.snapshot!.pins[0]!.id);
+    await panel.starts.dispatch(other, { label: 'Checks' });
+    refuse(new Error('Speichern fehlgeschlagen.'));
+    await removal;
+    expect(panel.snapshot!.runs.map((run) => run.id)).toContain(9001);
+  });
+
+  it('shows the newer claim of a refused release although a change running meanwhile fails', async () => {
+    const newer = { ...claim, claimedAt: '2026-11-01T09:00:00Z' };
+    let refuse!: (cause: unknown) => void;
+    const { panel, bridge, push } = await setup({
+      deletePin: () => new Promise((_, fail) => (refuse = fail)),
+      releaseUncertainStart: async () => {
+        throw new Error('Neuere Startsperre.');
+      },
+    });
+    push({ ...panel.snapshot!, uncertainStarts: [claim] });
+    const base = panel.snapshot!;
+    bridge.refreshSnapshot = async () => ({
+      ...base,
+      uncertainStarts: [newer],
+    });
+    const removal = panel.favorites.remove(base.pins[0]!.id);
+    await expect(panel.starts.release(claim)).rejects.toThrow(
+      'Neuere Startsperre.',
+    );
+    refuse(new Error('Speichern fehlgeschlagen.'));
+    await removal;
+    await flush();
+    expect(panel.starts.claimFor(request)).toEqual(newer);
   });
 
   it('a release never cancels a favorite removal in flight', async () => {
@@ -161,6 +193,40 @@ describe('Starts local guard', () => {
     expect(panel.starts.isQuarantined(request)).toBe(false);
   });
 
+  it('drops a refusal the next start of its target has overtaken, never an uncertain one', async () => {
+    const first: { state: 'rejected' | 'uncertain'; message: string }[] = [
+      { state: 'rejected', message: 'Nein.' },
+      { state: 'uncertain', message: 'Unterbrochen.' },
+    ];
+    for (const outcome of first) {
+      const answers: DispatchOutcome[] = [
+        outcome,
+        { state: 'accepted', runId: 9001, message: 'Angenommen.' },
+      ];
+      const { panel, bridge } = await setup({
+        dispatchWorkflow: async () => answers.shift()!,
+        releaseUncertainStart: async () => panel.snapshot!,
+      });
+      const read = deferred<Snapshot>();
+      const { snapshot } = bridge;
+      bridge.snapshot = () => read.promise;
+      const old = panel.starts.dispatch(request, { label: 'Alt' });
+      await flush();
+      bridge.snapshot = snapshot;
+      if (outcome.state === 'uncertain')
+        await panel.starts.release(panel.starts.claimFor(request)!);
+      await panel.starts.dispatch(request, { label: 'Neu' });
+      expect(texts(panel)).toEqual(['Neu: Angenommen.']);
+      read.resolve(panel.snapshot!);
+      await old;
+      expect(texts(panel)).toEqual([
+        outcome.state === 'rejected'
+          ? 'Neu: Angenommen.'
+          : 'Alt: Unterbrochen.',
+      ]);
+    }
+  });
+
   it('drops a session lock once its account is gone, also after a reconnect', async () => {
     const { panel, push } = await setup({
       dispatchWorkflow: async () => ({
@@ -168,8 +234,8 @@ describe('Starts local guard', () => {
         message: 'Unterbrochen.',
       }),
     });
-    const connected = panel.snapshot!;
     await panel.starts.dispatch(request, { label: 'A' });
+    const connected = panel.snapshot!;
     expect(panel.starts.isQuarantined(request)).toBe(true);
     // Another account leaving keeps the lock.
     push({

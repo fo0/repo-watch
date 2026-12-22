@@ -22,7 +22,7 @@
     accountCount: number;
     /** The browser demo simulated a connection for demo-dev. */
     demoAccountConnected: boolean;
-    /** Snapshot timestamp; undefined while the first snapshot loads. */
+    /** When the shown data was read; undefined before it was. */
     updatedAt: string | undefined;
     refreshing: boolean;
     /** False while the first snapshot loads; true again after a load error. */

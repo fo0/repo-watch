@@ -5,7 +5,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
-  import { focusAfterNotice, neighbourNotice } from './focus';
+  import { focusAfterNotice, ignoreHeld, neighbourNotice } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Notice } from './notices.svelte';
   import type { Snapshot } from './types';
@@ -29,7 +29,7 @@
     error: string;
     /** General notice and per-target start results, oldest first. */
     notices: Notice[];
-    /** Whether a run of this account is in the Verlauf right now. */
+    /** Whether the panel shows this account, its Verlauf included, right now. */
     showsAccount: (accountId: string) => boolean;
     /** A dialog hides the notices: none closes on its own meanwhile. */
     paused?: boolean;
@@ -56,12 +56,17 @@
   >
     <Icon name="refresh" size={16} /><span>
       {m().shell.banners.update(update.version)}
-    </span><button class="text-button" onclick={() => onShowUpdate()}>
+    </span><button
+      class="text-button"
+      onclick={() => onShowUpdate()}
+      onkeydown={ignoreHeld}
+    >
       {m().shell.banners.view}
     </button><button
       class="icon-button small"
       aria-label={m().shell.banners.closeHint}
       onclick={(event) => dismissUpdate(event, update.version)}
+      onkeydown={ignoreHeld}
     >
       <Icon name="close" size={13} />
     </button>
@@ -79,18 +84,18 @@
     <Icon name="warning" size={16} /><span>{error}</span>
   </div>{/if}
 {#each notices as notice (notice.id)}
-  {@const runId =
-    notice.runId && (!notice.accountId || showsAccount(notice.accountId))
-      ? notice.runId
-      : undefined}
+  {@const here = !notice.accountId || showsAccount(notice.accountId)}
+  {@const runId = here ? notice.runId : undefined}
+  {@const action = here ? notice.action : undefined}
   <NoticeBanner
+    key={notice.key}
     text={notice.text}
     tone={notice.tone}
-    actionLabel={notice.action?.label ??
+    actionLabel={action?.label ??
       (runId ? m().common.showInHistory : undefined)}
-    onAction={notice.action?.run ??
-      (runId ? () => onShowRun(runId) : undefined)}
-    navigates={!notice.action}
+    onAction={action?.run ?? (runId ? () => onShowRun(runId) : undefined)}
+    actionOff={action?.off?.()}
+    navigates={!action}
     timeout={notice.timeout}
     {paused}
     onDismiss={() => onDismissNotice(notice.id)}

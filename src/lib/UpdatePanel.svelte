@@ -106,6 +106,8 @@
       type="checkbox"
       title={m().updates.autoHint}
       checked={autoUpdate.value}
+      indeterminate={autoUpdate.saved === null}
+      disabled={autoUpdate.saved === null}
       onchange={(event) => {
         autoUpdate.stage(event.currentTarget.checked);
         event.currentTarget.checked = autoUpdate.value;
@@ -113,6 +115,9 @@
     />
     <span>{m().updates.auto}</span>
   </label>
+  {#if autoUpdate.error}<div class="alert danger" role="alert">
+      <Icon name="warning" size={14} /><span>{autoUpdate.error}</span>
+    </div>{/if}
   {#if !native}
     <p class="update-line">{m().updates.demo}</p>
   {:else if phase === 'current'}
@@ -168,9 +173,9 @@
         {#if error}<div class="alert danger" role="alert">
             <Icon name="warning" size={14} /><span>{error}</span>
           </div>{/if}
+        <!-- Stays on during a background check, which it waits for. -->
         <button
           class="primary-button"
-          disabled={busy}
           onclick={install}
           bind:this={installButton}
         >

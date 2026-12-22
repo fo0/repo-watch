@@ -1,24 +1,35 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
-  import { focusAfterNotice, focusLost, neighbourNotice } from './focus';
+  import {
+    focusAfterNotice,
+    focusLost,
+    ignoreHeld,
+    neighbourNotice,
+  } from './focus';
   import { m } from './i18n/index.svelte';
 
   let {
+    key,
     text,
     tone,
     actionLabel,
     onAction,
+    actionOff,
     navigates = true,
     timeout,
     paused = false,
     onDismiss,
   }: {
+    /** The notice's key; a failed action finds its own notice again by it. */
+    key: string;
     text: string;
     tone: NoticeTone;
     /** Optional follow-up action, e.g. „Im Verlauf anzeigen“. */
     actionLabel?: string | undefined;
     onAction?: (() => void) | undefined;
+    /** Why the action cannot run right now, as its tooltip. */
+    actionOff?: string | null | undefined;
     /** The action leads elsewhere (arrow icon) rather than acting in place. */
     navigates?: boolean;
     /**
@@ -99,7 +110,9 @@
     }
     onDismiss();
   }
-  function act() {
+  function act(event: MouseEvent) {
+    // The second click of a double-click never runs what moved under it.
+    if (actionOff || event.detail > 1) return;
     actionOwnsFocus = true;
     // The action closes the notice within this task, if at all.
     setTimeout(() => (actionOwnsFocus = false));
@@ -112,17 +125,25 @@
 
 <div
   class={`alert ${tone} notice-banner`}
+  data-notice={key}
   role={tone === 'danger' ? 'alert' : 'status'}
   use:engagement
 >
   <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span>
     {text}
-  </span>{#if actionLabel && onAction}<button class="text-button" onclick={act}>
+  </span>{#if actionLabel && onAction}<button
+      class="text-button"
+      onclick={act}
+      onkeydown={ignoreHeld}
+      aria-disabled={actionOff ? 'true' : undefined}
+      title={actionOff ?? undefined}
+    >
       {actionLabel}{#if navigates}<Icon name="arrow" size={13} />{/if}
     </button>{/if}<button
     class="icon-button small"
     aria-label={m().shell.closeNotice}
     onclick={close}
+    onkeydown={ignoreHeld}
   >
     <Icon name="close" size={13} />
   </button>

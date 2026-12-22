@@ -57,6 +57,7 @@
   let notice = $state('');
   let noticeTone = $state<'subtle' | 'warning'>('subtle');
   let result = $state<ReturnType<typeof DispatchOutcome>>();
+  let actions = $state<ReturnType<typeof DispatchActions>>();
   /** The start this dialog watches: its own or one running for its target. */
   let watched = $state<number | null>(null);
   /** Bumped whenever the target changes; a stale ticket hands results to the banner. */
@@ -81,6 +82,14 @@
   );
   if (untrack(() => seed.favorite === 'add'))
     notice = m().dispatch.dialog.completeFavorite;
+  // Their values are not sent any more; this is also why a direct start opened.
+  // A refresh can take an input away while the dialog is open.
+  const dropped = $derived(form.dropped.join(', '));
+  $effect.pre(() => {
+    if (!dropped) return;
+    noticeTone = 'warning';
+    notice = m().dispatch.dialog.droppedInputs(dropped);
+  });
 
   const target = $derived(form.target);
   /** The target account's connection: only its own failure turns starts off. */
@@ -127,12 +136,13 @@
           : form.validation),
   );
 
-  async function start() {
+  /** `leaveOut`: inputs the last start asked about, to go without them. */
+  async function start(leaveOut?: string[]) {
     if (starting || panel.templateBusy) return;
     const ticket = epoch.next();
     clearMessages();
     const answer = await panel.starts.dispatch(
-      form.request(crypto.randomUUID()),
+      { ...form.request(crypto.randomUUID()), ...(leaveOut && { leaveOut }) },
       // Closing, replacing or retargeting the dialog hands the result to the banner.
       { owner: () => alive && epoch.current(ticket) },
     );
@@ -166,6 +176,7 @@
     const key = targetKey(target);
     await panel.starts.release(held);
     if (!alive || targetKey(target) !== key) return;
+    form.leaveReleasedRef();
     outcome = null;
     watched = null;
     error = '';
@@ -216,6 +227,7 @@
         repoId={form.repoId}
         workflowId={form.workflowId}
         gitRef={form.ref}
+        lockedRefs={form.lockedRefs}
         defaultBranch={form.repo?.defaultBranch}
         disabled={starting}
         accountName={(id) => accountLabel(snapshot, id, panel.native)}
@@ -223,17 +235,20 @@
         onWorkflow={form.selectWorkflow}
         onRef={form.changeRef}
       />
-      <WorkflowInputs
-        workflow={form.workflow}
-        values={form.inputs}
-        invalid={form.invalidInput}
-        describedBy="dispatch-validation"
-        disabled={starting}
-        onChange={(name, value) => {
-          form.setInput(name, value);
-          error = '';
-        }}
-      />
+      <!-- Fresh fields: a half-typed number belongs to its own workflow. -->
+      {#key form.workflowId}
+        <WorkflowInputs
+          workflow={form.workflow}
+          values={form.inputs}
+          invalid={form.invalidInput}
+          describedBy="dispatch-validation"
+          disabled={starting}
+          onChange={(name, value) => {
+            form.setInput(name, value);
+            error = '';
+          }}
+        />
+      {/key}
       <!-- Status regions: the text changes while the form is edited or the
            connection drops, and a screen reader hears it without moving. -->
       {#if form.validation}<div
@@ -273,6 +288,12 @@
         {claim}
         {openRun}
         releasing={panel.starts.isReleasing(target)}
+        startOff={reason}
+        onStartWithout={(leaveOut) => {
+          // Its button closes with the question; the start button keeps focus.
+          actions?.focus();
+          void start(leaveOut);
+        }}
         onCheckStatus={checkStatus}
         onRelease={release}
         {onShowRun}
@@ -280,6 +301,7 @@
       />
     </div>
     <DispatchActions
+      bind:this={actions}
       {demo}
       {starting}
       finished={!!shownOutcome}

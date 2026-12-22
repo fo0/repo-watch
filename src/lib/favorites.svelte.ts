@@ -1,12 +1,12 @@
 import { tick } from 'svelte';
 import type { Bridge } from './demo';
-import { focusLost, hasDom, landing } from './focus';
+import { focusLost, hasDom, landing, neighbourRow, rowToggle } from './focus';
 import { errorMessage } from './format';
 import { m } from './i18n/index.svelte';
 import { validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import { favoriteDraft, findFavorite, pinRequest } from './pins';
-import type { Pin, Snapshot, Workflow } from './types';
+import type { DispatchRequest, Pin, Snapshot, Workflow } from './types';
 
 /** How long „Rückgängig“ stays offered after a favorite was removed. */
 export const UNDO_TIMEOUT = 8000;
@@ -17,9 +17,7 @@ export const UNDO_TIMEOUT = 8000;
  */
 export const RESTART_COOLDOWN = 1500;
 /** Runs a pin change under the panel's pin busy flag and view epoch. */
-export type PinMutation = (
-  run: (ticket: number) => Promise<void>,
-) => Promise<void | null>;
+export type PinMutation = (run: () => Promise<void>) => Promise<void | null>;
 
 const UNDO_PREFIX = 'pin:';
 
@@ -51,6 +49,11 @@ const enabled = (card: HTMLElement | null, selector = 'button') =>
 const noCardLeft = () =>
   document.querySelector<HTMLElement>('[data-maximize="favorites"]') ??
   landing();
+/** The „Rückgängig“ of an offer, while it is shown. */
+const undoButton = (key: string) =>
+  document.querySelector<HTMLElement>(
+    `[data-notice="${CSS.escape(key)}"] .text-button`,
+  );
 /** The nearest other card in one direction, by its pin id. */
 function sibling(card: HTMLElement, forward: boolean) {
   let next = forward ? card.nextElementSibling : card.previousElementSibling;
@@ -110,13 +113,19 @@ export class Favorites {
 
   /**
    * Removes at once and offers „Rückgängig“ for a few seconds. Focus on the
-   * removed card moves to the next card, else to the favorites section.
+   * removed card moves to the next card, else to the favorites section; on a
+   * heart that goes with its repository's workflows, to the repository's row
+   * while a search still lists it, else to the next one.
    */
   remove = async (pinId: string) => {
     const pin = this.#panel.snapshot?.pins.find((item) => item.id === pinId);
     const card = hasDom() ? pinCard(pinId) : null;
-    const owned = !!card && card.contains(document.activeElement);
-    const neighbours = owned ? [sibling(card, true), sibling(card, false)] : [];
+    const active = hasDom() ? document.activeElement : null;
+    const owned = !!card?.contains(active);
+    const row = active?.closest('[data-repo-id]')?.getAttribute('data-repo-id');
+    const nextRow = row ? neighbourRow(row) : null;
+    const neighbours =
+      card && owned ? [sibling(card, true), sibling(card, false)] : [];
     const done = await this.#change(
       () => this.#bridge.deletePin(pinId),
       () =>
@@ -124,9 +133,11 @@ export class Favorites {
           ? this.#offerUndo(pin)
           : this.#panel.showNotice(m().favorites.notices.removed),
     );
-    if (!owned || done === null) return;
+    if (!(owned || row) || done === null) return;
     await tick();
     if (!focusLost()) return;
+    if (row)
+      return (rowToggle(row) ?? rowToggle(nextRow) ?? landing())?.focus();
     if (this.#panel.snapshot?.pins.some((item) => item.id === pinId))
       return enabled(pinCard(pinId), '[data-pin-remove]')?.focus();
     for (const id of neighbours) {
@@ -154,12 +165,20 @@ export class Favorites {
     if (this.#cooldown.has(pin.id)) return;
     const request = pinRequest(pin);
     if (validateDispatch(panel.snapshot, request)) return 'incomplete';
-    void panel.starts
-      .dispatch(request, { label: pin.label })
+    this.#start(pin, request);
+  };
+
+  /** Sends one direct start, or the one that answers its question. */
+  #start(pin: Pin, request: DispatchRequest) {
+    void this.#panel.starts
+      .dispatch(request, {
+        label: pin.label,
+        answer: (next) => this.#start(pin, next),
+      })
       .finally(() =>
         this.#cooldown.set(pin.id, performance.now() + RESTART_COOLDOWN),
       );
-  };
+  }
 
   /** A favorite was saved: an undo offer for the same favorite is moot. */
   saved(pin: Pin) {
@@ -192,10 +211,14 @@ export class Favorites {
     for (const known of this.#removed.keys())
       if (!panel.notices.get(known)) this.#removed.delete(known);
     const kept = new Set(panel.snapshot?.pins.map((item) => item.id));
-    this.#removed.set(key, { pin, kept });
-    panel.notices.show({
+    this.#offer(key, { pin, kept });
+  }
+
+  #offer(key: string, removed: { pin: Pin; kept: Set<string> }) {
+    this.#removed.set(key, removed);
+    this.#panel.notices.show({
       key,
-      text: m().favorites.notices.removedNamed(pin.label),
+      text: m().favorites.notices.removedNamed(removed.pin.label),
       tone: 'subtle',
       timeout: UNDO_TIMEOUT,
       action: { label: m().common.undo, run: () => void this.#undo(key) },
@@ -214,32 +237,49 @@ export class Favorites {
     );
     if (existing) {
       panel.showNotice(m().favorites.notices.alreadySaved);
-      return this.#focusCard(existing.id);
+      return this.#focusAfterUndo(key, existing.id);
     }
+    // A second try replaces the error of the first one.
+    panel.error = '';
     // The identical favorite: same id, label and inputs.
     const done = await this.#change(
       () => this.#bridge.savePin(pin),
       () => panel.showNotice(m().favorites.notices.restored(pin.label)),
+      () => this.#offer(key, removed),
     );
-    if (done !== null) await this.#focusCard(pin.id);
+    if (done !== null) await this.#focusAfterUndo(key, pin.id);
   }
 
-  /** Focus left with the undo button goes to the card, else the section. */
-  async #focusCard(pinId: string) {
+  /**
+   * Focus left with the undo button goes back to it when it is offered again
+   * after a failure, else to the card, else the section.
+   */
+  async #focusAfterUndo(key: string, pinId: string) {
     if (!hasDom()) return;
     await tick();
-    if (focusLost()) (enabled(pinCard(pinId)) ?? noCardLeft())?.focus();
+    if (focusLost())
+      (undoButton(key) ?? enabled(pinCard(pinId)) ?? noCardLeft())?.focus();
   }
 
-  /** A mutation always reports and accepts its own answer. */
-  #change = (run: () => Promise<Snapshot>, report: () => void) =>
+  /**
+   * A mutation always accepts its own answer; it reports only in the view of
+   * the account it was made in.
+   */
+  #change = (
+    run: () => Promise<Snapshot>,
+    report: () => void,
+    failed?: () => void,
+  ) =>
     this.#mutate(async () => {
       const panel = this.#panel;
+      const account = panel.accountId;
       try {
         panel.accept(await run());
-        report();
+        if (panel.accountId === account) report();
       } catch (cause) {
+        if (panel.accountId !== account) return;
         panel.error = errorMessage(cause);
+        failed?.();
       }
     });
 }

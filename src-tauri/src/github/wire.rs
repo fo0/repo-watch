@@ -91,6 +91,14 @@ pub fn resource_gone(status: u16) -> bool {
     matches!(status, 404 | 410)
 }
 
+/// The start of a run's latest attempt; GitHub may leave it out, and its creation stands in.
+pub fn run_started_at(value: &serde_json::Value) -> Option<&str> {
+    ["run_started_at", "created_at"]
+        .into_iter()
+        .filter_map(|key| value[key].as_str())
+        .find(|at| chrono::DateTime::parse_from_rfc3339(at).is_ok())
+}
+
 /// The one wire-to-`Run` conversion for run lists, history resolution and dispatch tracking.
 /// Future wire values never fail a refresh or keep a finished run open: a conclusion makes
 /// the run terminal even under an unknown status, and an unknown conclusion still completes
@@ -142,6 +150,7 @@ pub fn run_from_wire(repo_id: &str, value: &serde_json::Value) -> Result<Run, Ap
         status,
         conclusion,
         created_at: created_at.into(),
+        started_at: run_started_at(value).map(str::to_owned),
         updated_at: updated_at.into(),
         html_url: html_url.into(),
     })

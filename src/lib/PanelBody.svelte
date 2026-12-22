@@ -55,8 +55,9 @@
   const runs = $derived(
     data ? historyRuns(data, accountId, query, view.filter) : [],
   );
+  /** Runs a filter chip would list, under the same cap and search. */
   const count = (filter: 'active' | 'failed') =>
-    data ? visibleRuns(data, accountId, '', filter).length : 0;
+    data ? historyRuns(data, accountId, query, filter).length : 0;
   const pins = $derived.by(() => {
     const terms = searchTerms(query);
     return (

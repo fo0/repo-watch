@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 mod limits;
-use limits::{check_tree, check_yaml_envelope};
+mod scan;
 
 pub const MAX_WORKFLOW_BYTES: usize = 64 * 1024;
 /// The most inputs a workflow may declare; a favorite never needs to store more.
@@ -41,7 +41,7 @@ fn error(message: impl Into<String>) -> WorkflowError {
 }
 
 /// An input name as messages show it: no control characters, at most 64 characters.
-fn shown(name: &str) -> String {
+pub(crate) fn shown(name: &str) -> String {
     let mut shown: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
     if name.chars().count() > 64 {
         shown.push('…');
@@ -56,14 +56,7 @@ fn field<'a>(mapping: &'a Mapping, name: &str) -> Option<&'a Value> {
 /// Accept GitHub's scalar, event-list, and event-map forms of `on`.
 /// Also recognize boolean `true` as a key from YAML 1.1 producers that coerce `on`.
 pub fn parse_workflow_yaml(source: &str) -> Result<ParsedWorkflow, WorkflowError> {
-    check_yaml_envelope(source)?;
-    let document: Value = serde_yaml_ng::from_str(source).map_err(|_| {
-        error(tr(
-            "Workflow-YAML ist fehlerhaft oder enthält doppelte Schlüssel.",
-            "Workflow YAML is malformed or has duplicate keys.",
-        ))
-    })?;
-    check_tree(&document, 0)?;
+    let document = limits::read_document(source)?;
     let root = document.as_mapping().ok_or_else(|| {
         error(tr(
             "Workflow-YAML hat keine gültige Struktur.",
@@ -127,6 +120,31 @@ pub fn parse_workflow_yaml(source: &str) -> Result<ParsedWorkflow, WorkflowError
     })
 }
 
+/// A scalar as GitHub reads it where it expects text: `1.10` is the number 1.1.
+fn scalar_text(value: &Value) -> Option<String> {
+    match value {
+        Value::String(text) => Some(text.clone()),
+        Value::Bool(value) => Some(value.to_string()),
+        Value::Number(number) => Some(match number.as_i64() {
+            Some(whole) => whole.to_string(),
+            None => number.as_f64()?.to_string(),
+        }),
+        _ => None,
+    }
+}
+
+/// A number, also one written as text such as `'5'` or `007`.
+fn number(value: &Value) -> Option<serde_json::Number> {
+    let Value::String(text) = value else {
+        return serde_yaml_ng::from_value(value.clone()).ok();
+    };
+    let text = text.trim();
+    match text.parse::<i64>() {
+        Ok(whole) => Some(whole.into()),
+        Err(_) => serde_json::Number::from_f64(text.parse().ok()?),
+    }
+}
+
 fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
     if inputs.len() > MAX_INPUTS {
         return Err(error(trf!(
@@ -174,7 +192,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
                 )))
             }
         };
-        let required = match field(settings, "required") {
+        let mut required = match field(settings, "required") {
             None => false,
             Some(Value::Bool(required)) => *required,
             _ => {
@@ -186,29 +204,27 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
         };
         let description = match field(settings, "description") {
             None | Some(Value::Null) => name.to_owned(),
-            Some(Value::String(description)) => description.clone(),
-            _ => {
-                return Err(error(trf!(
+            Some(Value::String(blank)) if blank.trim().is_empty() => name.to_owned(),
+            Some(description) => scalar_text(description).ok_or_else(|| {
+                error(trf!(
                     "Die Beschreibung von Eingabe „{label}“ muss ein Text sein.",
                     "The description of input “{label}” must be text."
-                )))
-            }
+                ))
+            })?,
         };
-        let options = match field(settings, "options") {
+        let mut options = match field(settings, "options") {
             None | Some(Value::Null) => vec![],
+            // An empty option is the unset input, which the panel offers by itself.
             Some(Value::Sequence(values)) if input_type == InputType::Choice => values
                 .iter()
+                .filter(|value| !matches!(value, Value::String(text) if text.trim().is_empty()))
                 .map(|value| {
-                    value
-                        .as_str()
-                        .filter(|value| !value.is_empty())
-                        .map(str::to_owned)
-                        .ok_or_else(|| {
-                            error(trf!(
-                                "Die Optionen von Eingabe „{label}“ müssen nicht leere Texte sein.",
-                                "The options of input “{label}” must be non-empty text."
-                            ))
-                        })
+                    scalar_text(value).ok_or_else(|| {
+                        error(trf!(
+                            "Die Optionen von Eingabe „{label}“ müssen Texte, Zahlen oder true/false sein.",
+                            "The options of input “{label}” must be text, numbers or true/false."
+                        ))
+                    })
                 })
                 .collect::<Result<Vec<_>, _>>()?,
             _ => {
@@ -218,25 +234,44 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
                 )))
             }
         };
-        if input_type == InputType::Choice
-            && (options.is_empty()
-                || options.iter().collect::<BTreeSet<_>>().len() != options.len())
-        {
+        if input_type == InputType::Choice && options.is_empty() {
             return Err(error(trf!(
-                "Eingabe „{label}“ braucht mindestens eine Option und keine doppelten.",
-                "Input “{label}” needs at least one option and no duplicates."
+                "Eingabe „{label}“ braucht mindestens eine Option.",
+                "Input “{label}” needs at least one option."
             )));
         }
+        let mut offered = BTreeSet::new();
+        options.retain(|option| offered.insert(option.clone()));
         let default = field(settings, "default")
+            .filter(|value| !value.is_null())
             .map(|value| {
-                serde_yaml_ng::from_value::<InputValue>(value.clone()).map_err(|_| {
+                match (input_type, number(value)) {
+                    (InputType::Choice, _) => scalar_text(value).map(InputValue::String),
+                    (InputType::Number, Some(number)) => Some(InputValue::Number(number)),
+                    _ => serde_yaml_ng::from_value(value.clone()).ok(),
+                }
+                .ok_or_else(|| {
                     error(trf!(
                         "Der Standardwert von Eingabe „{label}“ muss Text, Zahl oder true/false sein.",
                         "The default of input “{label}” must be text, a number or true/false."
                     ))
                 })
             })
-            .transpose()?;
+            .transpose()?
+            // An empty default leaves the input unset, a required one for the user to fill.
+            .filter(|default: &InputValue| {
+                !default.is_empty() || (input_type == InputType::String && !required)
+            })
+            // Nothing is preselected that the list does not offer. GitHub may still fill it in
+            // for an input left out, so the user has to choose.
+            .filter(|default| match default {
+                InputValue::String(text) if input_type == InputType::Choice => {
+                    let listed = options.contains(text);
+                    required |= !listed;
+                    listed
+                }
+                _ => true,
+            });
         let spec = InputSpec {
             name: name.into(),
             label: description,
@@ -255,6 +290,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
 }
 
 /// Validate types before dispatch and fill declared defaults. Never coerce booleans/numbers.
+/// The panel checks by the same rules (`inputProblem`): `fixtures/dispatch-inputs.json`.
 pub fn validate_inputs(specs: &[InputSpec], supplied: &Inputs) -> Result<Inputs, WorkflowError> {
     let names: BTreeSet<_> = specs.iter().map(|spec| spec.name.as_str()).collect();
     if names.len() != specs.len() {
@@ -272,7 +308,14 @@ pub fn validate_inputs(specs: &[InputSpec], supplied: &Inputs) -> Result<Inputs,
     }
     let mut normalized = Inputs::new();
     for spec in specs {
-        let value = supplied.get(&spec.name).or(spec.default.as_ref());
+        let value = match supplied.get(&spec.name) {
+            Some(value) if unset(spec, value) => {
+                check_may_be_unset(spec)?;
+                None
+            }
+            Some(value) => Some(value),
+            None => spec.default.as_ref(),
+        };
         match value {
             Some(value) => {
                 validate_value(spec, value)?;
@@ -291,6 +334,38 @@ pub fn validate_inputs(specs: &[InputSpec], supplied: &Inputs) -> Result<Inputs,
     Ok(normalized)
 }
 
+/// An empty choice, number or environment is no value; only a text can be empty on purpose.
+fn unset(spec: &InputSpec, value: &InputValue) -> bool {
+    value.is_empty()
+        && matches!(
+            spec.r#type,
+            InputType::Choice | InputType::Number | InputType::Environment
+        )
+}
+
+/// GitHub fills the default of every input it is not sent, so an emptied input with one is
+/// refused instead of starting with a value the user did not see.
+fn check_may_be_unset(spec: &InputSpec) -> Result<(), WorkflowError> {
+    let name = shown(&spec.name);
+    if spec.required {
+        return Err(required_empty(&name));
+    }
+    if spec.default.is_some() {
+        return Err(error(trf!(
+            "Eingabe „{name}“ darf nicht leer sein – sonst gilt ihr Standardwert.",
+            "Input “{name}” must not be empty – its default would apply."
+        )));
+    }
+    Ok(())
+}
+
+fn required_empty(name: &str) -> WorkflowError {
+    error(trf!(
+        "Pflichtfeld „{name}“ darf nicht leer sein.",
+        "Required field “{name}” must not be empty."
+    ))
+}
+
 fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowError> {
     let name = shown(&spec.name);
     // An input without a choice right now (such as a cut-off environment list) takes no
@@ -304,9 +379,17 @@ fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowEr
     let expected = match (spec.r#type, value) {
         (InputType::Boolean, InputValue::Boolean(_))
         | (InputType::Number, InputValue::Number(_))
-        | (InputType::String | InputType::Environment, InputValue::String(_)) => None,
-        (InputType::Choice, InputValue::String(value)) if spec.options.contains(value) => None,
-        (InputType::Choice, InputValue::String(_)) => {
+        | (InputType::String, InputValue::String(_)) => None,
+        (InputType::Choice | InputType::Environment, InputValue::String(text))
+            if spec.options.contains(text) =>
+        {
+            None
+        }
+        // The author's own default counts as offered, also when the repository does not list it.
+        (InputType::Environment, InputValue::String(_)) if spec.default.as_ref() == Some(value) => {
+            None
+        }
+        (InputType::Choice | InputType::Environment, InputValue::String(_)) => {
             return Err(error(trf!(
                 "Der Wert von „{name}“ ist keine der erlaubten Optionen.",
                 "The value of “{name}” is not one of the allowed options."
@@ -324,14 +407,12 @@ fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowEr
         )));
     }
     if spec.required && value.is_empty() {
-        return Err(error(trf!(
-            "Pflichtfeld „{name}“ darf nicht leer sein.",
-            "Required field “{name}” must not be empty."
-        )));
+        return Err(required_empty(&name));
     }
     Ok(())
 }
 
+/// Same names (`fixtures/dispatch-inputs.json`) as `isSecretName` in the panel.
 pub fn sensitive_key(key: &str) -> bool {
     let normalized: String = key
         .chars()

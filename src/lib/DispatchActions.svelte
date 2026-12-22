@@ -22,6 +22,12 @@
     onClose: () => void;
     onStart: () => void;
   } = $props();
+  let startButton = $state<HTMLButtonElement>();
+
+  /** Holds focus while a start another button triggered runs. */
+  export function focus() {
+    startButton?.focus();
+  }
 </script>
 
 {#if starting}<p class="dialog-alert subtle" id="start-continues" role="status">
@@ -41,6 +47,7 @@
        here instead of dropping it to <body> inside the dialog. --><button
     type="button"
     class="primary-button"
+    bind:this={startButton}
     onclick={() => !starting && canStart && onStart()}
     aria-disabled={starting || !canStart ? 'true' : undefined}
     title={starting || !canStart ? (reason ?? undefined) : undefined}

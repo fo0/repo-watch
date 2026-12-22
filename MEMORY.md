@@ -48,6 +48,12 @@ Stable project knowledge. **Read at session start.**
 - **Date:** 2026-12-07
 - **Decision (owner request, #36, #133):** `Snapshot.accountStates` carries one `{ accountId, stale, connectivity, updatedAt, reposTruncated }` per account (`src-tauri/src/live/health.rs`, session-only, never cached); `Snapshot.stale` / `connectivity` / `updatedAt` stay the summary over all accounts and apply to an account without an entry (IPC mocks, the demo's „Alle Konten“). The panel reads it only through `accountState()` (`src/lib/accountState.ts`): footer (stale mark and time), account dot and start gates follow the active or target account, the warning banner stays snapshot-wide. Dispatch refuses only a stale account. `reposTruncated` (listing cut at 20 pages) shows „Repository-Liste unvollständig“ on that account's Repositories page.
 
+### Snapshots are ordered, ended runs can change
+
+- **Date:** 2026-12-22
+- **Decision (owner, #170):** a re-run changes a finished run's result, so each changed newest run page is read in full; a failure that may pass is retried within 60 s whatever interval is set; update checks go on while an update is known; a start on an older branch or tag leaves out untouched inputs it does not declare, and asks first where their default says something (`leftOut` / `leaveOut`), as a dropped `dry_run` cannot be taken back; a changed one is refused; inputs are not loaded per ref. GitHub answers are requested gzip-compressed (`reqwest` feature `gzip`), the other clients stay without.
+- **How:** every native snapshot carries `Snapshot.revision`, and the panel drops one older than the last it took, so a late answer never overwrites a newer push. Never compare whole snapshots in a test without leaving the revision out.
+
 ### The app speaks German or English
 
 - **Date:** 2026-11-04

@@ -3,7 +3,7 @@
 //! out of it; one lookup per such workflow names when it last ran.
 use super::{schedule::METADATA_SECONDS, url, LiveStore};
 use crate::{
-    github::{ApiError, Transport},
+    github::{run_started_at, ApiError, Transport},
     models::*,
 };
 use serde_json::Value;
@@ -68,7 +68,7 @@ impl<T: Transport> LiveStore<T> {
             };
         }
     }
-    /// The creation time of the workflow's newest run: one cached page of one entry.
+    /// The start of the workflow's newest run: one cached page of one entry.
     fn latest_run_at(
         &self,
         repo: &Repo,
@@ -95,10 +95,6 @@ impl<T: Transport> LiveStore<T> {
         let runs = page["workflow_runs"]
             .as_array()
             .ok_or(ApiError::InvalidResponse)?;
-        Ok(runs
-            .first()
-            .and_then(|run| run["created_at"].as_str())
-            .filter(|at| chrono::DateTime::parse_from_rfc3339(at).is_ok())
-            .map(str::to_owned))
+        Ok(runs.first().and_then(run_started_at).map(str::to_owned))
     }
 }

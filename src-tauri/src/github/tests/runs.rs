@@ -80,6 +80,20 @@ fn run_conversion_rejects_missing_identity_and_malformed_timestamps() {
 }
 
 #[test]
+fn a_rerun_carries_the_start_of_its_latest_attempt_and_a_run_without_one_its_creation() {
+    let mut value = wire_run(Some("in_progress"), None);
+    value["run_started_at"] = serde_json::json!("2026-11-03T08:00:00Z");
+    let run = run_from_wire("repo", &value).unwrap();
+    assert_eq!(run.started_at.as_deref(), Some("2026-11-03T08:00:00Z"));
+    assert_eq!(run.created_at, "2026-10-31T09:00:00Z");
+    for missing in [serde_json::Value::Null, serde_json::json!("yesterday")] {
+        value["run_started_at"] = missing;
+        let run = run_from_wire("repo", &value).unwrap();
+        assert_eq!(run.started_at.as_deref(), Some("2026-10-31T09:00:00Z"));
+    }
+}
+
+#[test]
 fn tracker_completes_runs_with_every_terminal_conclusion() {
     let confirmation = parse_dispatch_confirmation(
         &response(

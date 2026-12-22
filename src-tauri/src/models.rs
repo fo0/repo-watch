@@ -47,6 +47,11 @@ pub struct Repo {
     #[serde(default)]
     pub pushed_at: Option<String>,
     pub selected: bool,
+    /// Selected, but its workflows or its runs were not read since: the panel says it loads,
+    /// or that access is denied, instead of claiming it has none. Omitted once both were;
+    /// older cache rows lack it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
     pub permission: Permission,
 }
 
@@ -71,7 +76,7 @@ pub struct InputSpec {
     pub default: Option<InputValue>,
     #[serde(default)]
     pub options: Vec<String>,
-    /// Why the input offers no choice right now (in the app's language, shown with it); no value is valid then.
+    /// Why the input offers no choice right now (in the app's language, shown with it); only its declared default is valid then.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<String>,
 }
@@ -86,7 +91,7 @@ pub struct Workflow {
     pub dispatch: bool,
     pub inputs: Vec<InputSpec>,
     pub refs: Vec<String>,
-    /// When the workflow's latest run was created (RFC 3339), looked up only for workflows
+    /// When the workflow's latest run started (RFC 3339), looked up only for workflows
     /// without a run in `Snapshot.runs`; `None` when unknown. Older cache rows lack it.
     #[serde(default)]
     pub last_run_at: Option<String>,
@@ -131,8 +136,18 @@ pub struct Run {
     pub status: RunStatus,
     pub conclusion: Option<Conclusion>,
     pub created_at: String,
+    /// Start of the latest attempt: a re-run keeps its `created_at`. Older cache rows lack it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
     pub updated_at: String,
     pub html_url: String,
+}
+
+impl Run {
+    /// When the latest attempt started, as far as known.
+    pub fn started(&self) -> &str {
+        self.started_at.as_deref().unwrap_or(&self.created_at)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -174,6 +189,8 @@ pub struct Snapshot {
     pub pins: Vec<Pin>,
     pub mode: Mode,
     pub connectivity: Connectivity,
+    /// When the shown data was read (RFC 3339): the oldest account's last refresh without a
+    /// failure, empty while one had none.
     pub updated_at: String,
     pub stale: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -192,6 +209,10 @@ pub struct Snapshot {
     /// stay the summary over all accounts, and a complete repository list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub account_states: Vec<AccountState>,
+    /// The order in which this session's service handed its snapshots out: a higher one never
+    /// shows older state. It means nothing beyond the session, so no cached row carries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 
 /// One account's freshness: a failing or held account no longer makes the others stale.
@@ -304,6 +325,9 @@ pub struct DispatchRequest {
     pub git_ref: String,
     pub inputs: Inputs,
     pub request_id: String,
+    /// Untouched inputs the user agreed to start without where the ref does not declare them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leave_out: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -323,6 +347,9 @@ pub struct DispatchOutcome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub html_url: Option<String>,
     pub message: String,
+    /// Only on a rejected start that asks: the inputs it would leave out. Nothing was sent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
 }
 
 impl DispatchOutcome {
@@ -332,6 +359,7 @@ impl DispatchOutcome {
             run_id: None,
             html_url: None,
             message: message.into(),
+            left_out: Vec::new(),
         }
     }
 
@@ -341,6 +369,7 @@ impl DispatchOutcome {
             run_id: None,
             html_url: None,
             message: message.into(),
+            left_out: Vec::new(),
         }
     }
 }

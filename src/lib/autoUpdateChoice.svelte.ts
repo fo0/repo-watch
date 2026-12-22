@@ -1,5 +1,6 @@
-import { AUTO_UPDATE_DEFAULT, validAutoUpdate } from './autoUpdate';
+import { validAutoUpdate } from './autoUpdate';
 import type { Bridge } from './bridgeTypes';
+import { errorMessage } from './format';
 
 type AutoUpdatePort = Pick<Bridge, 'autoUpdate' | 'setAutoUpdate'>;
 
@@ -8,41 +9,42 @@ type AutoUpdatePort = Pick<Bridge, 'autoUpdate' | 'setAutoUpdate'>;
  * switch only stages a value; „Speichern“ writes it with `apply`.
  */
 export class AutoUpdateChoice {
-  /** The setting in effect; null until the first read finished. */
+  /** The setting in effect; null until a read succeeded. */
   saved = $state<boolean | null>(null);
   /** The staged setting; null while untouched. */
   draft = $state<boolean | null>(null);
+  /** Why the setting could not be read. */
+  error = $state('');
   #port: AutoUpdatePort;
 
   constructor(port: AutoUpdatePort) {
     this.#port = port;
   }
 
-  /** What the switch shows. */
+  /** What the switch shows; until the setting was read it is neither on nor off. */
   get value() {
-    return this.draft ?? this.saved ?? AUTO_UPDATE_DEFAULT;
+    return this.draft ?? this.saved ?? false;
   }
   get pending() {
     return this.draft !== null && this.draft !== this.saved;
   }
 
   stage = (enabled: boolean) => {
-    this.draft =
-      enabled === (this.saved ?? AUTO_UPDATE_DEFAULT) ? null : enabled;
+    if (this.saved === null) return;
+    this.draft = enabled === this.saved ? null : enabled;
   };
 
-  /** Reads once; an unreadable answer shows the default. */
+  /** Reads until it succeeded once; a failure shows its message, never a guess. */
   read = async () => {
     if (this.saved !== null) return;
-    let enabled = AUTO_UPDATE_DEFAULT;
+    this.error = '';
     try {
-      enabled =
-        validAutoUpdate(await this.#port.autoUpdate())?.enabled ?? enabled;
-    } catch {
-      /* The default shows; saving still writes the chosen value. */
+      const setting = validAutoUpdate(await this.#port.autoUpdate());
+      if (!setting) throw undefined;
+      this.saved ??= setting.enabled;
+    } catch (cause) {
+      this.error = errorMessage(cause);
     }
-    this.saved ??= enabled;
-    if (this.draft === this.saved) this.draft = null;
   };
 
   /** Writes the staged setting; a refusal rejects with the shell's user-facing message. */

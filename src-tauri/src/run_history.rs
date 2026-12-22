@@ -1,4 +1,4 @@
-//! Seed history once; discover open runs and follow them only until completion.
+//! Read the newest runs on every poll; discover open runs and follow them until completion.
 //! Every repository refreshes on its own: a failing one keeps its last known runs.
 use crate::{
     auth::CredentialError,
@@ -15,6 +15,11 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 
 pub(crate) const COMPLETED_LIMIT: usize = 50;
+/// Runs in the newest page, which every poll reads: a full completed history.
+const NEWEST_PAGE: &str = "50";
+/// How far a discovery window reaches back before the last poll: GitHub may list a run late,
+/// and the local clock may be ahead of GitHub's. Known run IDs are never listed twice.
+const WINDOW_OVERLAP_SECONDS: u64 = 5 * 60;
 /// GitHub drops a job that waited 24 hours for a runner; a run it still lists as queued
 /// after that is an orphan that never starts and whose cancel GitHub refuses (409).
 pub(crate) const STUCK_AFTER_SECONDS: u64 = 24 * 60 * 60;
@@ -72,6 +77,18 @@ impl ScopeError {
             Self::Denied(cause) => Self::Unauthorized(cause),
             other => other,
         }
+    }
+
+    /// Whether every other request of the account fails alike, whichever scope met it: an
+    /// access that cannot be used, a throttled account or no network.
+    pub(crate) fn account_wide(&self) -> bool {
+        matches!(
+            self,
+            Self::Unauthorized(_)
+                | Self::Transient(
+                    Cause::RateLimited { .. } | Cause::Http(429) | Cause::Unreachable
+                )
+        )
     }
 
     /// The sentence the panel shows, in the app's language. `login` names the account; `repo` is
@@ -180,38 +197,46 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
             }
         }
     }
+    // The newest page shows short runs that already finished and the new result of a re-run,
+    // which keeps its ID and place in the list. Its URL never changes, so an idle repository
+    // answers 304.
+    let newest = client.get_pages_limited(
+        &repo.account_id,
+        url(&path, &[("per_page", NEWEST_PAGE)])?,
+        now,
+        1,
+    )?;
+    let mut listed = vec![];
+    for body in &newest.bodies {
+        listed.extend(parse_list(&repo.id, body, now)?);
+    }
     if let Some(since) = since {
-        // Discover runs created between polls, including short runs that already finished.
-        // This does not revisit older completed history or use it as a status-poll target.
-        // GitHub lists the newest first, so a window past the page budget still holds the
-        // newest runs: open ones are listed completely above and only COMPLETED_LIMIT
-        // completed runs are kept. Accepting the cut lets the next window start from now
-        // instead of failing on an ever longer window.
-        let timestamp = chrono::DateTime::from_timestamp(since.saturating_sub(2) as i64, 0)
-            .ok_or(tr("Run-Zeitfenster ungültig.", "Invalid run time window."))?
-            .to_rfc3339();
-        let created = format!(">={timestamp}");
-        let window = client.get_pages_uncached(
-            &repo.account_id,
-            url(&path, &[("per_page", "100"), ("created", &created)])?,
-            now,
-        )?;
-        for body in window.bodies {
-            for run in parse_list(&repo.id, &body, now)? {
-                fresh.entry(run.id).or_insert(run);
+        // More runs than the newest page holds may have been created since the last poll: page
+        // the window only then. GitHub lists the newest first, so a window past the page budget
+        // still holds the newest runs: open ones are listed completely above and only
+        // COMPLETED_LIMIT completed runs are kept. Accepting the cut lets the next window start
+        // from now instead of failing on an ever longer window.
+        let start = since.saturating_sub(WINDOW_OVERLAP_SECONDS) as i64;
+        let start = chrono::DateTime::from_timestamp(start, 0)
+            .ok_or(tr("Run-Zeitfenster ungültig.", "Invalid run time window."))?;
+        let reaches_back = !newest.truncated
+            || listed
+                .iter()
+                .any(|run| time(&run.created_at).is_some_and(|created| created < start));
+        if !reaches_back {
+            let created = format!(">={}", start.to_rfc3339());
+            let window = client.get_pages_uncached(
+                &repo.account_id,
+                url(&path, &[("per_page", "100"), ("created", &created)])?,
+                now,
+            )?;
+            for body in window.bodies {
+                listed.extend(parse_list(&repo.id, &body, now)?);
             }
         }
-    } else {
-        let response = client.get(
-            &ApiRequest::get(&repo.account_id, url(&path, &[("per_page", "50")])?)?,
-            now,
-        )?;
-        if response.status != 200 {
-            return Err(ApiError::Http(response.status).into());
-        }
-        for run in parse_list(&repo.id, &response.body, now)? {
-            fresh.entry(run.id).or_insert(run);
-        }
+    }
+    for run in listed {
+        fresh.entry(run.id).or_insert(run);
     }
     let mut history: BTreeMap<_, _> = previous
         .iter()
@@ -260,18 +285,12 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
         history.remove(&id);
     }
     for (id, run) in fresh {
-        // Completed cache entries are immutable. A rerun discovered as active is new work.
-        if history
-            .get(&id)
-            .is_some_and(|old| old.status == RunStatus::Completed)
-            && run.status == RunStatus::Completed
-        {
-            continue;
+        if history.get(&id).is_none_or(|old| supersedes(&run, old)) {
+            history.insert(id, run);
         }
-        history.insert(id, run);
     }
     let mut runs: Vec<_> = history.into_values().collect();
-    runs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    runs.sort_by(|a, b| b.started().cmp(a.started()));
     let mut completed = 0;
     runs.retain(|run| {
         if run.status != RunStatus::Completed {
@@ -282,6 +301,26 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
         }
     });
     Ok(runs)
+}
+
+/// Whether GitHub's answer replaces the known entry. A re-run keeps its ID, so a completed
+/// entry gives way to a later answer, finished or open again; an older answer, such as a list
+/// that still shows the run in progress, never replaces it. The same end with a later change
+/// time is no news: GitHub touched the finished run, and its end stays when it was.
+fn supersedes(run: &Run, known: &Run) -> bool {
+    if known.status != RunStatus::Completed {
+        return true;
+    }
+    let age = |run: &Run| (time(run.started()), time(&run.updated_at));
+    let (new, old) = (age(run), age(known));
+    if run.status == RunStatus::Completed && new.0 == old.0 {
+        return run.conclusion != known.conclusion && new >= old;
+    }
+    new > old
+}
+
+fn time(value: &str) -> Option<chrono::DateTime<chrono::FixedOffset>> {
+    chrono::DateTime::parse_from_rfc3339(value).ok()
 }
 
 fn parse_list(repo_id: &str, body: &[u8], now: u64) -> Result<Vec<Run>, ScopeError> {
@@ -355,7 +394,9 @@ pub(crate) fn refresh_selected<T: Transport>(
                 pass.polled.push((repo.id.clone(), now));
             }
             Err(error) => {
-                if matches!(error, ScopeError::Unauthorized(_)) {
+                // Without a network each further request would wait out its own time limit. The
+                // caller puts a repository that failed last behind the others.
+                if error.account_wide() {
                     blocked.insert(repo.account_id.clone());
                 }
                 pass.runs.extend(last());

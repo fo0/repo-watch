@@ -5,14 +5,12 @@ use repowatch_core::{
     cache::Cache,
     i18n::tr,
     live::LiveStore,
-    DispatchOutcome, DispatchRequest, Pin, RunStatus, Snapshot, UncertainStart,
+    run_notice::{completion_notice, Cycle, RunNotices},
+    DispatchOutcome, DispatchRequest, Pin, Snapshot, UncertainStart,
 };
-use std::{
-    collections::HashMap,
-    sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Mutex,
-    },
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc, Mutex,
 };
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
@@ -23,12 +21,12 @@ use tauri_plugin_notification::NotificationExt;
 pub(crate) struct NativeState {
     pub(crate) engine: Mutex<LiveStore>,
     notifications: AtomicBool,
-    /// The saved refresh interval in seconds; the worker reads it on every wait tick.
+    /// The saved refresh interval in seconds.
     refresh_seconds: AtomicU64,
-    /// Whether the last snapshot, from the worker or any command, shows an open run; the
-    /// worker reads it on every wait tick, so a run started from the panel is followed at
-    /// the 15 s pace without waiting out the idle interval.
-    open_run: AtomicBool,
+    /// `LiveStore::worker_wait` after the last refresh or command, in seconds; the worker
+    /// reads it on every wait tick, so a run started from the panel is followed at the 15 s
+    /// pace without waiting out the idle interval.
+    worker_wait: AtomicU64,
     pub(crate) auth_generation: AtomicU64,
     pub(crate) browser_flow: Mutex<(u64, DeviceFlow)>,
 }
@@ -44,8 +42,8 @@ pub(crate) async fn work<T: Send + 'static>(
             .map_err(|_| tr("Dienst nicht verfügbar.", "Service unavailable."))?;
         let result = operation(&mut engine);
         state
-            .open_run
-            .store(engine.has_open_run(), Ordering::Relaxed);
+            .worker_wait
+            .store(engine.worker_wait(), Ordering::Relaxed);
         result
     })
     .await
@@ -85,22 +83,19 @@ async fn set_refresh_interval(app: tauri::AppHandle, seconds: u64) -> Result<u64
     }
     Ok(seconds)
 }
-/// Waits until the worker's next refresh is due. The interval and the open-run state are
-/// read again every few seconds without the engine lock, so a saved change or a run started
-/// from the panel applies without waiting out the old interval.
+/// Waits until the worker's next refresh is due. The wait is read again every few seconds
+/// without the engine lock, so a saved interval or a run started from the panel applies
+/// without waiting out the old one.
 fn wait_for_refresh(app: &tauri::AppHandle) {
     use repowatch_core::refresh_interval::{next_sleep, DEFAULT_SECONDS};
     let started = std::time::Instant::now();
     loop {
-        let (refresh, open_run) =
-            app.try_state::<NativeState>()
-                .map_or((DEFAULT_SECONDS, false), |state| {
-                    (
-                        state.refresh_seconds.load(Ordering::Relaxed),
-                        state.open_run.load(Ordering::Relaxed),
-                    )
-                });
-        match next_sleep(started.elapsed(), open_run, refresh) {
+        let wait = app
+            .try_state::<NativeState>()
+            .map_or(DEFAULT_SECONDS, |state| {
+                state.worker_wait.load(Ordering::Relaxed)
+            });
+        match next_sleep(started.elapsed(), wait) {
             Some(sleep) => std::thread::sleep(sleep),
             None => return,
         }
@@ -264,7 +259,7 @@ pub fn run() {
                 engine: Mutex::new(store),
                 notifications: AtomicBool::new(notify),
                 refresh_seconds: AtomicU64::new(refresh_seconds),
-                open_run: AtomicBool::new(false),
+                worker_wait: AtomicU64::new(refresh_seconds),
                 auth_generation: AtomicU64::new(0),
                 browser_flow: Mutex::new((0, DeviceFlow::new())),
             });
@@ -355,59 +350,40 @@ pub fn run() {
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                let mut previous: HashMap<_, _> = baseline
-                    .runs
-                    .iter()
-                    .map(|run| (run.id, run.status))
-                    .collect();
+                let mut notices = RunNotices::new(&baseline);
                 // One serialized worker. Its first wait is a few seconds, so the panel's
                 // first `snapshot` gets the cached state before the heaviest refresh takes
-                // the engine lock, yet a long interval never keeps it stale; then every
-                // 15 s while a run is open, otherwise at the user's refresh interval.
+                // the engine lock, yet a long interval never keeps it stale; then whenever
+                // the engine asks for it (`LiveStore::worker_wait`).
                 if let Some(state) = handle.try_state::<NativeState>() {
                     std::thread::sleep(repowatch_core::refresh_interval::startup_wait(
                         state.refresh_seconds.load(Ordering::Relaxed),
                     ));
                 }
                 while let Some(state) = handle.try_state::<NativeState>() {
+                    let read_from = chrono::Utc::now().timestamp();
                     let value = {
                         let Ok(mut engine) = state.engine.lock() else {
                             break;
                         };
                         let value = engine.refresh();
                         state
-                            .open_run
-                            .store(engine.has_open_run(), Ordering::Relaxed);
+                            .worker_wait
+                            .store(engine.worker_wait(), Ordering::Relaxed);
                         value
                     };
-                    let selected = |repo_id: &str| {
-                        value
-                            .repos
-                            .iter()
-                            .any(|repo| repo.id == repo_id && repo.selected)
-                    };
-                    let active = value
-                        .runs
-                        .iter()
-                        .any(|run| selected(&run.repo_id) && run.status.is_open());
-                    let failed = value.runs.iter().any(|run| {
-                        selected(&run.repo_id)
-                            && run.conclusion == Some(repowatch_core::Conclusion::Failure)
-                    });
+                    let Cycle {
+                        ended,
+                        active,
+                        failed,
+                    } = notices.cycle(&value, read_from);
                     if let Some(tray) = handle.tray_by_id(TRAY_ID) {
                         let _ = tray.set_icon(Some(tray_image(active, failed)));
                     }
                     desktop_tray::show_status(&handle, active, failed);
-                    for run in &value.runs {
-                        if selected(&run.repo_id)
-                            && run.status == RunStatus::Completed
-                            && previous
-                                .get(&run.id)
-                                .is_some_and(|status| *status != RunStatus::Completed)
-                            && state.notifications.load(Ordering::Relaxed)
-                        {
-                            let (title, body) =
-                                repowatch_core::run_notice::completion_notice(run, &value.repos);
+                    if state.notifications.load(Ordering::Relaxed) {
+                        for run in ended {
+                            let (title, body) = completion_notice(run, &value.repos);
                             let _ = handle
                                 .notification()
                                 .builder()
@@ -416,7 +392,6 @@ pub fn run() {
                                 .show();
                         }
                     }
-                    previous = value.runs.iter().map(|run| (run.id, run.status)).collect();
                     let _ = handle.emit("repowatch:snapshot", value);
                     wait_for_refresh(&handle);
                 }

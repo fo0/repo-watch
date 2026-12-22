@@ -33,17 +33,9 @@
 
   /** The stop button asks „Abbrechen?“ first; a second click cancels. */
   const confirm = new ArmedConfirm<number>();
-  function press(run: Run) {
-    if (!isCancelling(run)) confirm.press(run.id, () => onCancel?.(run));
-  }
-  /**
-   * Escape on an armed stop button disarms it at once and focus stays; the
-   * prevented key never reaches the panel shortcuts.
-   */
-  function disarmOnEscape(event: KeyboardEvent, run: Run) {
-    if (event.key !== 'Escape' || !confirm.is(run.id)) return;
-    event.preventDefault();
-    confirm.disarm();
+  function press(run: Run, detail: number) {
+    if (!isCancelling(run))
+      confirm.press(run.id, detail, () => onCancel?.(run));
   }
   onDestroy(confirm.disarm);
 </script>
@@ -98,9 +90,9 @@
             : confirm.is(run.id)
               ? text.confirmTitle
               : text.run}
-          onclick={() => press(run)}
+          onclick={(event) => press(run, event.detail)}
           onblur={() => confirm.is(run.id) && confirm.disarm()}
-          onkeydown={(event) => disarmOnEscape(event, run)}
+          onkeydown={(event) => confirm.keydown(event, run.id)}
         >
           {#if stopping}<Icon
               name="spinner"

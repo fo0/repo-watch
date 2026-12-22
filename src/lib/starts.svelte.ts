@@ -1,9 +1,10 @@
 import type { Bridge } from './demo';
 import { errorMessage } from './format';
-import { m } from './i18n/index.svelte';
 import { rememberRef } from './lastRefs';
 import { targetKey, validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
+import { startNotice } from './startNotice';
+import { sameFavorites, startQuestion } from './startQuestion';
 import {
   startReasons,
   startGate,
@@ -31,6 +32,8 @@ export interface StartOptions {
   label?: string;
   /** Whether the starting dialog still wants the result; if not, the banner shows it. */
   owner?: () => boolean;
+  /** Sends the start that answers this one's question; by default the banner does. */
+  answer?: (request: DispatchRequest) => void;
 }
 
 /**
@@ -127,16 +130,20 @@ export class Starts {
   }
 
   /**
-   * Drops session locks of accounts a snapshot no longer lists, as the
-   * service deletes a disconnected account's claims (its confirmation warns);
-   * a reconnect must not bring back a lock nothing can release.
+   * Drops session locks and what notices still offer for accounts a snapshot
+   * no longer lists, as the service deletes a disconnected account's claims (its
+   * confirmation warns); a reconnect must not bring back a lock nothing can
+   * release.
    */
-  retainAccounts(snapshot: Snapshot) {
+  retain(snapshot: Snapshot) {
     const ids = new Set(snapshot.accounts.map((account) => account.id));
     const kept = [...this.#session].filter(([, target]) =>
       ids.has(target.accountId),
     );
     if (kept.length !== this.#session.size) this.#session = new Map(kept);
+    for (const { key, accountId, action } of this.#panel.notices.items)
+      if (action && accountId && !ids.has(accountId))
+        this.#panel.notices.clear(key);
   }
 
   /**
@@ -154,20 +161,15 @@ export class Starts {
       const session = new Map(this.#session);
       session.delete(key);
       this.#session = session;
-      // The answer is authoritative; older reads in flight must not win. A
-      // running mutation keeps its ticket: it reports and accepts its own
-      // answer, which at worst shows the claim again until the next snapshot.
-      if (!panel.mutating) {
-        panel.viewEpoch.next();
-        panel.refreshing = false;
-      }
+      // An older read in flight has nothing left to report.
+      panel.viewEpoch.invalidate();
+      panel.refreshing = false;
       panel.accept(value);
       panel.notices.clear(key);
     } catch (cause) {
       // A refusal (e.g. a newer claim) means the snapshot is outdated: show
-      // the current claim, so a retry does not fail the same way. A running
-      // mutation brings a fresh snapshot anyway and must not be cancelled.
-      if (!panel.mutating) void panel.refresh();
+      // the current claim, so a retry does not fail the same way.
+      void panel.refresh();
       throw cause;
     } finally {
       const rest = new Set(this.releasing);
@@ -196,6 +198,7 @@ export class Starts {
       );
     const invalid = validateDispatch(panel.snapshot, payload);
     if (invalid) return this.#settle({ error: invalid }, payload, options);
+    const same = sameFavorites(panel.snapshot, payload);
     const seq = ++this.#seq;
     this.running = new Map(this.running).set(key, seq);
     panel.error = '';
@@ -228,14 +231,21 @@ export class Starts {
     // The snapshot then shows the new run or the persisted claim; even a
     // rejected or failed start can leave a claim the service could not remove.
     if (!this.any) await this.#catchUp();
-    return this.#settle(result, payload, options);
+    // Nothing started and the target was started again meanwhile: that start
+    // reports for it. An uncertain one is always shown.
+    const refused = 'outcome' in result && result.outcome.state === 'rejected';
+    const last = this.settled.get(key)?.seq === seq && !this.running.has(key);
+    if (refused && !last) return null;
+    return this.#settle(result, payload, options, same);
   }
+
+  #connected = (accountId: string) =>
+    !!this.#panel.snapshot?.accounts.some((item) => item.id === accountId);
 
   /** Quarantines a target whose start has an unknown outcome. */
   #lock({ accountId, repoId, workflowId, ref }: DispatchTarget) {
-    // An account removed meanwhile took its claims along (see retainAccounts).
-    if (!this.#panel.snapshot?.accounts.some((item) => item.id === accountId))
-      return;
+    // An account removed meanwhile took its claims along (see `retain`).
+    if (!this.#connected(accountId)) return;
     this.#session = new Map(this.#session).set(
       targetKey({ accountId, repoId, workflowId, ref }),
       { accountId, repoId, workflowId, ref },
@@ -248,16 +258,11 @@ export class Starts {
    */
   async #catchUp() {
     const panel = this.#panel;
-    // A running mutation answers with a fresh snapshot of its own; a read
-    // now would only cancel it.
-    if (panel.mutating) return;
-    // Cancels older reads only: no mutation holds a ticket right now, and
-    // one that starts meanwhile cancels this read instead.
-    const ticket = panel.viewEpoch.next();
+    // An older read in flight has nothing left to report.
+    panel.viewEpoch.invalidate();
     panel.refreshing = false;
     try {
-      const value = await this.#bridge.snapshot();
-      if (panel.viewEpoch.current(ticket)) panel.accept(value);
+      panel.accept(await this.#bridge.snapshot());
     } catch {
       /* The next pushed snapshot shows the new run. */
     }
@@ -267,42 +272,20 @@ export class Starts {
     result: StartResult,
     payload: DispatchRequest,
     options: StartOptions,
+    same?: ReturnType<typeof sameFavorites>,
   ): StartResult | null {
     if (options.owner?.()) return result;
     const panel = this.#panel;
-    const key = targetKey(payload);
-    const name =
-      options.label ??
-      panel.snapshot?.workflows.find(
-        (item) =>
-          item.id === payload.workflowId && item.repoId === payload.repoId,
-      )?.name ??
-      'Workflow';
-    if ('error' in result) {
-      panel.notices.show({
-        key,
-        text: `${name}: ${result.error}`,
-        tone: 'danger',
-      });
-      return null;
-    }
-    const { state, message, runId } = result.outcome;
-    const text =
-      state === 'rejected'
-        ? m().dispatch.outcome.rejectedNotice(name, message)
-        : `${name}: ${message}`;
-    const tone =
-      state === 'accepted'
-        ? 'subtle'
-        : state === 'uncertain'
-          ? 'warning'
-          : 'danger';
+    const leaveOut = ('outcome' in result && result.outcome.leftOut) || [];
+    const asks = !!same && leaveOut.length > 0;
+    // Its account left while the answer was read.
+    if (asks && !this.#connected(payload.accountId)) return null;
     panel.notices.show({
-      key,
-      text,
-      tone,
-      runId,
-      accountId: payload.accountId,
+      key: targetKey(payload),
+      ...startNotice(panel.snapshot, payload, options.label, result),
+      ...(asks && {
+        action: startQuestion(panel, leaveOut, payload, options, same),
+      }),
     });
     return null;
   }

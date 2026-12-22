@@ -56,6 +56,7 @@ test.beforeEach(async ({ page }) => {
           authGeneration++;
           return null;
         }
+        if (cmd === 'auto_update') return { enabled: true, attempted: null };
         if (cmd === 'check_update') {
           if (state.updateCheckError)
             throw 'Updateprüfung fehlgeschlagen. Prüfe die Verbindung.';

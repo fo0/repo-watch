@@ -3,6 +3,7 @@ use crate::auth::{AuthError, SecretToken};
 use crate::browser_auth;
 use crate::github::{ApiRequest, ApiResponse, Method, TransportError};
 use crate::live::*;
+use base64::Engine as _;
 use std::cell::Cell;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
@@ -30,6 +31,13 @@ pub(super) fn json(status: u16, body: Value) -> Result<ApiResponse, TransportErr
         headers: BTreeMap::new(),
         body: serde_json::to_vec(&body).unwrap(),
     })
+}
+/// A request that fails with a status; 0: it times out.
+fn failing(status: u16) -> Result<ApiResponse, TransportError> {
+    match status {
+        0 => Err(TransportError::OutcomeUnknown),
+        status => json(status, serde_json::json!({})),
+    }
 }
 fn names(values: &[String]) -> Value {
     values
@@ -65,6 +73,8 @@ pub(super) struct Remote {
     pub(super) repos: BTreeMap<String, Vec<u64>>,
     /// Accounts whose repository listing paginates without end, past the page budget.
     pub(super) endless_repos: BTreeSet<String>,
+    /// Status the repository listing of an account answers with.
+    pub(super) listing_status: BTreeMap<String, u16>,
     /// `pushed_at` of a listed repository; unlisted ones carry none.
     pub(super) pushed: BTreeMap<u64, String>,
     /// Owner login of a listed repository; unlisted ones belong to `fixture-owner`.
@@ -74,7 +84,9 @@ pub(super) struct Remote {
     /// Accounts whose vault entry is gone: the transport fails before sending, as
     /// `HttpTransport` does.
     pub(super) missing: BTreeSet<String>,
-    /// Status the Actions run endpoints of a repository answer with.
+    /// Status the workflow listing of a repository answers with; 0: it times out.
+    pub(super) workflows_status: BTreeMap<u64, u16>,
+    /// Status the Actions run endpoints of a repository answer with; 0: they time out.
     pub(super) runs_status: BTreeMap<u64, u16>,
     pub(super) runs: BTreeMap<u64, Vec<Value>>,
     pub(super) branches: Vec<String>,
@@ -85,7 +97,15 @@ pub(super) struct Remote {
     pub(super) endless_workflows: bool,
     /// The workflow file on every known ref; `on: workflow_dispatch` without inputs if unset.
     pub(super) workflow_source: Option<&'static str>,
+    /// The workflow file on single refs, instead of `workflow_source`.
+    pub(super) ref_sources: BTreeMap<String, &'static str>,
+    /// Status every workflow file read answers with.
+    pub(super) contents_status: Option<u16>,
+    /// Status the reads of one workflow file answer with, by file name; 0: they time out.
+    pub(super) file_status: BTreeMap<&'static str, u16>,
     pub(super) environments: Vec<String>,
+    /// Status every environment listing answers with.
+    pub(super) environments_status: Option<u16>,
     /// Environment listings paginate without end, past the transport's page budget.
     pub(super) endless_environments: bool,
     pub(super) dispatches: VecDeque<Result<ApiResponse, TransportError>>,
@@ -102,6 +122,8 @@ pub(super) struct Remote {
     pub(super) requests: Vec<(String, Method, String)>,
     /// Claim rows in the cache file at the moment each dispatch POST left.
     pub(super) claims_at_post: Vec<i64>,
+    /// The JSON body of every POST that carried one.
+    pub(super) bodies: Vec<Value>,
     pub(super) db: PathBuf,
 }
 impl Remote {
@@ -143,6 +165,9 @@ impl Remote {
                     body: serde_json::to_vec(&names(&listed)).unwrap(),
                 })
             }
+            ["actions", "workflows"] if self.workflows_status.contains_key(&repo) => {
+                failing(self.workflows_status[&repo])
+            }
             ["actions", "workflows"] if self.endless_workflows => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
                 let next = format!("<https://api.github.com/repos/fixture-owner/fixture-{repo}/actions/workflows?per_page=100&page={}>; rel=\"next\"", page + 1);
@@ -151,6 +176,15 @@ impl Remote {
                     headers: BTreeMap::from([("Link".to_string(), next)]),
                     body: br#"{"workflows": []}"#.to_vec(),
                 })
+            }
+            ["environments"] if self.environments_status.is_some() => {
+                json(self.environments_status.unwrap(), serde_json::json!({}))
+            }
+            ["contents", ".github", "workflows", _] if self.contents_status.is_some() => {
+                json(self.contents_status.unwrap(), serde_json::json!({}))
+            }
+            ["contents", ".github", "workflows", file] if self.file_status.contains_key(file) => {
+                failing(self.file_status[file])
             }
             ["environments"] if self.endless_environments => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
@@ -211,7 +245,12 @@ impl Remote {
             ["contents", ".github", "workflows", _] => {
                 let git_ref = query.get("ref").cloned().unwrap_or_default();
                 if self.branches.contains(&git_ref) || self.tags.contains(&git_ref) {
-                    let source = self.workflow_source.unwrap_or("on: workflow_dispatch\n");
+                    let source = self
+                        .ref_sources
+                        .get(&git_ref)
+                        .copied()
+                        .or(self.workflow_source)
+                        .unwrap_or("on: workflow_dispatch\n");
                     let content = base64::engine::general_purpose::STANDARD.encode(source);
                     json(
                         200,
@@ -237,18 +276,39 @@ impl Remote {
                 self.cancels.pop_front().expect("unexpected cancel POST")
             }
             ["actions", "runs", ..] if self.runs_status.contains_key(&repo) => {
-                json(self.runs_status[&repo], serde_json::json!({}))
+                failing(self.runs_status[&repo])
             }
             ["actions", "runs"] => {
-                let listed = self.runs.get(&repo).cloned().unwrap_or_default();
-                let listed: Vec<_> = match query.get("status") {
-                    Some(status) => listed
-                        .into_iter()
-                        .filter(|run| run["status"] == *status)
-                        .collect(),
-                    None => listed,
-                };
-                json(200, serde_json::json!({ "workflow_runs": listed }))
+                let mut listed = self.runs.get(&repo).cloned().unwrap_or_default();
+                if let Some(status) = query.get("status") {
+                    listed.retain(|run| run["status"] == *status);
+                }
+                listed.sort_by(|a, b| b["created_at"].as_str().cmp(&a["created_at"].as_str()));
+                let number = |key: &str| query.get(key).and_then(|value| value.parse().ok());
+                let per_page: usize = number("per_page").unwrap_or(30);
+                let page: usize = number("page").unwrap_or(1);
+                let mut headers = BTreeMap::new();
+                if listed.len() > page * per_page {
+                    let mut next = reqwest::Url::parse(&format!(
+                        "https://api.github.com/repos/fixture-owner/fixture-{repo}/actions/runs"
+                    ))
+                    .unwrap();
+                    next.query_pairs_mut()
+                        .extend_pairs(query.iter().filter(|(key, _)| *key != "page"))
+                        .append_pair("page", &(page + 1).to_string());
+                    headers.insert("Link".to_string(), format!("<{next}>; rel=\"next\""));
+                }
+                let listed: Vec<_> = listed
+                    .iter()
+                    .skip((page - 1) * per_page)
+                    .take(per_page)
+                    .collect();
+                Ok(ApiResponse {
+                    status: 200,
+                    headers,
+                    body: serde_json::to_vec(&serde_json::json!({ "workflow_runs": listed }))
+                        .unwrap(),
+                })
             }
             ["actions", "runs", id] => {
                 let id: u64 = id.parse().unwrap();
@@ -266,7 +326,7 @@ impl Remote {
     }
 }
 
-pub(super) struct Fake(Arc<Mutex<Remote>>);
+pub(super) struct Fake(pub(super) Arc<Mutex<Remote>>);
 impl Transport for Fake {
     fn send(&mut self, request: &ApiRequest) -> Result<ApiResponse, TransportError> {
         let mut remote = self.0.lock().unwrap();
@@ -279,15 +339,21 @@ impl Transport for Fake {
         remote
             .requests
             .push((account.clone(), request.method(), target));
+        if let Some(body) = request.body() {
+            remote.bodies.push(serde_json::from_slice(body).unwrap());
+        }
         if remote.missing.contains(&account) {
             return Err(TransportError::NoCredential);
         }
         if let Some(status) = remote.account_status.get(&account) {
-            return json(*status, serde_json::json!({}));
+            return failing(*status);
         }
         let query: BTreeMap<String, String> = uri.query_pairs().into_owned().collect();
         let segments: Vec<&str> = uri.path_segments().unwrap().collect();
         match segments.as_slice() {
+            ["user", "repos"] if remote.listing_status.contains_key(&account) => {
+                failing(remote.listing_status[&account])
+            }
             ["user", "repos"] => {
                 let listed: Vec<_> = remote
                     .repos
@@ -318,10 +384,10 @@ impl Transport for Fake {
     }
 }
 
-/// Synthetic vault that only records which accounts hold a credential.
+/// Synthetic vault: which accounts hold which synthetic credential.
 #[derive(Default)]
 pub(super) struct Vault {
-    pub(super) held: Mutex<BTreeSet<String>>,
+    pub(super) held: Mutex<BTreeMap<String, String>>,
     /// Every delete fails, as a vault that refuses to remove an entry.
     pub(super) refuse_delete: AtomicBool,
     /// Every read fails, as a vault that is unavailable.
@@ -329,7 +395,10 @@ pub(super) struct Vault {
 }
 impl Vault {
     pub(super) fn holds(&self, account: &str) -> bool {
-        self.held.lock().unwrap().contains(account)
+        self.held.lock().unwrap().contains_key(account)
+    }
+    pub(super) fn credential(&self, account: &str) -> Option<String> {
+        self.held.lock().unwrap().get(account).cloned()
     }
 }
 impl NativeKeyring for Vault {
@@ -337,12 +406,11 @@ impl NativeKeyring for Vault {
         if self.refuse_read.load(Ordering::SeqCst) {
             return Err(AuthError::KeyringUnavailable);
         }
-        Ok(self
-            .holds(account)
-            .then(|| SecretToken::new("synthetic-credential".into())))
+        Ok(self.credential(account).map(SecretToken::new))
     }
-    fn write_token(&self, account: &str, _: &SecretToken) -> Result<(), AuthError> {
-        self.held.lock().unwrap().insert(account.into());
+    fn write_token(&self, account: &str, token: &SecretToken) -> Result<(), AuthError> {
+        let value = token.with_secret(str::to_owned);
+        self.held.lock().unwrap().insert(account.into(), value);
         Ok(())
     }
     fn delete_token(&self, account: &str) -> Result<(), AuthError> {
@@ -363,6 +431,11 @@ pub(super) fn selected_ids(snapshot: &Snapshot) -> Vec<&str> {
         .map(|repo| repo.id.as_str())
         .collect()
 }
+/// The repository IDs the panel shows as loading, in catalog order.
+pub(super) fn unread_ids(snapshot: &Snapshot) -> Vec<&str> {
+    let unread = snapshot.repos.iter().filter(|repo| repo.unread);
+    unread.map(|repo| repo.id.as_str()).collect()
+}
 pub(super) fn account(id: &str) -> Account {
     Account {
         id: id.into(),
@@ -378,9 +451,12 @@ pub(super) fn request(id: &str, git_ref: &str) -> DispatchRequest {
         git_ref: git_ref.into(),
         inputs: Inputs::new(),
         request_id: id.into(),
+        leave_out: Vec::new(),
     }
 }
-pub(super) fn commit(id: &'static str) -> impl FnOnce(&dyn NativeKeyring) -> Result<(), String> {
+pub(super) fn commit(
+    id: &'static str,
+) -> impl FnOnce(&dyn NativeKeyring) -> Result<Option<SecretToken>, String> {
     move |keyring| {
         browser_auth::commit_credential(
             keyring,

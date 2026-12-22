@@ -14,7 +14,8 @@ mod wire;
 
 pub use client::{ApiClient, Pages};
 pub use wire::{
-    parse_dispatch_confirmation, resource_gone, run_from_wire, DispatchConfirmation, RunTracker,
+    parse_dispatch_confirmation, resource_gone, run_from_wire, run_started_at,
+    DispatchConfirmation, RunTracker,
 };
 
 pub const API_VERSION: &str = "2026-03-10";

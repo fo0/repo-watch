@@ -55,6 +55,7 @@ test.beforeEach(async ({ page }) => {
       return async (cmd, args) => {
         if (cmd === 'snapshot' || cmd === 'refresh_snapshot')
           return structuredClone(snapshot);
+        if (cmd === 'auto_update') return { enabled: true, attempted: null };
         if (cmd === 'check_update') {
           if (state.checkDelay)
             await new Promise((resolve) =>
@@ -270,6 +271,59 @@ test('the banner closes for this version and returns for a newer one', async ({
   ).toBeVisible();
   await page.getByRole('button', { name: 'Dialog schließen' }).click();
   await expect(page.getByText('Update 2026.1101.1000 verfügbar')).toBeVisible();
+});
+
+test('a key held since before it reached the banner does not close it', async ({
+  page,
+}) => {
+  const banner = page.getByText(`Update ${VERSION} verfügbar`);
+  await expect(banner).toBeVisible();
+  await page.locator('[data-focus-landing]').focus();
+  await page.keyboard.down('Enter');
+  for (const name of ['Hinweis schließen', 'Ansehen']) {
+    await page.getByRole('button', { name, exact: true }).focus();
+    for (let repeat = 0; repeat < 3; repeat++)
+      await page.keyboard.down('Enter');
+  }
+  await page.keyboard.up('Enter');
+  await expect(banner).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hinweis schließen' }).press('Enter');
+  await expect(banner).toHaveCount(0);
+});
+
+test('a background check keeps the offer and its error; a newer release brings the banner back', async ({
+  page,
+}) => {
+  const banner = page.getByText(/^Update .* verfügbar$/);
+  await expect(banner).toHaveText(`Update ${VERSION} verfügbar`);
+  await mock.configure({ installFail: true, stageDelay: 0, checkDelay: 300 });
+  await page.getByRole('button', { name: 'Ansehen', exact: true }).click();
+  const panel = page.getByRole('region', { name: 'App-Update' });
+  await panel.getByRole('button', { name: 'Installieren' }).click();
+  const retry = panel.getByRole('button', { name: 'Erneut versuchen' });
+  await retry.focus();
+
+  /** The panel is shown again hours after the last answer. */
+  const shownLater = async (hours: number) => {
+    await page.clock.setFixedTime(Date.now() + hours * 3_600_000);
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  };
+  const checks = async () => (await readCalls(page, 'check_update')).length;
+  const before = await checks();
+  await shownLater(2);
+  await expect.poll(checks).toBe(before + 1);
+  await expect(retry).toBeFocused();
+  await expect(panel.getByRole('alert')).toHaveText(
+    'Datei passt nicht zum Release – nichts installiert.',
+  );
+  await page.getByRole('button', { name: 'Dialog schließen' }).click();
+  await page.getByRole('button', { name: 'Hinweis schließen' }).click();
+  await expect(banner).toHaveCount(0);
+
+  await mock.configure({ version: '2026.1102.0' });
+  await shownLater(7);
+  await expect(banner).toHaveText('Update 2026.1102.0 verfügbar');
 });
 
 test('„Nach Updates suchen“ keeps focus while the check runs', async ({

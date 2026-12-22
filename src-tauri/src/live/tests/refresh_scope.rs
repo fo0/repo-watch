@@ -22,6 +22,7 @@ fn repo(account_id: &str, number: u64, selected: bool) -> Repo {
         default_branch: "main".into(),
         pushed_at: None,
         selected,
+        unread: false,
         permission: Permission::Write,
     }
 }

@@ -6,11 +6,15 @@ import { openPage, templateCard } from './support/demo';
 /**
  * Labelled IPC mock of the native shell: a favorite change answers after
  * 350 ms, like a real IPC round trip, so the heart stays busy meanwhile.
+ * While `refuse` is set, no favorite can be saved.
  */
 async function nativePins(page: Page) {
-  await installTauriMock<{ fixture: typeof fixture }, object>(
+  const mock = await installTauriMock<
+    { fixture: typeof fixture },
+    { refuse: boolean }
+  >(
     page,
-    ({ fixture }) => {
+    ({ fixture }, state) => {
       const snapshot = {
         ...structuredClone(fixture),
         mode: 'live',
@@ -25,6 +29,7 @@ async function nativePins(page: Page) {
           return structuredClone(snapshot);
         if (cmd === 'save_pin') {
           await later();
+          if (state.refuse) throw 'Mock: gesperrt';
           const pin = args?.pin as (typeof snapshot.pins)[number];
           snapshot.pins = [
             ...snapshot.pins.filter((p) => p.id !== pin.id),
@@ -40,7 +45,7 @@ async function nativePins(page: Page) {
         return null;
       };
     },
-    { arg: { fixture }, state: {} },
+    { arg: { fixture }, state: { refuse: false } },
   );
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -49,6 +54,7 @@ async function nativePins(page: Page) {
     ),
   );
   await page.goto('/');
+  return mock;
 }
 
 test('a workflow heart keeps focus while its favorite change runs', async ({
@@ -94,4 +100,29 @@ test('a favorite row heart keeps focus while the removal runs, then hands it on'
   await expect
     .poll(() => page.evaluate(() => document.activeElement !== document.body))
     .toBe(true);
+});
+
+test('a refused „Rückgängig“ gets focus back, a successful one hands it to the favorite', async ({
+  page,
+}) => {
+  const mock = await nativePins(page);
+  await openPage(page, 'favorites');
+  const card = templateCard(page, 'Windows build');
+  await card
+    .getByRole('button', {
+      name: 'launch-kit-demo · Windows build aus Favoriten entfernen',
+      exact: true,
+    })
+    .click();
+  await mock.configure({ refuse: true });
+  const undo = page.getByRole('button', { name: 'Rückgängig', exact: true });
+  await undo.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('alert')).toContainText('Mock: gesperrt');
+  await expect(undo).toBeFocused();
+  // The same key tries again.
+  await mock.configure({ refuse: false });
+  await page.keyboard.press('Enter');
+  await expect(card.locator('.pin-open')).toBeFocused();
+  await expect(undo).toHaveCount(0);
 });

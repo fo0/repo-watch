@@ -79,7 +79,10 @@ fn a_rejected_start_releases_its_claim_and_the_target_can_start_again() {
 fn a_stale_account_refuses_dispatch_before_any_request_or_claim() {
     let mut h = Harness::new("stale", Remote::new(), &["github-1"]);
     h.load(&["github-1:1"]);
-    h.live.health.fail("github-1", false);
+    // As after a restart: the last known state, not checked yet.
+    h.live
+        .health
+        .cached("github-1", "2026-11-01T10:00:00+00:00");
     h.remote().requests.clear();
     let outcome = h.live.dispatch(request("start-1", "main"));
     assert_eq!(outcome.state, DispatchState::Rejected);
@@ -251,6 +254,13 @@ fn a_revoked_account_neither_storms_healthy_metadata_nor_retries_before_its_hold
 fn a_backward_clock_jump_neither_stalls_reads_nor_extends_a_hold() {
     let mut remote = Remote::new();
     remote.account_status.insert("github-2".into(), 401);
+    // More new runs than the newest page holds, so the poll also asks for the window.
+    let burst = (1..=51).map(|id| {
+        let mut value = run(1, id, "completed");
+        value["created_at"] = "2027-01-20T10:00:00Z".into();
+        value
+    });
+    remote.runs.insert(1, burst.collect());
     let mut h = Harness::new("clock", remote, &["github-1", "github-2"]);
     h.load(&["github-1:1"]);
     // The clock goes back a day: every deadline now lies more than an interval ahead.
@@ -273,7 +283,7 @@ fn a_backward_clock_jump_neither_stalls_reads_nor_extends_a_hold() {
                 Some(created.1.into_owned())
             })
             .expect("a discovery window");
-        let opened = chrono::DateTime::from_timestamp(clock() as i64 - 2, 0).unwrap();
+        let opened = chrono::DateTime::from_timestamp(clock() as i64 - 300, 0).unwrap();
         assert_eq!(
             window,
             format!(">={}", opened.to_rfc3339()),
@@ -396,6 +406,7 @@ fn schedule_timers_are_per_scope_and_unauthorized_waits_the_full_interval() {
         default_branch: "main".into(),
         pushed_at: None,
         selected: true,
+        unread: false,
         permission: Permission::Write,
     }];
     schedule.forget_account("c", &repos);

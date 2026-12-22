@@ -1,4 +1,4 @@
-import { expect, test } from './support/test';
+import { expect, test, type Page } from './support/test';
 import {
   maximizeButton,
   openDemoActivity,
@@ -92,6 +92,62 @@ test('the heart removes a renamed favorite with undo, and the removal is final a
   await page.reload();
   await expect(pinned).toContainText('Noch keine Favoriten.');
   await expect(pinned.locator('.pin-row')).toHaveCount(0);
+});
+
+/** A favorite of its account's least recently pushed repository, outside the 10 shown. */
+async function openKeptByFavorite(page: Page) {
+  await page.addInitScript(() => {
+    const pin = {
+      id: 'extra',
+      label: 'Sandbox check',
+      accountId: 'demo-work',
+      repoId: 'demo-extra',
+      workflowId: 401,
+      ref: 'main',
+      inputs: {},
+      quickStart: false,
+    };
+    localStorage.setItem(
+      'repowatch.demo.preferences.v1',
+      JSON.stringify({ pins: [pin] }),
+    );
+  });
+  await page.reload();
+  await openPage(page, 'repos');
+  const row = page.locator('[data-repo-id="demo-extra"]');
+  const heart = row.getByRole('button', {
+    name: 'Sandbox check aus Favoriten entfernen',
+  });
+  return { row, heart };
+}
+
+test('a repository only its favorite kept leaves with it and comes back with „Rückgängig“', async ({
+  page,
+}) => {
+  const { row, heart } = await openKeptByFavorite(page);
+  await row.locator('.repository-toggle').click();
+  await heart.focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toHaveCount(0);
+  // Focus goes on to the next row, never to <body>.
+  await expect(page.locator('.repository-toggle:focus')).toHaveCount(1);
+  const notice = page.getByRole('status').filter(removed('Sandbox check'));
+  await notice.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a repository the search still lists keeps focus when its favorite goes', async ({
+  page,
+}) => {
+  const { row, heart } = await openKeptByFavorite(page);
+  await page.locator('.search-field input').fill('demo');
+  await row.locator('.repository-toggle').click();
+  await heart.focus();
+  await page.keyboard.press('Enter');
+  // Its workflows are no longer loaded: the row is a search result now, which
+  // moves behind its neighbour.
+  await expect(heart).toHaveCount(0);
+  await expect(row.locator('.repository-toggle')).toBeFocused();
 });
 
 test('keyboard removal moves focus to the next favorite, „Rückgängig“ to the restored row', async ({

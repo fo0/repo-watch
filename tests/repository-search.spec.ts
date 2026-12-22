@@ -124,10 +124,13 @@ test.describe('demo', () => {
 });
 
 test.describe('native', () => {
-  type OpenMock = { fail: string };
+  type OpenMock = { fail: string; offline: boolean };
   const NOW = Date.parse('2026-11-01T09:00:00Z');
 
-  async function openNativeSearch(page: Page, fail = '') {
+  async function openNativeSearch(
+    page: Page,
+    { fail = '', offline = false } = {},
+  ) {
     await page.clock.install({ time: NOW - 5_000 });
     await page.addInitScript(() =>
       localStorage.setItem(
@@ -146,6 +149,13 @@ test.describe('native', () => {
           pushedAt: '2026-09-01T08:00:00Z',
           selected: false,
         };
+        // Two more matches of the search, pushed later: listed above it.
+        const others = ['2026-09-03', '2026-09-02'].map((day, index) => ({
+          ...hidden,
+          id: `native-archive-${index}`,
+          name: `archive-${index}-demo`,
+          pushedAt: `${day}T08:00:00Z`,
+        }));
         const workflow = {
           ...base.workflows[0]!,
           id: 901,
@@ -161,7 +171,7 @@ test.describe('native', () => {
           stale: false,
           connectivity: 'online',
           message: undefined,
-          repos: [...base.repos, { ...hidden, selected: loaded }],
+          repos: [...base.repos, ...others, { ...hidden, selected: loaded }],
           workflows: loaded ? [...base.workflows, workflow] : base.workflows,
         });
         let loaded = false;
@@ -171,6 +181,21 @@ test.describe('native', () => {
             return structuredClone(live(loaded));
           if (cmd !== 'open_repository') return null;
           if (state.fail) throw state.fail;
+          // Selected, but GitHub was not reached: nothing was read.
+          if (state.offline) {
+            loaded = true;
+            return {
+              ...structuredClone(base),
+              mode: 'live',
+              stale: true,
+              connectivity: 'offline',
+              message: 'Letzter Stand · GitHub ist nicht erreichbar.',
+              repos: [
+                ...base.repos,
+                { ...hidden, selected: true, unread: true },
+              ],
+            };
+          }
           // Answers once the spec releases it, so the loading state shows.
           return new Promise((resolve) => {
             open.releaseOpen = () => {
@@ -180,7 +205,7 @@ test.describe('native', () => {
           });
         };
       },
-      { arg: { fixture }, state: { fail } },
+      { arg: { fixture }, state: { fail, offline } },
     );
     await page.goto('/');
     await page.clock.pauseAt(NOW);
@@ -232,8 +257,56 @@ test.describe('native', () => {
     await expect(row.locator('.run-strip')).toHaveCount(1);
   });
 
+  test('a repository that could not be read yet says it loads, not that it has nothing', async ({
+    page,
+  }) => {
+    await openNativeSearch(page, { offline: true });
+    const row = card(page, 'demo-dev/archive-tools-demo');
+    const meta = row.locator('.repository-meta');
+    await row.locator('.repository-toggle').click();
+    await expect(meta).toHaveText('Wird geladen …');
+    await expect(row.locator('.repository-no-actions')).toHaveText(
+      'Wird geladen …',
+    );
+    // The strip would say „Noch keine Runs“.
+    await expect(row.locator('.run-strip')).toHaveCount(0);
+    // Read at last: the workflows and the last run.
+    await page.keyboard.press('F5');
+    await expect(
+      row.getByRole('button', { name: 'Archive sync · main', exact: true }),
+    ).toBeVisible();
+    await expect(meta.locator('time')).toHaveText('vor 3 Tagen');
+    await expect(row).not.toContainText('Wird geladen …');
+  });
+
+  test('a match opened with Enter keeps focus when its row moves up', async ({
+    page,
+  }) => {
+    await openNativeSearch(page);
+    const names = page.locator('.repository-card .repository-name');
+    const row = card(page, 'demo-dev/archive-tools-demo');
+    const toggle = row.locator('.repository-toggle');
+    await expect(names.last()).toHaveText('demo-dev/archive-tools-demo');
+    await toggle.focus();
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await page.evaluate(() =>
+      (window as unknown as { releaseOpen: () => void }).releaseOpen(),
+    );
+    // Loaded repositories sort before the ones still to open.
+    await expect(names.first()).toHaveText('demo-dev/archive-tools-demo');
+    await expect(toggle).toBeFocused();
+    // The arrow keys go on from there.
+    await page.keyboard.press('ArrowDown');
+    await expect(
+      card(page, 'demo-dev/archive-0-demo').locator('.repository-toggle'),
+    ).toBeFocused();
+  });
+
   test('a failed load closes the row again and says why', async ({ page }) => {
-    await openNativeSearch(page, 'Repository konnte nicht geladen werden.');
+    await openNativeSearch(page, {
+      fail: 'Repository konnte nicht geladen werden.',
+    });
     const row = card(page, 'demo-dev/archive-tools-demo');
     const toggle = row.locator('.repository-toggle');
     await toggle.click();
