@@ -1,13 +1,20 @@
 //! Reads a workflow file within fixed bounds: size, nesting and what it may expand to.
-//! Anchors, aliases and tags are refused. Workflow YAML is never interpreted beyond that.
+//! Aliases are followed as GitHub does; tags and merge keys are refused. Workflow YAML is
+//! never interpreted beyond that.
 
-use super::{error, scan, WorkflowError, MAX_WORKFLOW_BYTES};
+use super::{error, scan, shown, WorkflowError, MAX_WORKFLOW_BYTES};
 use crate::i18n::tr;
+use crate::models::{InputSpec, InputValue};
+use crate::trf;
 use serde::de::{DeserializeSeed, Deserializer, EnumAccess, Error, MapAccess, SeqAccess, Visitor};
 use serde_yaml_ng::{mapping::Entry, Mapping, Value};
 use std::fmt;
 
 pub(super) const MAX_YAML_DEPTH: usize = 48;
+/// The most a document may expand to: one per node and per byte of its texts. Without aliases
+/// each costs source bytes; the densest forms (`{a,b}`, `"\L"`) reach one and a half per byte,
+/// so only aliases or many slow keys (`is_slow_key`) get there.
+const MAX_EXPANDED_COST: usize = 4 * MAX_WORKFLOW_BYTES;
 
 pub(super) fn too_deep() -> WorkflowError {
     error(tr(
@@ -16,10 +23,39 @@ pub(super) fn too_deep() -> WorkflowError {
     ))
 }
 
-pub(super) fn aliases_unsupported() -> WorkflowError {
+pub(super) fn malformed() -> WorkflowError {
     error(tr(
-        "YAML-Anker und -Aliase werden nicht unterstützt.",
-        "YAML anchors and aliases are not supported.",
+        "Workflow-YAML ist fehlerhaft oder enthält doppelte Schlüssel.",
+        "Workflow YAML is malformed or has duplicate keys.",
+    ))
+}
+
+fn too_large() -> WorkflowError {
+    error(tr(
+        "Workflow-YAML ist zu umfangreich, Aliase mitgezählt.",
+        "Workflow YAML is too large, counting its aliases.",
+    ))
+}
+
+pub(super) fn anchor_twice(name: &str) -> WorkflowError {
+    let name = shown(name);
+    error(trf!(
+        "Der YAML-Anker „{name}“ ist mehrfach vergeben – das unterstützt RepoWatch nicht.",
+        "The YAML anchor “{name}” is defined more than once – RepoWatch does not support that."
+    ))
+}
+
+pub(super) fn name_unsupported() -> WorkflowError {
+    error(tr(
+        "RepoWatch unterstützt in Namen von YAML-Ankern nur A–Z, a–z, 0–9, „-“ und „_“.",
+        "RepoWatch supports only A–Z, a–z, 0–9, “-” and “_” in names of YAML anchors.",
+    ))
+}
+
+fn merge_keys_unsupported() -> WorkflowError {
+    error(tr(
+        "YAML-Merge-Keys („<<“) unterstützt GitHub Actions nicht.",
+        "GitHub Actions does not support YAML merge keys (“<<”).",
     ))
 }
 
@@ -43,14 +79,11 @@ pub(super) fn read_document(source: &str) -> Result<Value, WorkflowError> {
     build(source)
 }
 
-/// Builds the document within a budget the source sets. The parser follows an alias on every
-/// use, so `scan` alone must not stand between a small file and the memory: a missed alias
-/// ends here while the document is built, before it grows past the budget.
+/// Builds the document within `MAX_EXPANDED_COST`. The parser follows an alias on every use, so
+/// a few lines may stand for gigabytes: they end here while the document is built.
 pub(super) fn build(source: &str) -> Result<Value, WorkflowError> {
     let mut budget = Budget {
-        // Without aliases a node or a byte of text costs source bytes; the densest forms
-        // (`{a,b}`, `"\L"`) reach one and a half per byte, a lone indicator a few more.
-        left: source.len() * 2 + 16,
+        left: MAX_EXPANDED_COST,
         refused: None,
     };
     let root = Node {
@@ -59,14 +92,29 @@ pub(super) fn build(source: &str) -> Result<Value, WorkflowError> {
         depth: 0,
     };
     root.deserialize(serde_yaml_ng::Deserializer::from_str(source))
-        .map_err(|_| {
-            budget.refused.unwrap_or_else(|| {
-                error(tr(
-                    "Workflow-YAML ist fehlerhaft oder enthält doppelte Schlüssel.",
-                    "Workflow YAML is malformed or has duplicate keys.",
-                ))
-            })
+        .map_err(|error| match budget.refused {
+            Some(reason) => reason,
+            // The parser's own bound: a hundred aliases followed per node of the source.
+            None if error.to_string().starts_with("repetition limit") => too_large(),
+            None => malformed(),
         })
+}
+
+/// Refuses inputs whose texts together outgrow a whole workflow file: aliases can repeat one
+/// text in every input, and all inputs of an account share one cache entry.
+pub(super) fn check_inputs(inputs: &[InputSpec]) -> Result<(), WorkflowError> {
+    let size = |input: &InputSpec| {
+        let default = match &input.default {
+            Some(InputValue::String(text)) => text.len(),
+            _ => 0,
+        };
+        let options: usize = input.options.iter().map(String::len).sum();
+        input.name.len() + input.label.len() + default + options
+    };
+    match inputs.iter().map(size).sum::<usize>() {
+        0..=MAX_WORKFLOW_BYTES => Ok(()),
+        _ => Err(too_large()),
+    }
 }
 
 struct Budget {
@@ -83,7 +131,7 @@ impl Budget {
     fn spend<E: Error>(&mut self, cost: usize) -> Result<(), E> {
         match self.left.checked_sub(cost) {
             Some(left) => self.left = left,
-            None => return Err(self.refuse(aliases_unsupported())),
+            None => return Err(self.refuse(too_large())),
         }
         Ok(())
     }
@@ -169,14 +217,25 @@ impl<'de> Visitor<'de> for Node<'_> {
     }
     fn visit_map<A: MapAccess<'de>>(mut self, mut entries: A) -> Result<Value, A::Error> {
         let mut mapping = Mapping::new();
-        while let Some(key) = entries.next_key_seed(self.child())? {
+        loop {
+            let before = self.budget.left;
+            let Some(key) = entries.next_key_seed(self.child())? else {
+                break;
+            };
+            let merges = key == "<<";
             if is_slow_key(&key) {
-                let left = self.budget.left.checked_sub(mapping.len());
-                self.budget.left = left.ok_or_else(|| A::Error::custom("unusual keys"))?;
+                let cost = before - self.budget.left;
+                self.budget.spend(mapping.len() * cost)?;
             }
             match mapping.entry(key) {
                 Entry::Occupied(_) => return Err(A::Error::custom("duplicate key")),
-                Entry::Vacant(entry) => entry.insert(entries.next_value_seed(self.child())?),
+                Entry::Vacant(entry) => {
+                    let value = entries.next_value_seed(self.child())?;
+                    if merges && matches!(value, Value::Mapping(_) | Value::Sequence(_)) {
+                        return Err(self.budget.refuse(merge_keys_unsupported()));
+                    }
+                    entry.insert(value)
+                }
             };
         }
         Ok(Value::Mapping(mapping))
@@ -188,7 +247,8 @@ impl<'de> Visitor<'de> for Node<'_> {
 }
 
 /// Whether the map finds a key only by comparing it with every other: a list, a mapping or a
-/// fraction. Each pays for that, or a small file full of them would take seconds.
+/// fraction. Each pays its own cost again per comparison, or a small file full of them would
+/// take seconds.
 fn is_slow_key(key: &Value) -> bool {
     match key {
         Value::Sequence(_) | Value::Mapping(_) => true,
