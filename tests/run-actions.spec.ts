@@ -1,6 +1,11 @@
 import { expect, test, type Page } from './support/test';
 import { openPage } from './support/demo';
-import { openNativeActivity, row, RUN_URL } from './support/nativeActivity';
+import {
+  NOW,
+  openNativeActivity,
+  row,
+  RUN_URL,
+} from './support/nativeActivity';
 import { readCalls } from './support/tauriMock';
 
 // Rows render local times; a fixed zone keeps them stable.
@@ -200,4 +205,24 @@ test('the details show when the run started beside its last update', async ({
     /^Aktualisiert\s*07:00$/,
     /^Status\s*Erfolgreich$/,
   ]);
+});
+
+test('a re-run reads from its own start, not from the first attempt days ago', async ({
+  page,
+}) => {
+  const ago = (minutes: number) =>
+    new Date(NOW - minutes * 60_000).toISOString();
+  await openNativeActivity(page, {
+    createdAt: ago(3 * 24 * 60),
+    startedAt: ago(4),
+  });
+  const running = row(page, 8401);
+  await expect(running.locator('.run-time')).toHaveText('seit 4 min');
+  await running.locator('.run-button').click();
+  await expect(
+    running.locator('.run-fact').filter({ hasText: 'Gestartet' }),
+  ).toContainText('08:56');
+  // The overview counts from the same start.
+  await page.keyboard.press('Control+2');
+  await expect(page.locator('.live-elapsed')).toHaveText('4 min');
 });

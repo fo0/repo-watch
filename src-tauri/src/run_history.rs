@@ -274,7 +274,7 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
         }
     }
     let mut runs: Vec<_> = history.into_values().collect();
-    runs.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+    runs.sort_by(|a, b| b.started().cmp(a.started()));
     let mut completed = 0;
     runs.retain(|run| {
         if run.status != RunStatus::Completed {
@@ -294,7 +294,8 @@ fn supersedes(run: &Run, known: &Run) -> bool {
     if known.status != RunStatus::Completed {
         return true;
     }
-    let (new, old) = (time(&run.updated_at), time(&known.updated_at));
+    let age = |run: &Run| (time(run.started()), time(&run.updated_at));
+    let (new, old) = (age(run), age(known));
     new > old || (new == old && run.status == RunStatus::Completed)
 }
 

@@ -14,6 +14,12 @@ export const isActive = (run: Run) =>
   run.status === 'in_progress' ||
   run.status === 'waiting';
 export const HISTORY_LIMIT = 50;
+/** When a run's latest attempt started: a re-run keeps its `createdAt`. */
+export const runStart = (run: Pick<Run, 'createdAt' | 'startedAt'>) =>
+  run.startedAt ?? run.createdAt;
+/** Orders runs by `runStart`, newest first. */
+const byStart = (a: Run, b: Run) =>
+  Date.parse(runStart(b)) - Date.parse(runStart(a));
 
 /** Keep every open run visible, with a bounded chronological completed history. */
 export function historyRuns(
@@ -111,10 +117,7 @@ export function recentRuns(
 ): (Run | null)[] {
   const recent = snapshot.runs
     .filter((run) => run.repoId === repoId)
-    .sort(
-      (a, b) =>
-        Date.parse(b.createdAt) - Date.parse(a.createdAt) || b.id - a.id,
-    )
+    .sort((a, b) => byStart(a, b) || b.id - a.id)
     .slice(0, n)
     .reverse();
   return [...Array<null>(Math.max(0, n - recent.length)).fill(null), ...recent];
@@ -188,11 +191,7 @@ export function visibleRuns(
       if (filter === 'recent' && isActive(run)) return false;
       return matchesTerms(`${fullRepo(repo)} ${run.name} ${run.branch}`, terms);
     })
-    .sort(
-      (a, b) =>
-        Number(isActive(b)) - Number(isActive(a)) ||
-        Date.parse(b.createdAt) - Date.parse(a.createdAt),
-    );
+    .sort((a, b) => Number(isActive(b)) - Number(isActive(a)) || byStart(a, b));
 }
 
 /**
@@ -210,7 +209,7 @@ export function openRunFor(
       run.repoId === target.repoId &&
       run.workflowId === target.workflowId &&
       run.branch === target.ref &&
-      (!newest || Date.parse(run.createdAt) > Date.parse(newest.createdAt))
+      (!newest || byStart(run, newest) < 0)
     )
       newest = run;
   return newest;
@@ -220,7 +219,7 @@ export function openRunFor(
 export function duration(run: Run): string {
   const seconds = Math.max(
     0,
-    Math.round((Date.parse(run.updatedAt) - Date.parse(run.createdAt)) / 1000),
+    Math.round((Date.parse(run.updatedAt) - Date.parse(runStart(run))) / 1000),
   );
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
 }

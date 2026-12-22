@@ -199,3 +199,18 @@ fn a_snapshot_omits_account_states_when_none_and_reads_an_older_one() {
         .get("updatedAt")
         .is_none());
 }
+
+#[test]
+fn a_run_cached_before_attempt_starts_existed_reads_its_creation_as_its_start() {
+    let older = serde_json::json!({
+        "id": 1, "repoId": "repo", "workflowId": 7, "name": "Build", "branch": "main",
+        "status": "completed", "conclusion": "success", "createdAt": "2026-10-01T08:00:00Z",
+        "updatedAt": "2026-10-01T08:05:00Z", "htmlUrl": ""
+    });
+    let mut run: Run = serde_json::from_value(older).unwrap();
+    assert_eq!(run.started(), "2026-10-01T08:00:00Z");
+    run.started_at = Some("2026-10-04T08:00:00Z".into());
+    assert_eq!(run.started(), "2026-10-04T08:00:00Z");
+    let value = serde_json::to_value(&run).unwrap();
+    assert_eq!(value["startedAt"], "2026-10-04T08:00:00Z");
+}

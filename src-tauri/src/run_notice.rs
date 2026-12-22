@@ -46,6 +46,7 @@ mod tests {
             status: RunStatus::Completed,
             conclusion: None,
             created_at: "2026-11-03T10:00:00Z".into(),
+            started_at: None,
             updated_at: "2026-11-03T10:05:00Z".into(),
             html_url: "https://github.com/example-org/demo-app/actions/runs/1".into(),
         }

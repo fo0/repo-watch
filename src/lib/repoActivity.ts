@@ -2,7 +2,7 @@
 import { isHidden } from './hiddenRepos';
 import { isFilteredOut } from './ownerFilter';
 import { fullRepo } from './model';
-import { isActive, recentRuns, repositoryStatus } from './runs';
+import { isActive, recentRuns, repositoryStatus, runStart } from './runs';
 import { matchesTerms, searchTerms } from './search';
 import type { Repo, Run, Snapshot, Workflow } from './types';
 
@@ -135,7 +135,7 @@ export function lastRun(
   };
   for (const run of snapshot.runs)
     if (inScope(run.repoId, run.workflowId)) {
-      consider(run.createdAt);
+      consider(runStart(run));
       active ||= isActive(run);
     }
   for (const workflow of snapshot.workflows)

@@ -55,6 +55,11 @@ export interface Run {
   status: 'queued' | 'in_progress' | 'completed' | 'waiting' | 'stuck';
   conclusion: 'success' | 'failure' | 'cancelled' | null;
   createdAt: string;
+  /**
+   * Start (ISO 8601) of the latest attempt: a re-run keeps `createdAt`. Absent
+   * in older cached snapshots; read it through `runStart`.
+   */
+  startedAt?: string;
   updatedAt: string;
   htmlUrl: string;
 }

@@ -3,13 +3,13 @@
 use super::harness::*;
 use crate::live::*;
 
+fn at(offset: i64) -> String {
+    chrono::DateTime::from_timestamp(START as i64 + offset, 0)
+        .unwrap()
+        .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+}
 /// A run created and last changed `created` and `updated` seconds from `START`.
 fn timed(id: u64, status: &str, conclusion: Option<&str>, created: i64, updated: i64) -> Value {
-    let at = |offset: i64| {
-        chrono::DateTime::from_timestamp(START as i64 + offset, 0)
-            .unwrap()
-            .to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
-    };
     let mut value = run(1, id, status);
     value["conclusion"] = conclusion.into();
     value["created_at"] = at(created).into();
@@ -42,4 +42,45 @@ fn a_rerun_that_ended_between_two_polls_or_while_the_app_was_closed_shows_its_ne
 
     assert_eq!(conclusion(&closed.snapshot()), Some(Conclusion::Failure));
     assert_eq!(conclusion(&closed.refresh()), Some(Conclusion::Success));
+}
+
+#[test]
+fn a_rerun_of_a_run_older_than_the_kept_history_stays_listed_once_it_completes() {
+    let history: Vec<_> = (100..150)
+        .map(|id| timed(id, "completed", Some("success"), id as i64 - 1000, -500))
+        .collect();
+    let rerun = |status, conclusion, updated| {
+        let mut value = timed(7, status, conclusion, -900_000, updated);
+        value["run_started_at"] = at(10).into();
+        value
+    };
+    let with = |value: Value| [history.clone(), vec![value]].concat();
+    let mut remote = Remote::new();
+    remote.runs.insert(1, history.clone());
+    let mut h = Harness::new("old-rerun", remote, &["github-1"]);
+    h.load(&["github-1:1"]);
+
+    h.remote()
+        .runs
+        .insert(1, with(rerun("in_progress", None, 10)));
+    advance(60);
+    let open = h.live.refresh();
+    assert_eq!(
+        find(&open, 7).unwrap().started_at.as_deref(),
+        Some(at(10).as_str())
+    );
+
+    h.remote()
+        .runs
+        .insert(1, with(rerun("completed", Some("failure"), 70)));
+    advance(15);
+    let done = h.live.refresh();
+    assert_eq!(
+        find(&done, 7).unwrap().conclusion,
+        Some(Conclusion::Failure)
+    );
+    assert_eq!(done.runs[0].id, 7, "the latest start leads");
+    // The cap still holds: the run that started first made room.
+    assert_eq!(done.runs.len(), 50);
+    assert!(find(&done, 100).is_none());
 }

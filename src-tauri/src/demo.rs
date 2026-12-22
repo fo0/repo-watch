@@ -297,6 +297,7 @@ impl DemoStore {
                 status: RunStatus::Queued,
                 conclusion: None,
                 created_at: now.clone(),
+                started_at: Some(now.clone()),
                 updated_at: now.clone(),
                 html_url: String::new(),
             },

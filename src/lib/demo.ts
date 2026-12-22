@@ -210,6 +210,7 @@ export function createDemoBridge(
           status: 'queued',
           conclusion: null,
           createdAt: now,
+          startedAt: now,
           updatedAt: now,
           htmlUrl: '',
         });

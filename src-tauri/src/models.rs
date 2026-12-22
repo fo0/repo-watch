@@ -86,7 +86,7 @@ pub struct Workflow {
     pub dispatch: bool,
     pub inputs: Vec<InputSpec>,
     pub refs: Vec<String>,
-    /// When the workflow's latest run was created (RFC 3339), looked up only for workflows
+    /// When the workflow's latest run started (RFC 3339), looked up only for workflows
     /// without a run in `Snapshot.runs`; `None` when unknown. Older cache rows lack it.
     #[serde(default)]
     pub last_run_at: Option<String>,
@@ -131,8 +131,18 @@ pub struct Run {
     pub status: RunStatus,
     pub conclusion: Option<Conclusion>,
     pub created_at: String,
+    /// Start of the latest attempt: a re-run keeps its `created_at`. Older cache rows lack it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
     pub updated_at: String,
     pub html_url: String,
+}
+
+impl Run {
+    /// When the latest attempt started, as far as known.
+    pub fn started(&self) -> &str {
+        self.started_at.as_deref().unwrap_or(&self.created_at)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

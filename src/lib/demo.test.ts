@@ -120,7 +120,9 @@ describe('local demo bridge safety', () => {
     expect(accepted.state).toBe('accepted');
     expect(accepted.runId).toBe(9001);
     expect(await bridge.dispatchWorkflow(request())).toEqual(accepted);
-    expect((await bridge.snapshot()).runs).toHaveLength(6);
+    const { runs } = await bridge.snapshot();
+    expect(runs).toHaveLength(6);
+    expect(runs[0]!.startedAt).toBe(runs[0]!.createdAt);
   });
   it('refuses one request ID reused with changed inputs, including in-flight', async () => {
     vi.useFakeTimers();

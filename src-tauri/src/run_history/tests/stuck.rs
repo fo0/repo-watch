@@ -67,6 +67,7 @@ fn a_rerun_of_an_old_run_is_queued_not_stuck_and_a_stuck_run_github_finishes_is_
     rerun["updated_at"] = serde_json::json!(chrono::DateTime::from_timestamp(now as i64 - 60, 0)
         .unwrap()
         .to_rfc3339());
+    rerun["run_started_at"] = rerun["updated_at"].clone();
     let remote = Arc::new(Mutex::new(Remote {
         active: vec![rerun, run(2, "queued")],
         ..Remote::default()

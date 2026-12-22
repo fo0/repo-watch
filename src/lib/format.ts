@@ -2,7 +2,7 @@ import { accountTitle } from './accountSelection';
 import { intlLocale, m } from './i18n/index.svelte';
 import { fullRepo } from './model';
 import type { LastRun } from './repoActivity';
-import { duration, isActive } from './runs';
+import { duration, isActive, runStart } from './runs';
 import type { Run, Snapshot } from './types';
 
 /** The generic failure text, in the language in effect. */
@@ -116,7 +116,7 @@ export function relativeTime(
  */
 export function runMoment(run: Run, now: number, demo = false) {
   const active = isActive(run) || run.status === 'stuck';
-  const at = active ? run.createdAt : run.updatedAt;
+  const at = active ? runStart(run) : run.updatedAt;
   const when = relative(at, now);
   const text = m().common;
   const verb = active ? text.moment.started : text.moment.finished;
@@ -156,7 +156,7 @@ export function runDuration(run: Run, now: number, live: boolean) {
   if (!isActive(run)) return duration(run);
   const updated = Date.parse(run.updatedAt);
   const end = live && now > updated ? now : updated;
-  const elapsed = end - Date.parse(run.createdAt);
+  const elapsed = end - Date.parse(runStart(run));
   const minutes = elapsed > 0 ? Math.floor(elapsed / MINUTE) : 0;
   return minutes < 1 ? '< 1 min' : `${minutes} min`;
 }
