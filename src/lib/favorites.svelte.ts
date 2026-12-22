@@ -192,10 +192,14 @@ export class Favorites {
     for (const known of this.#removed.keys())
       if (!panel.notices.get(known)) this.#removed.delete(known);
     const kept = new Set(panel.snapshot?.pins.map((item) => item.id));
-    this.#removed.set(key, { pin, kept });
-    panel.notices.show({
+    this.#offer(key, { pin, kept });
+  }
+
+  #offer(key: string, removed: { pin: Pin; kept: Set<string> }) {
+    this.#removed.set(key, removed);
+    this.#panel.notices.show({
       key,
-      text: m().favorites.notices.removedNamed(pin.label),
+      text: m().favorites.notices.removedNamed(removed.pin.label),
       tone: 'subtle',
       timeout: UNDO_TIMEOUT,
       action: { label: m().common.undo, run: () => void this.#undo(key) },
@@ -216,10 +220,15 @@ export class Favorites {
       panel.showNotice(m().favorites.notices.alreadySaved);
       return this.#focusCard(existing.id);
     }
+    // A second try replaces the error of the first one.
+    panel.error = '';
+    const { accountId } = panel;
     // The identical favorite: same id, label and inputs.
     const done = await this.#change(
       () => this.#bridge.savePin(pin),
       () => panel.showNotice(m().favorites.notices.restored(pin.label)),
+      // Offered again, unless the account changed while it was saving.
+      () => panel.accountId === accountId && this.#offer(key, removed),
     );
     if (done !== null) await this.#focusCard(pin.id);
   }
@@ -232,7 +241,11 @@ export class Favorites {
   }
 
   /** A mutation always reports and accepts its own answer. */
-  #change = (run: () => Promise<Snapshot>, report: () => void) =>
+  #change = (
+    run: () => Promise<Snapshot>,
+    report: () => void,
+    failed?: () => void,
+  ) =>
     this.#mutate(async () => {
       const panel = this.#panel;
       try {
@@ -240,6 +253,7 @@ export class Favorites {
         report();
       } catch (cause) {
         panel.error = errorMessage(cause);
+        failed?.();
       }
     });
 }
