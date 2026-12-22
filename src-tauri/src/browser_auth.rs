@@ -503,6 +503,14 @@ fn rotate(
     Ok(credential.tokens.access)
 }
 
+/// The vault refused to undo a cancelled sign-in, so the account goes on with its access.
+pub(crate) fn rollback_failed() -> &'static str {
+    text::rollback_failed()
+}
+/// Whether a commit error is [`rollback_failed`], in either language.
+pub(crate) fn is_rollback_failed(message: &str) -> bool {
+    text::is_rollback_failed(message)
+}
 /// Whether a poll error is the transient "GitHub unreachable" one, in either language.
 pub fn is_network_error(message: &str) -> bool {
     text::is_network(message)

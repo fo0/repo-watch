@@ -18,6 +18,8 @@ mod health;
 mod hidden;
 /// The latest run of workflows the run history does not show.
 mod last_run;
+/// A cancelled access the vault would not give up.
+mod leftover;
 mod local_identity;
 /// Runs reported as ended, once per run, whichever accounts see them.
 mod notices;

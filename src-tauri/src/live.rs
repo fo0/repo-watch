@@ -204,7 +204,8 @@ pub struct LiveStore<T: Transport = HttpTransport> {
     clock: fn() -> u64,
     /// The user's refresh interval (`refresh_interval`), read once and kept in step on save.
     refresh_seconds: u64,
-    /// A repository moved up into the selection: the worker refreshes at its next tick.
+    /// The worker refreshes at its next tick: a repository moved up into the selection, or a
+    /// cancelled sign-in left an access behind that the panel has not heard of.
     wake: bool,
     /// Repositories the user hid (`AppSettings::hidden_repos`), kept in step on save.
     hidden: Vec<HiddenRepo>,

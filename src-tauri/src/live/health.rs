@@ -1,8 +1,8 @@
 //! Freshness and catalog completeness per account, sent as `Snapshot.accountStates`, and
 //! their summary over all accounts in the snapshot.
 use super::{
-    browser_setup_notice, empty_snapshot, refresh::more_count, unchecked_notice, with_notice,
-    LiveStore,
+    browser_setup_notice, connect::Leftover, empty_snapshot, refresh::more_count, unchecked_notice,
+    with_notice, LiveStore,
 };
 use crate::{
     browser_auth,
@@ -48,6 +48,8 @@ pub(super) struct Health {
     truncated: BTreeSet<String>,
     /// When each account last refreshed without a failure (RFC 3339, UTC).
     updated: BTreeMap<String, String>,
+    /// Accounts with an access a cancelled sign-in left in the vault.
+    leftovers: BTreeMap<String, Leftover>,
 }
 impl Health {
     /// An account loaded from the cache: its data is from `updated_at` and not checked yet.
@@ -121,8 +123,17 @@ impl Health {
             self.truncated.remove(account);
         }
     }
+    /// The account carries a notice until it is connected again or removed.
+    pub(super) fn left_over(&mut self, account: &str, leftover: Leftover) {
+        self.leftovers.insert(account.to_owned(), leftover);
+    }
+    /// The account is connected again: the access in the vault is the wanted one.
+    pub(super) fn settle_leftover(&mut self, account: &str) {
+        self.leftovers.remove(account);
+    }
     /// A removed account leaves nothing behind.
     pub(super) fn forget(&mut self, account: &str) {
+        self.leftovers.remove(account);
         self.failing.remove(account);
         self.truncated.remove(account);
         self.updated.remove(account);
@@ -147,7 +158,8 @@ impl Health {
 
 impl<T: Transport> LiveStore<T> {
     /// Sums the account states up in the snapshot: stale while any account is, with the most
-    /// serious connection state and a message naming what fails. Its time is the oldest
+    /// serious connection state and a message naming what fails, then every access a cancelled
+    /// sign-in left behind. Its time is the oldest
     /// account's, so it never claims a refresh some account did not get; while one was never
     /// current, it stays as it is. Without an account nothing remains.
     pub(super) fn summarize(&mut self) {
@@ -195,6 +207,16 @@ impl<T: Transport> LiveStore<T> {
             (Some(message), Some(denied)) => Some(with_notice(Some(message), &denied)),
             (message, denied) => message.or(denied),
         };
+        // Whatever else fails, an access the user cancelled is named while it is stored.
+        let message = accounts
+            .iter()
+            .filter_map(|account| {
+                let leftover = self.health.leftovers.get(&account.id)?;
+                Some(leftover.notice(&account.login))
+            })
+            .fold(message, |message, notice| {
+                Some(with_notice(message, &notice))
+            });
         let oldest = accounts
             .iter()
             .map(|account| self.health.updated_at(&account.id))

@@ -1,0 +1,102 @@
+//! An access the vault keeps although its sign-in was cancelled: named until it is settled.
+use super::connect::{cancelled_while_loading, stranded, ROLLBACK_FAILED};
+use super::harness::*;
+use crate::i18n::{with_locale, Locale};
+use crate::live::*;
+use std::sync::atomic::Ordering;
+
+fn says(snapshot: &Snapshot, notice: &str) -> bool {
+    let message = snapshot.message.as_deref().unwrap_or_default();
+    // Never the access itself.
+    assert!(!message.contains("synthetic-"), "{message}");
+    message.contains(notice)
+}
+
+#[test]
+fn a_new_access_left_after_a_cancel_is_named_until_its_account_is_disconnected() {
+    let mut h = Harness::new("connect-left-over", Remote::new(), &[]);
+    h.live.set_refresh_interval(1800).unwrap();
+    h.vault.refuse_delete.store(true, Ordering::SeqCst);
+    let current = cancelled_while_loading(&h);
+    h.live
+        .connect_account(account("github-1"), commit("github-1"), current)
+        .unwrap_err();
+    // The panel dropped that answer: the worker brings the notice at its next tick.
+    assert_eq!(h.live.worker_wait(), 0);
+    let notice = "Der Zugang von fixture-github-1 liegt noch im Tresor – trenne das Konto, um ihn zu entfernen.";
+    for _ in 0..2 {
+        let snapshot = h.live.refresh_now();
+        assert!(!snapshot.stale);
+        assert_eq!(snapshot.message.as_deref(), Some(notice));
+    }
+    assert_eq!(h.live.worker_wait(), 1800);
+    // Another failure is named first, the access still is.
+    h.remote().account_status.insert("github-1".into(), 502);
+    let snapshot = h.live.refresh_now();
+    assert!(says(&snapshot, "502") && says(&snapshot, notice));
+    // After a restart the account is still there to be removed.
+    assert_eq!(h.restart().snapshot().accounts, vec![account("github-1")]);
+    h.vault.refuse_delete.store(false, Ordering::SeqCst);
+    assert!(!says(&h.live.disconnect("github-1").unwrap(), notice));
+}
+
+#[test]
+fn a_cancelled_access_that_replaced_the_earlier_one_is_named_until_the_next_connect() {
+    // The cancel wins while the repositories load, or already during the vault write.
+    for loading in [true, false] {
+        let mut h = Harness::new("reconnect-left-over", Remote::new(), &[]);
+        for id in ["github-1", "github-2"] {
+            h.live
+                .connect_account(account(id), commit(id), || true)
+                .unwrap();
+        }
+        h.vault.held.lock().unwrap().remove("github-1");
+        h.vault.refuse_delete.store(true, Ordering::SeqCst);
+        let current = cancelled_while_loading(&h);
+        let error = if loading {
+            h.live
+                .connect_account(account("github-1"), commit("github-1"), current)
+        } else {
+            h.live
+                .connect_account(account("github-1"), stranded("github-1"), || true)
+        };
+        assert_eq!(error, Err(ROLLBACK_FAILED.into()));
+        assert_eq!(h.live.worker_wait(), 0);
+        let notice = format!("fixture-github-1: {ROLLBACK_FAILED}");
+        for _ in 0..2 {
+            assert_eq!(h.live.refresh().message, Some(notice.clone()));
+        }
+        let english = with_locale(Locale::En, || h.live.refresh());
+        assert!(says(&english, "the previous vault entry could not be"));
+        // A cancel the vault does undo returns to the access that was left there.
+        h.vault.refuse_delete.store(false, Ordering::SeqCst);
+        let current = cancelled_while_loading(&h);
+        h.live
+            .connect_account(account("github-1"), commit("github-1"), current)
+            .unwrap_err();
+        assert!(says(&h.live.refresh(), &notice));
+        // Another account's connect settles nothing, its own does.
+        let other = h
+            .live
+            .connect_account(account("github-2"), commit("github-2"), || true);
+        assert!(says(&other.unwrap(), &notice));
+        let own = h
+            .live
+            .connect_account(account("github-1"), commit("github-1"), || true);
+        assert_eq!(own.unwrap().message, None);
+        assert_eq!(h.live.refresh().message, None);
+    }
+}
+
+#[test]
+fn a_failed_reconnect_that_changed_nothing_in_the_vault_leaves_no_notice() {
+    let mut h = Harness::new("reconnect-unwritten", Remote::new(), &[]);
+    h.live
+        .connect_account(account("github-1"), commit("github-1"), || true)
+        .unwrap();
+    h.vault.refuse_read.store(true, Ordering::SeqCst);
+    h.live
+        .connect_account(account("github-1"), commit("github-1"), || true)
+        .unwrap_err();
+    assert_eq!(h.live.refresh().message, None);
+}

@@ -145,6 +145,30 @@ impl LiveStore<HttpTransport> {
     }
 }
 
+/// What a cancelled sign-in left in the vault because it refused the undo. The access stays
+/// there until the account is disconnected or connected again, and the panel says so until then.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Leftover {
+    /// The cancelled access took the place of the account's earlier one.
+    Replaced,
+    /// The account stays listed only because its access is still in the vault, or, with a
+    /// vault that cannot be read, may be.
+    New { certain: bool },
+}
+impl Leftover {
+    pub(super) fn notice(self, login: &str) -> String {
+        let maybe = match self {
+            Self::Replaced => return format!("{login}: {}", browser_auth::rollback_failed()),
+            Self::New { certain: true } => "",
+            Self::New { certain: false } => tr("möglicherweise ", "possibly "),
+        };
+        trf!(
+            "Der Zugang von {login} liegt {maybe}noch im Tresor – trenne das Konto, um ihn zu entfernen.",
+            "The access of {login} is {maybe}still in the vault – disconnect the account to remove it."
+        )
+    }
+}
+
 /// Everything a refresh changes in memory, kept while a connect loads its repositories.
 struct Checkpoint {
     data: Snapshot,
@@ -184,11 +208,17 @@ impl<T: Transport> LiveStore<T> {
         }
         let replaced = match commit(self.keyring.as_ref()) {
             Ok(replaced) => replaced,
-            Err(error) if stored => return Err(error),
+            Err(error) if stored => {
+                if browser_auth::is_rollback_failed(&error) {
+                    self.left_over(account, Leftover::Replaced);
+                }
+                return Err(error);
+            }
             Err(error) => return Err(self.abandon_new_account(account, error)),
         };
         let before = self.checkpoint();
         self.schedule.forget_account(&id, &self.data.repos);
+        self.health.settle_leftover(&id);
         self.data.accounts.retain(|a| a.id != id);
         self.data.accounts.push(account.clone());
         let snapshot = self.refresh();
@@ -198,7 +228,7 @@ impl<T: Transport> LiveStore<T> {
         }
         self.restore(before);
         Err(if stored {
-            self.undo_reconnect(&id, replaced)
+            self.undo_reconnect(account, replaced)
         } else {
             self.abandon_new_account(account, sign_in_cancelled())
         })
@@ -226,11 +256,26 @@ impl<T: Transport> LiveStore<T> {
     /// Gives an account, already restored in memory, its previous cache row and credential
     /// back. It stays connected either way, so a vault that refuses still leaves an account
     /// the panel can reconnect or disconnect.
-    fn undo_reconnect(&mut self, id: &str, replaced: Option<SecretToken>) -> String {
+    fn undo_reconnect(&mut self, account: Account, replaced: Option<SecretToken>) -> String {
         self.persist();
-        browser_auth::restore_credential(self.keyring.as_ref(), id, replaced.as_ref())
-            .err()
-            .unwrap_or_else(sign_in_cancelled)
+        let keyring = self.keyring.as_ref();
+        match browser_auth::restore_credential(keyring, &account.id, replaced.as_ref()) {
+            Ok(()) => sign_in_cancelled(),
+            Err(error) => {
+                self.left_over(account, Leftover::Replaced);
+                error
+            }
+        }
+    }
+    /// Names an access the vault would not give up in every snapshot from now on. The panel
+    /// drops the answer of a cancelled sign-in, so the worker's next tick brings it the notice.
+    fn left_over(&mut self, account: Account, leftover: Leftover) {
+        self.health.left_over(&account.id, leftover);
+        if !self.data.accounts.iter().any(|a| a.id == account.id) {
+            self.data.accounts.push(account);
+        }
+        self.wake = true;
+        self.summarize();
     }
     /// Cleans up after a new account whose connect failed or was cancelled. Its row goes (best
     /// effort; never pins, settings or claims) unless the credential may still be in the vault,
@@ -247,19 +292,11 @@ impl<T: Transport> LiveStore<T> {
             let _ = self.cache.delete_snapshot(&account.id);
             return error;
         }
-        let maybe = if read.is_ok() {
-            ""
-        } else {
-            tr("möglicherweise ", "possibly ")
+        let leftover = Leftover::New {
+            certain: read.is_ok(),
         };
-        let notice = trf!(
-            "Der Zugang von {} liegt {maybe}noch im Tresor – trenne das Konto, um ihn zu entfernen.",
-            "The access of {} is {maybe}still in the vault – disconnect the account to remove it.",
-            account.login
-        );
-        self.data.accounts.retain(|known| known.id != account.id);
-        self.data.accounts.push(account);
-        self.data.message = Some(with_notice(self.data.message.take(), &notice));
+        let notice = leftover.notice(&account.login);
+        self.left_over(account, leftover);
         with_notice(Some(error), &notice)
     }
     pub fn disconnect(&mut self, account: &str) -> Result<Snapshot, String> {

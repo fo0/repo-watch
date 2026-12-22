@@ -102,11 +102,19 @@ pub(super) fn not_saved() -> &'static str {
     )
 }
 
+/// German and English wording of [`rollback_failed`].
+const ROLLBACK_FAILED: [&str; 2] = [
+    "Anmeldung abgebrochen; der vorherige Tresoreintrag konnte nicht wiederhergestellt werden. Verbinde das Konto erneut oder trenne es.",
+    "Sign-in cancelled; the previous vault entry could not be restored. Reconnect or disconnect the account.",
+];
+
 pub(super) fn rollback_failed() -> &'static str {
-    tr(
-        "Anmeldung abgebrochen; der vorherige Tresoreintrag konnte nicht wiederhergestellt werden. Verbinde das Konto erneut oder trenne es.",
-        "Sign-in cancelled; the previous vault entry could not be restored. Reconnect or disconnect the account.",
-    )
+    tr(ROLLBACK_FAILED[0], ROLLBACK_FAILED[1])
+}
+
+/// Whether `message` is [`rollback_failed`] in either language.
+pub(super) fn is_rollback_failed(message: &str) -> bool {
+    ROLLBACK_FAILED.contains(&message)
 }
 
 pub(super) fn delete_failed() -> &'static str {

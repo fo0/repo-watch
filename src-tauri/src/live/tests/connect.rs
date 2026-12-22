@@ -5,10 +5,10 @@ use crate::browser_auth;
 use crate::live::*;
 use std::sync::atomic::Ordering;
 
-const ROLLBACK_FAILED: &str = "Anmeldung abgebrochen; der vorherige Tresoreintrag konnte nicht wiederhergestellt werden. Verbinde das Konto erneut oder trenne es.";
+pub(super) const ROLLBACK_FAILED: &str = "Anmeldung abgebrochen; der vorherige Tresoreintrag konnte nicht wiederhergestellt werden. Verbinde das Konto erneut oder trenne es.";
 
 /// A commit that wrote the credential and then failed, as a cancel whose rollback failed.
-fn stranded(
+pub(super) fn stranded(
     id: &'static str,
 ) -> impl FnOnce(&dyn NativeKeyring) -> Result<Option<SecretToken>, String> {
     move |keyring| {
@@ -201,7 +201,7 @@ fn an_unreadable_vault_that_still_deletes_removes_the_new_account_row() {
 
 /// Still wanted until the connect sent its first request for the repositories, then cancelled:
 /// the user presses „Zurück“ while the first refresh runs, after the credential commit.
-fn cancelled_while_loading(h: &Harness) -> impl Fn() -> bool {
+pub(super) fn cancelled_while_loading(h: &Harness) -> impl Fn() -> bool {
     let remote = h.remote.clone();
     let sent = h.remote().requests.len();
     move || remote.lock().unwrap().requests.len() == sent
