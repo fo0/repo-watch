@@ -2,7 +2,9 @@
 //! Credentials have no column, API, or serialization path in this module.
 
 use crate::i18n::tr;
-use crate::models::{DispatchTarget, HiddenRepo, OwnerFilter, Pin, Snapshot, UncertainStart};
+use crate::models::{
+    Account, DispatchTarget, HiddenRepo, OwnerFilter, Pin, Snapshot, UncertainStart,
+};
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -15,8 +17,8 @@ mod payload;
 
 use migrations::migrate;
 use payload::{
-    decode, encode, public_snapshot, reject_credential_strings, validate_account_id, validate_pin,
-    validate_target,
+    decode, encode, public_snapshot, reject_credential_strings, validate_account_id,
+    validate_identifier, validate_pin, validate_target,
 };
 
 const MAX_CACHE_BYTES: usize = 2 * 1024 * 1024;
@@ -29,6 +31,7 @@ const APP_SETTINGS_KEY: &str = "@app";
 
 #[derive(Debug)]
 pub enum CacheError {
+    /// The database itself; every other error concerns one entry.
     Database(rusqlite::Error),
     Serialization(serde_json::Error),
     Invalid(String),
@@ -140,13 +143,21 @@ impl Cache {
         })
     }
 
+    /// The accounts with a snapshot row. A row whose ID is unreadable names no account anyone
+    /// could show or remove; it is skipped and stays in the database.
     pub fn account_ids(&self) -> Result<Vec<String>, CacheError> {
         let mut query = self
             .connection
             .prepare("SELECT account_id FROM snapshots ORDER BY account_id")?;
-        let rows = query.query_map([], |row| row.get::<_, String>(0))?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(CacheError::Database)
+        let rows = query.query_map([], |row| Ok(row.get::<_, String>(0)))?;
+        let mut ids = vec![];
+        for row in rows {
+            match row?.ok().filter(|id| validate_account_id(id).is_ok()) {
+                Some(id) => ids.push(id),
+                None => crate::app_log::info("cache: unreadable account ID skipped"),
+            }
+        }
+        Ok(ids)
     }
 
     /// Written before a dispatch is sent and kept across restarts. `None` means the target
@@ -200,6 +211,9 @@ impl Cache {
         Ok(())
     }
 
+    /// Every locked target. A claim whose time is unreadable stays listed without one. A claim
+    /// whose target is unreadable fails the whole list: nobody can tell which start it locks,
+    /// so it must not go unnoticed.
     pub fn uncertain_starts(&self) -> Result<Vec<UncertainStart>, CacheError> {
         let mut query = self.connection.prepare(
             "SELECT account_id, repo_id, workflow_id, git_ref, claimed_at FROM dispatch_claims
@@ -211,7 +225,7 @@ impl Cache {
                 repo_id: row.get(1)?,
                 workflow_id: row.get::<_, i64>(2)?.max(0) as u64,
                 git_ref: row.get(3)?,
-                claimed_at: row.get(4)?,
+                claimed_at: row.get(4).unwrap_or_default(),
             })
         })?;
         rows.collect::<Result<Vec<_>, _>>()
@@ -238,10 +252,11 @@ impl Cache {
         if released == 1 {
             return Ok(Release::Released);
         }
-        let other: Option<i64> = self
+        // Whether the target holds a claim, and whether that claim's time is unreadable.
+        let other: Option<bool> = self
             .connection
             .query_row(
-                "SELECT 1 FROM dispatch_claims
+                "SELECT claimed_at FROM dispatch_claims
                  WHERE account_id=?1 AND repo_id=?2 AND workflow_id=?3 AND git_ref=?4",
                 params![
                     target.account_id,
@@ -249,13 +264,17 @@ impl Cache {
                     workflow_id,
                     target.git_ref
                 ],
-                |row| row.get(0),
+                |row| Ok(row.get::<_, Option<String>>(0).is_err()),
             )
             .optional()?;
-        Ok(if other.is_some() {
-            Release::Replaced
-        } else {
-            Release::Missing
+        Ok(match other {
+            // Reviewed as `uncertain_starts` lists it: without a time.
+            Some(true) if start.claimed_at.is_none() => {
+                self.resolve_dispatch(&target)?;
+                Release::Released
+            }
+            Some(_) => Release::Replaced,
+            None => Release::Missing,
         })
     }
 
@@ -288,15 +307,7 @@ impl Cache {
 
     pub fn load_snapshot(&self, account_id: &str) -> Result<Option<Snapshot>, CacheError> {
         validate_account_id(account_id)?;
-        let payload: Option<String> = self
-            .connection
-            .query_row(
-                "SELECT payload FROM snapshots WHERE account_id=?1",
-                [account_id],
-                |row| row.get(0),
-            )
-            .optional()?;
-        let Some(payload) = payload else {
+        let Some(payload) = self.snapshot_payload(account_id)? else {
             return Ok(None);
         };
         let original: Snapshot = decode(&payload)?;
@@ -304,6 +315,39 @@ impl Cache {
         snapshot.pins = self.load_pins(account_id)?;
         snapshot.stale = true;
         Ok(Some(snapshot))
+    }
+
+    fn snapshot_payload(&self, account_id: &str) -> Result<Option<String>, CacheError> {
+        self.connection
+            .query_row(
+                "SELECT payload FROM snapshots WHERE account_id=?1",
+                [account_id],
+                |row| Ok(row.get(0)),
+            )
+            .optional()?
+            .transpose()
+            .map_err(|_| CacheError::Invalid("Cached snapshot is not text.".into()))
+    }
+
+    /// The account of a snapshot row `load_snapshot` cannot read: as stored, if that part of
+    /// the payload still reads, else named by its ID until it is connected again.
+    pub fn unreadable_account(&self, account_id: &str) -> Account {
+        #[derive(Deserialize)]
+        struct Stored {
+            accounts: Vec<Account>,
+        }
+        let payload = self.snapshot_payload(account_id).ok().flatten();
+        payload
+            .and_then(|payload| decode::<Stored>(&payload).ok())
+            .and_then(|stored| stored.accounts.into_iter().find(|a| a.id == account_id))
+            .filter(|a| {
+                validate_identifier(&a.login).is_ok() && validate_identifier(&a.label).is_ok()
+            })
+            .unwrap_or_else(|| Account {
+                id: account_id.into(),
+                login: account_id.into(),
+                label: "GitHub".into(),
+            })
     }
 
     pub fn save_pin(&self, account_id: &str, pin: &Pin) -> Result<(), CacheError> {
@@ -324,21 +368,23 @@ impl Cache {
 
     /// The account's favorites in the order they were added: an edit updates its row and keeps
     /// its rowid, a new one gets the highest. A migration that rebuilds the table must copy it
-    /// in this order; `VACUUM`, which may renumber rows, is never run.
+    /// in this order; `VACUUM`, which may renumber rows, is never run. An unreadable or no
+    /// longer valid row is skipped and stays in the database.
     pub fn load_pins(&self, account_id: &str) -> Result<Vec<Pin>, CacheError> {
         validate_account_id(account_id)?;
         let mut statement = self
             .connection
             .prepare("SELECT payload FROM pins WHERE account_id=?1 ORDER BY rowid")?;
-        let rows = statement.query_map([account_id], |row| row.get::<_, String>(0))?;
+        let rows = statement.query_map([account_id], |row| Ok(row.get::<_, String>(0)))?;
         let mut pins = vec![];
         for row in rows {
-            let pin: Pin = decode(&row?)?;
-            if pin.account_id != account_id {
-                return Err(CacheError::Invalid("Cached pin account mismatch.".into()));
+            let pin = row?.ok().and_then(|payload| decode::<Pin>(&payload).ok());
+            match pin.filter(|pin| pin.account_id == account_id && validate_pin(pin).is_ok()) {
+                Some(pin) => pins.push(pin),
+                None => crate::app_log::info(&format!(
+                    "cache: unreadable favorite skipped: account={account_id}"
+                )),
             }
-            validate_pin(&pin)?;
-            pins.push(pin);
         }
         Ok(pins)
     }

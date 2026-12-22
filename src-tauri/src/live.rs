@@ -6,8 +6,8 @@
 //! refresh timers), `catalog` (repository and ref listings), `last_run` (the latest run of
 //! workflows without known runs), `browse` (repositories opened from the panel search),
 //! `dispatch` (claimed, exactly-once workflow starts), `cancel` (run cancellation),
-//! `hidden` (repositories the user hid from the panel lists) and `owners` (the repository
-//! owners each account watches).
+//! `hidden` (repositories the user hid from the panel lists), `owners` (the repository
+//! owners each account watches) and `restore` (the cached state at startup).
 use crate::{
     auth::NativeKeyring,
     cache::{AppSettings, Cache, CacheError},
@@ -35,6 +35,7 @@ mod last_run;
 mod owners;
 mod pace;
 mod refresh;
+mod restore;
 mod schedule;
 mod transport;
 
@@ -222,31 +223,7 @@ impl<T: Transport> LiveStore<T> {
         keyring: Arc<dyn NativeKeyring>,
         client: ApiClient<T>,
     ) -> Result<Self, String> {
-        let mut data = empty_snapshot();
-        let mut health = Health::default();
-        for account in cache.account_ids().map_err(|_| {
-            tr(
-                "Konten konnten nicht geladen werden.",
-                "Accounts could not be loaded.",
-            )
-        })? {
-            if let Some(cached) = cache.load_snapshot(&account).map_err(|_| {
-                tr(
-                    "Cache konnte nicht geladen werden.",
-                    "Cache could not be loaded.",
-                )
-            })? {
-                if cached.mode != Mode::Live {
-                    continue;
-                }
-                health.cached(&account, &cached.updated_at);
-                data.accounts.extend(cached.accounts);
-                data.repos.extend(cached.repos);
-                data.workflows.extend(cached.workflows);
-                data.runs.extend(cached.runs);
-                data.pins.extend(cached.pins);
-            }
-        }
+        let (data, health) = restore::restore(&cache)?;
         let claims = cache.uncertain_starts().map_err(|_| {
             tr(
                 "Startsperren konnten nicht geladen werden.",

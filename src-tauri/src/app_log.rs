@@ -4,9 +4,9 @@
 //! Logging never breaks or blocks the app: every failure is swallowed, and before [`init`]
 //! (tests, the demo) every call is a no-op. Credentials never reach the file: every line
 //! passes [`sanitise`], and URLs are reduced to their path by [`url_path`]. Callers log only
-//! method, path, status, duration, page counts, user-facing error text, logins and
-//! `owner/repo` — never headers, bodies, ETags or vault content. Lines are English; an
-//! embedded `reason=` carries the panel's error text in the app language.
+//! method, path, status, duration, page counts, user-facing error text, logins,
+//! account IDs and `owner/repo` — never headers, bodies, ETags or vault content. Lines are
+//! English; an embedded `reason=` carries the panel's error text in the app language.
 
 use serde::{Deserialize, Serialize};
 use std::{

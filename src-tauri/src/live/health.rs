@@ -52,9 +52,13 @@ pub(super) struct Health {
 impl Health {
     /// An account loaded from the cache: its data is from `updated_at` and not checked yet.
     pub(super) fn cached(&mut self, account: &str, updated_at: &str) {
-        self.failing.insert(account.to_owned(), vec![]);
+        self.unchecked(account);
         self.updated
             .insert(account.to_owned(), updated_at.to_owned());
+    }
+    /// An account nothing is known of yet, as its cached snapshot does not read.
+    pub(super) fn unchecked(&mut self, account: &str) {
+        self.failing.insert(account.to_owned(), vec![]);
     }
     /// Settles a refresh per account: a failing scope makes it stale; otherwise a successful
     /// answer (`answered`) makes it current as of `at`. An account the refresh sent nothing

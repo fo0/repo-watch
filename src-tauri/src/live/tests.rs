@@ -31,4 +31,6 @@ mod refresh_interval;
 mod refresh_scope;
 /// Re-runs under their known run ID: results, times and the kept history.
 mod reruns;
+/// Startup with an unreadable cache row: what stays, what is skipped and what is refused.
+mod restore;
 mod store;

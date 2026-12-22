@@ -287,7 +287,7 @@ impl Remote {
     }
 }
 
-pub(super) struct Fake(Arc<Mutex<Remote>>);
+pub(super) struct Fake(pub(super) Arc<Mutex<Remote>>);
 impl Transport for Fake {
     fn send(&mut self, request: &ApiRequest) -> Result<ApiResponse, TransportError> {
         let mut remote = self.0.lock().unwrap();
