@@ -30,16 +30,11 @@ impl<T: Transport> LiveStore<T> {
         if self.wake {
             return 0;
         }
-        // A repository whose first read failed is still missing after another scope's success
-        // made its account current again.
-        let missing = self
-            .data
-            .repos
-            .iter()
-            .any(|repo| repo.unread && !self.health.stale(&repo.account_id));
+        // An `unread` repository needs no case of its own: while a read of it fails, its
+        // account does.
         worker_seconds(
             self.has_open_run(),
-            self.health.retry() || missing,
+            self.health.retry(),
             self.refresh_seconds,
         )
     }

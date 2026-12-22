@@ -143,13 +143,21 @@ fn a_repository_that_moved_up_stays_unread_until_github_answers_for_it() {
     assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
     assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
     assert_eq!(unread_ids(&h.restart().snapshot()), ["github-1:11"]);
-    // F5 as soon as the network is back: the runs load, the workflows wait for their retry.
+    // The network is back, but GitHub still fails for its workflows: the runs load.
     h.remote().account_status.clear();
+    h.remote().workflows_status.insert(11, 502);
     advance(10);
     let snapshot = h.live.refresh_now();
-    assert!(!snapshot.stale, "{:?}", snapshot.message);
+    assert!(snapshot.stale);
     assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
     assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    // The runs alone make neither the repository read nor its account current.
+    advance(RETRY_SECONDS / 2);
+    let snapshot = h.live.refresh_now();
+    assert!(snapshot.stale);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    h.remote().workflows_status.clear();
     advance(RETRY_SECONDS);
     assert!(unread_ids(&h.live.refresh()).is_empty());
     assert_eq!(h.live.worker_wait(), 1800);

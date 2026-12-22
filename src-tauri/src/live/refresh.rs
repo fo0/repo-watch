@@ -224,6 +224,9 @@ impl<T: Transport> LiveStore<T> {
                         }
                     }
                 }
+            } else if let Some(error) = self.schedule.metadata_failed(&repo.id).cloned() {
+                // Runs GitHub answers meanwhile do not make up for metadata not read yet.
+                self.scope_failed(&mut issues, repo, error, now);
             }
             eligible.push(repo.clone());
         }
@@ -373,9 +376,11 @@ impl<T: Transport> LiveStore<T> {
         self.persist();
     }
     /// The explicit refresh (F5, the refresh button): every repository polls its runs now,
-    /// also an idle one inside its refresh interval. Catalog and metadata keep their timers.
+    /// also an idle one inside its refresh interval, and metadata that could not be read is
+    /// read again. Catalog and other metadata keep their timers.
     pub fn refresh_now(&mut self) -> Snapshot {
         self.poll_at.clear();
+        self.schedule.retry_failed();
         self.refresh()
     }
     /// The explicit "refresh repository access" action: every scope, including a held

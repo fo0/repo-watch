@@ -18,6 +18,8 @@ pub(super) use crate::refresh_interval::RETRY_SECONDS;
 pub(super) struct Schedule {
     catalog: BTreeMap<String, u64>,
     metadata: BTreeMap<String, u64>,
+    /// Why the last metadata read of a repository failed, until one succeeds.
+    failed: BTreeMap<String, ScopeError>,
     held: BTreeMap<String, (u64, ScopeError)>,
     /// Seconds between catalog reads of a healthy account.
     catalog_seconds: u64,
@@ -32,6 +34,7 @@ impl Schedule {
         Self {
             catalog: BTreeMap::new(),
             metadata: BTreeMap::new(),
+            failed: BTreeMap::new(),
             held: BTreeMap::new(),
             catalog_seconds: refresh_interval::catalog_seconds(refresh_seconds),
         }
@@ -78,6 +81,7 @@ impl Schedule {
     /// A denied repository is skipped until a catalog listing grants access again and then
     /// reads its metadata at once.
     pub(super) fn metadata_read(&mut self, repo: &str, failure: Option<&ScopeError>, now: u64) {
+        self.failed.remove(repo);
         let delay = match failure {
             Some(ScopeError::Denied(_)) => {
                 self.metadata.remove(repo);
@@ -86,17 +90,34 @@ impl Schedule {
             Some(ScopeError::Transient(_)) => RETRY_SECONDS,
             _ => METADATA_SECONDS,
         };
+        if let Some(error) = failure {
+            self.failed.insert(repo.to_owned(), error.clone());
+        }
         self.metadata
             .insert(repo.to_owned(), now.saturating_add(delay));
+    }
+    /// What keeps the repository's metadata from being current while its retry waits; an
+    /// unauthorized account reports its hold instead.
+    pub(super) fn metadata_failed(&self, repo: &str) -> Option<&ScopeError> {
+        self.failed
+            .get(repo)
+            .filter(|error| matches!(error, ScopeError::Transient(_)))
+    }
+    /// Failed metadata reads are due again now.
+    pub(super) fn retry_failed(&mut self) {
+        for repo in self.failed.keys() {
+            self.metadata.remove(repo);
+        }
     }
     /// The repository's metadata was read except for a part GitHub did not give this time.
     pub(super) fn metadata_soon(&mut self, repo: &str, now: u64) {
         self.metadata
             .insert(repo.to_owned(), now.saturating_add(RETRY_SECONDS));
     }
-    /// The repository reads its metadata on the next refresh.
+    /// The repository reads its metadata on the next refresh, as if for the first time.
     pub(super) fn metadata_now(&mut self, repo: &str) {
         self.metadata.remove(repo);
+        self.failed.remove(repo);
     }
     pub(super) fn hold(&mut self, account: &str, error: ScopeError, now: u64) {
         let until = now.saturating_add(METADATA_SECONDS);
@@ -120,7 +141,7 @@ impl Schedule {
         self.catalog.remove(account);
         self.held.remove(account);
         for repo in repos.iter().filter(|repo| repo.account_id == account) {
-            self.metadata.remove(&repo.id);
+            self.metadata_now(&repo.id);
         }
     }
 }

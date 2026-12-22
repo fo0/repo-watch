@@ -178,6 +178,38 @@ fn a_failing_repository_github_then_denies_no_longer_keeps_its_account_stale() {
     }
 }
 
+#[test]
+fn a_failing_listing_keeps_its_account_stale_until_it_is_read_or_hidden() {
+    let mut h = failing_repositories("health-listing", 0);
+    // An open run elsewhere in the account: GitHub answers for it every 15 seconds.
+    h.remote().runs.insert(2, vec![run(2, 30, "in_progress")]);
+    h.remote().workflows_status.insert(1, 502);
+    advance(600);
+    h.live.refresh_now();
+    for _ in 0..10 {
+        advance(15);
+        h.remote().requests.clear();
+        let snapshot = h.live.refresh();
+        assert!(h.remote().count("github-1", "/fixture-2/actions/runs") > 0);
+        assert!(state(&snapshot, "github-1").stale);
+        assert_eq!(
+            snapshot.message.as_deref(),
+            Some("Letzter Stand · GitHub-Fehler 502 bei fixture-owner/fixture-1.")
+        );
+    }
+    // Read again a minute after each failure, or at once with F5.
+    h.remote().workflows_status.clear();
+    let snapshot = h.live.refresh_now();
+    assert!(!snapshot.stale, "{:?}", snapshot.message);
+
+    h.remote().workflows_status.insert(1, 502);
+    advance(600);
+    assert!(h.live.refresh().stale);
+    assert!(!hide(&mut h, 1).stale);
+    advance(15);
+    assert!(!h.live.refresh().stale);
+}
+
 /// github-1 has an open run, so it is polled every 15 seconds; github-2 is idle within a
 /// 30-minute interval.
 fn one_busy_one_idle(name: &str) -> Harness {
