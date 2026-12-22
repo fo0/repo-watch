@@ -1,52 +1,96 @@
-//! Freshness and catalog completeness per account, sent as `Snapshot.accountStates`.
-use crate::models::{Account, AccountState, Connectivity};
+//! Freshness and catalog completeness per account, sent as `Snapshot.accountStates`, and
+//! their summary over all accounts in the snapshot.
+use super::{browser_setup_notice, refresh::more_count, unchecked_notice, with_notice, LiveStore};
+use crate::{
+    browser_auth,
+    github::Transport,
+    models::{Account, AccountState, Connectivity},
+    run_history::ScopeError,
+    trf,
+};
 use std::collections::{BTreeMap, BTreeSet};
+
+/// One failing scope of a refresh, named for the panel.
+#[derive(Clone, Debug)]
+pub(super) struct Failure {
+    pub(super) account_id: String,
+    pub(super) login: String,
+    /// `owner/name` when the scope is a repository.
+    pub(super) repo: Option<String>,
+    pub(super) error: ScopeError,
+}
+impl Failure {
+    pub(super) fn describe(&self) -> String {
+        self.error.describe(&self.login, self.repo.as_deref())
+    }
+    fn unauthorized(&self) -> bool {
+        matches!(self.error, ScopeError::Unauthorized(_))
+    }
+}
 
 /// What the last refresh left for each account. Session-only like the timers: after a
 /// restart every account is stale until its first refresh, which lists its catalog again.
 #[derive(Clone, Debug, Default)]
 pub(super) struct Health {
-    /// Accounts showing their last known data, with what keeps them from refreshing.
-    failing: BTreeMap<String, Connectivity>,
+    /// Accounts showing their last known data, with the failures that keep them from
+    /// refreshing; none for an account loaded from the cache and not checked yet.
+    failing: BTreeMap<String, Vec<Failure>>,
     /// Accounts whose last repository listing was cut at the page budget.
     truncated: BTreeSet<String>,
-    /// When each account last refreshed without a failure (RFC 3339).
+    /// When each account last refreshed without a failure (RFC 3339, UTC).
     updated: BTreeMap<String, String>,
 }
 impl Health {
     /// An account loaded from the cache: its data is from `updated_at` and not checked yet.
     pub(super) fn cached(&mut self, account: &str, updated_at: &str) {
-        self.fail(account, false);
+        self.failing.insert(account.to_owned(), vec![]);
         self.updated
             .insert(account.to_owned(), updated_at.to_owned());
     }
-    /// Settles a refresh: only the accounts with a failing scope in it stay stale, each
-    /// failure given as its account and whether it was unauthorized; the others are current
-    /// as of `at`.
-    pub(super) fn settle<'a>(
+    /// Settles a refresh per account: a failing scope makes it stale; otherwise a successful
+    /// answer (`answered`) makes it current as of `at`. An account the refresh sent nothing
+    /// for keeps its state and its time.
+    pub(super) fn settle(
         &mut self,
         accounts: &[Account],
-        failures: impl Iterator<Item = (&'a str, bool)>,
+        failures: Vec<Failure>,
+        answered: &BTreeSet<String>,
         at: &str,
     ) {
-        self.failing.clear();
-        for (account, unauthorized) in failures {
-            self.fail(account, unauthorized);
+        let mut failing: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for failure in failures {
+            let account = failure.account_id.clone();
+            failing.entry(account).or_default().push(failure);
         }
         for account in accounts {
-            if !self.failing.contains_key(&account.id) {
+            if let Some(failures) = failing.remove(&account.id) {
+                self.failing.insert(account.id.clone(), failures);
+            } else if answered.contains(&account.id) {
+                self.failing.remove(&account.id);
                 self.updated.insert(account.id.clone(), at.to_owned());
             }
         }
     }
-    /// A scope of the account failed; an unauthorized answer outweighs every other failure.
-    pub(super) fn fail(&mut self, account: &str, unauthorized: bool) {
-        let state = self
-            .failing
-            .entry(account.to_owned())
-            .or_insert(Connectivity::Offline);
-        if unauthorized {
-            *state = Connectivity::Forbidden;
+    /// What keeps the given accounts from being current, in account order.
+    pub(super) fn failures<'a>(
+        &'a self,
+        accounts: &'a [Account],
+    ) -> impl Iterator<Item = &'a Failure> {
+        accounts
+            .iter()
+            .filter_map(|account| self.failing.get(&account.id))
+            .flatten()
+    }
+    /// When the account last refreshed without a failure.
+    pub(super) fn updated_at(&self, account: &str) -> Option<&str> {
+        self.updated.get(account).map(String::as_str)
+    }
+    fn connectivity(&self, account: &str) -> Connectivity {
+        match self.failing.get(account) {
+            None => Connectivity::Online,
+            // An unauthorized answer outweighs every other failure.
+            Some(failures) if failures.iter().any(Failure::unauthorized) => Connectivity::Forbidden,
+            Some(_) => Connectivity::Offline,
         }
     }
     /// The account's repository listing was read; a failed listing keeps the last answer.
@@ -70,16 +114,73 @@ impl Health {
     pub(super) fn states(&self, accounts: &[Account]) -> Vec<AccountState> {
         accounts
             .iter()
-            .map(|account| {
-                let failing = self.failing.get(&account.id);
-                AccountState {
-                    account_id: account.id.clone(),
-                    stale: failing.is_some(),
-                    connectivity: failing.copied().unwrap_or(Connectivity::Online),
-                    updated_at: self.updated.get(&account.id).cloned(),
-                    repos_truncated: self.truncated.contains(&account.id),
-                }
+            .map(|account| AccountState {
+                account_id: account.id.clone(),
+                stale: self.stale(&account.id),
+                connectivity: self.connectivity(&account.id),
+                updated_at: self.updated.get(&account.id).cloned(),
+                repos_truncated: self.truncated.contains(&account.id),
             })
             .collect()
+    }
+}
+
+impl<T: Transport> LiveStore<T> {
+    /// Sums the account states up in the snapshot: stale while any account is, with the most
+    /// serious connection state and a message naming what fails. Its time is the oldest
+    /// account's, so it never claims a refresh some account did not get; while one was never
+    /// current, it stays as it is.
+    pub(super) fn summarize(&mut self) {
+        let accounts = &self.data.accounts;
+        let failures: Vec<_> = self.health.failures(accounts).collect();
+        // An account that needs reconnecting is the most actionable headline.
+        let unauthorized = failures.iter().find(|failure| failure.unauthorized());
+        let headline = unauthorized.or(failures.first());
+        let stale = accounts
+            .iter()
+            .any(|account| self.health.stale(&account.id));
+        let connectivity = match unauthorized {
+            Some(_) => Connectivity::Forbidden,
+            None if stale => Connectivity::Offline,
+            None => Connectivity::Online,
+        };
+        // A state loaded from the cache is only named as such; its denials are not checked yet.
+        let unchecked = stale && failures.is_empty();
+        let denied = (!unchecked).then(|| self.denied_notice()).flatten();
+        let message = match headline {
+            Some(failure) => {
+                let more = match failures.len() - 1 {
+                    0 => String::new(),
+                    count => more_count(count),
+                };
+                Some(trf!(
+                    "Letzter Stand · {}{more}",
+                    "Last state · {}{more}",
+                    failure.describe()
+                ))
+            }
+            None if unchecked => Some(unchecked_notice().to_owned()),
+            None => (self.data.repos.is_empty()
+                && accounts
+                    .iter()
+                    .any(|account| browser_auth::is_browser_account(&account.id)))
+            .then(|| browser_setup_notice().to_owned()),
+        };
+        let message = match (message, denied) {
+            (Some(message), Some(denied)) => Some(with_notice(Some(message), &denied)),
+            (message, denied) => message.or(denied),
+        };
+        let oldest = accounts
+            .iter()
+            .map(|account| self.health.updated_at(&account.id))
+            .min()
+            .flatten()
+            .map(str::to_owned);
+        self.data.stale = stale;
+        self.data.connectivity = connectivity;
+        self.data.message = message;
+        if let Some(oldest) = oldest {
+            self.data.updated_at = oldest;
+        }
     }
 }

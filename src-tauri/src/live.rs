@@ -99,6 +99,13 @@ pub fn empty_snapshot() -> Snapshot {
         account_states: vec![],
     }
 }
+/// Every account shows its cached data until its first refresh.
+fn unchecked_notice() -> &'static str {
+    tr(
+        "Letzter gespeicherter Stand · Verbindung wird geprüft.",
+        "Last saved state · checking the connection.",
+    )
+}
 fn cache_notice() -> &'static str {
     tr(
         "Lokaler Zwischenspeicher konnte nicht aktualisiert werden.",
@@ -235,7 +242,6 @@ impl<T: Transport> LiveStore<T> {
                 data.workflows.extend(cached.workflows);
                 data.runs.extend(cached.runs);
                 data.pins.extend(cached.pins);
-                data.updated_at = cached.updated_at;
             }
         }
         let claims = cache.uncertain_starts().map_err(|_| {
@@ -250,18 +256,7 @@ impl<T: Transport> LiveStore<T> {
         crate::app_log::set_level(settings.log_level.unwrap_or_default());
         let hidden = settings.hidden_repos;
         let owner_filters = settings.owner_filters;
-        if !data.accounts.is_empty() {
-            data.stale = true;
-            data.connectivity = Connectivity::Offline;
-            data.message = Some(
-                tr(
-                    "Letzter gespeicherter Stand · Verbindung wird geprüft.",
-                    "Last saved state · checking the connection.",
-                )
-                .into(),
-            );
-        }
-        Ok(Self {
+        let mut store = Self {
             client,
             data,
             keyring,
@@ -279,7 +274,11 @@ impl<T: Transport> LiveStore<T> {
             owner_filters,
             failure_log: crate::app_log::FailureLog::default(),
             health,
-        })
+        };
+        if !store.data.accounts.is_empty() {
+            store.summarize();
+        }
+        Ok(store)
     }
     /// A denied repository's open runs are frozen at their last known state; they leave the
     /// panel instead of looking current. Completed runs stay as history.
@@ -391,13 +390,18 @@ impl<T: Transport> LiveStore<T> {
             .next()
             .ok_or(ApiError::InvalidResponse)
     }
-    /// Writes the public metadata cache. A failed write never marks data stale: what is in
-    /// memory is still what GitHub returned, so the failure only becomes a notice.
+    /// Writes the public metadata cache, each account's row with the time of its own last
+    /// refresh. A failed write never marks data stale: what is in memory is still what GitHub
+    /// returned, so the failure only becomes a notice.
     fn persist(&mut self) {
         let mut failed = false;
+        let summary = self.data.updated_at.clone();
         for account in &self.data.accounts {
+            let own = self.health.updated_at(&account.id).unwrap_or(&summary);
+            self.data.updated_at = own.to_owned();
             failed |= self.cache.save_snapshot(&account.id, &self.data).is_err();
         }
+        self.data.updated_at = summary;
         if failed {
             self.data.message = Some(with_notice(self.data.message.take(), cache_notice()));
         }

@@ -38,6 +38,7 @@ pub(super) struct ClientState<T> {
     pub(super) pages: BTreeMap<(String, ApiUrl), CachedPage>,
     backoff_until: BTreeMap<String, u64>,
     rate_limit_failures: BTreeMap<String, u32>,
+    answered: BTreeSet<String>,
 }
 
 /// All operations, including a complete pagination traversal, share one serialized queue.
@@ -54,6 +55,7 @@ impl<T: Transport> ApiClient<T> {
                 pages: BTreeMap::new(),
                 backoff_until: BTreeMap::new(),
                 rate_limit_failures: BTreeMap::new(),
+                answered: BTreeSet::new(),
             }),
         }
     }
@@ -63,6 +65,14 @@ impl<T: Transport> ApiClient<T> {
             .into_inner()
             .map(|state| state.transport)
             .map_err(|_| ApiError::QueueUnavailable)
+    }
+
+    /// The accounts GitHub answered successfully (2xx or 304) since the last call.
+    pub fn take_answered(&self) -> BTreeSet<String> {
+        self.state
+            .lock()
+            .map(|mut state| std::mem::take(&mut state.answered))
+            .unwrap_or_default()
     }
 
     pub fn execute(&self, request: &ApiRequest, now: u64) -> Result<ApiResponse, ApiError> {
@@ -327,6 +337,9 @@ fn send_once<T: Transport>(
         .and_then(|value| value.parse::<u64>().ok())
         .filter(|reset| *reset > now);
     let succeeded = (200..300).contains(&response.status) || response.status == 304;
+    if succeeded {
+        state.answered.insert(request.account_id.clone());
+    }
     if primary_exhausted || secondary || retry_after.is_some() {
         // Only failed requests escalate the fallback; a 2xx that spent the last unit does not.
         let failures = if succeeded {

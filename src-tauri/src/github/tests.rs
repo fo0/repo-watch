@@ -124,6 +124,25 @@ fn paginates_with_independent_etags_and_reuses_cached_pages_on_304() {
 }
 
 #[test]
+fn an_unchanged_answer_counts_as_answered_and_a_refused_one_does_not() {
+    let (client, _) = client(vec![
+        Ok(response(200, &[("ETag", "\"page1\"")], "[1]")),
+        Ok(response(304, &[], "")),
+        Ok(response(502, &[], "")),
+        Err(TransportError::BeforeSend),
+    ]);
+    let read = |account: &str, now| {
+        let url = ApiUrl::parse("https://api.github.com/user/repos").unwrap();
+        let _ = client.get_pages(account, url, now);
+        client.take_answered().into_iter().collect::<Vec<_>>()
+    };
+    assert_eq!(read("personal", 100), ["personal"]);
+    assert_eq!(read("personal", 101), ["personal"], "304");
+    assert!(read("personal", 102).is_empty(), "502");
+    assert!(read("work", 103).is_empty(), "no answer");
+}
+
+#[test]
 fn app_installations_and_installation_repositories_follow_all_pages_independently() {
     let (client, sent) = client(vec![
         Ok(response(

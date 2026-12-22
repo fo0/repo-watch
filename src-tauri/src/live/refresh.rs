@@ -1,15 +1,14 @@
 //! The refresh orchestration: account catalogs, repository metadata and runs, each scope
 //! on its own timer, settled into one snapshot and notice.
 use super::{
-    browser_setup_notice,
     catalog::{
         account_repos, list_all, list_values, merge_catalog, offered_refs, RefListing, REF_PAGES,
     },
     empty_snapshot,
-    health::Health,
+    health::{Failure, Health},
     number, text,
     transport::OAuthClient,
-    with_notice, LiveStore, Schedule,
+    LiveStore, Schedule,
 };
 use crate::{
     browser_auth,
@@ -30,7 +29,7 @@ fn environments_unavailable() -> &'static str {
 }
 
 /// The suffix naming how many further items a notice leaves out.
-fn more_count(count: usize) -> String {
+pub(super) fn more_count(count: usize) -> String {
     trf!(" (+{count} weitere)", " (+{count} more)")
 }
 
@@ -200,6 +199,8 @@ impl<T: Transport> LiveStore<T> {
             return self.snapshot();
         }
         let now = (self.clock)();
+        // From here on only this refresh's answers count (`settle`).
+        self.client.take_answered();
         let mut issues = RefreshIssues::default();
         let mut oauth = OAuthClient::default();
         for account in &self.data.accounts {
@@ -342,7 +343,7 @@ impl<T: Transport> LiveStore<T> {
         });
     }
     /// Selected repositories whose Actions GitHub refused; their runs are not current.
-    fn denied_notice(&self) -> Option<String> {
+    pub(super) fn denied_notice(&self) -> Option<String> {
         let mut denied = self
             .data
             .repos
@@ -361,8 +362,14 @@ impl<T: Transport> LiveStore<T> {
         ))
     }
     fn settle(&mut self, issues: RefreshIssues) {
-        let denied = self.denied_notice();
-        let failing = issues.failures.iter().map(|failure| {
+        let answered = self.client.take_answered();
+        self.health.settle(
+            &self.data.accounts,
+            issues.failures,
+            &answered,
+            &chrono::Utc::now().to_rfc3339(),
+        );
+        let failing = self.health.failures(&self.data.accounts).map(|failure| {
             let scope = failure.repo.as_deref().unwrap_or("account");
             (
                 format!("scope={scope} account={}", failure.login),
@@ -372,59 +379,7 @@ impl<T: Transport> LiveStore<T> {
         for line in self.failure_log.lines(failing.collect()) {
             crate::app_log::info(&line);
         }
-        // Only the accounts failing in this refresh stay stale; the others may start.
-        let now = chrono::Utc::now().to_rfc3339();
-        let failed = issues.failures.iter().map(|failure| {
-            let unauthorized = matches!(failure.error, ScopeError::Unauthorized(_));
-            (failure.account_id.as_str(), unauthorized)
-        });
-        self.health.settle(&self.data.accounts, failed, &now);
-        // An account that needs reconnecting is the most actionable headline.
-        let headline = issues
-            .failures
-            .iter()
-            .find(|failure| matches!(failure.error, ScopeError::Unauthorized(_)))
-            .or_else(|| issues.failures.first());
-        match headline {
-            None => {
-                self.data.updated_at = now;
-                self.data.stale = false;
-                self.data.connectivity = Connectivity::Online;
-                let setup = (self.data.repos.is_empty()
-                    && self
-                        .data
-                        .accounts
-                        .iter()
-                        .any(|a| browser_auth::is_browser_account(&a.id)))
-                .then(|| browser_setup_notice().to_owned());
-                self.data.message = match (setup, denied) {
-                    (Some(setup), Some(denied)) => Some(with_notice(Some(setup), &denied)),
-                    (setup, denied) => setup.or(denied),
-                };
-            }
-            Some(failure) => {
-                self.data.stale = true;
-                // The headline is an unauthorized failure whenever there is one.
-                self.data.connectivity = if matches!(failure.error, ScopeError::Unauthorized(_)) {
-                    Connectivity::Forbidden
-                } else {
-                    Connectivity::Offline
-                };
-                let more = match issues.failures.len() - 1 {
-                    0 => String::new(),
-                    count => more_count(count),
-                };
-                let headline = trf!(
-                    "Letzter Stand · {}{more}",
-                    "Last state · {}{more}",
-                    failure.describe()
-                );
-                self.data.message = Some(match denied {
-                    Some(denied) => with_notice(Some(headline), &denied),
-                    None => headline,
-                });
-            }
-        }
+        self.summarize();
         // Healthy scopes were updated even when another one failed; keep them. A failed cache
         // write only adds a notice and never marks fresh data stale.
         self.persist();
@@ -440,20 +395,6 @@ impl<T: Transport> LiveStore<T> {
     pub fn refresh_repositories(&mut self) -> Snapshot {
         self.schedule = Schedule::new(self.refresh_seconds);
         self.refresh_now()
-    }
-}
-
-/// One failing scope of a refresh, named for the panel.
-struct Failure {
-    account_id: String,
-    login: String,
-    /// `owner/name` when the scope is a repository.
-    repo: Option<String>,
-    error: ScopeError,
-}
-impl Failure {
-    fn describe(&self) -> String {
-        self.error.describe(&self.login, self.repo.as_deref())
     }
 }
 

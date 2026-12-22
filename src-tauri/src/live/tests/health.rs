@@ -78,6 +78,84 @@ fn a_failing_repository_marks_only_its_account_stale_and_refuses_its_starts() {
     assert!(snapshot.account_states.iter().all(|state| !state.stale));
 }
 
+/// github-1 has an open run, so it is polled every 15 seconds; github-2 is idle within a
+/// 30-minute interval.
+fn one_busy_one_idle(name: &str) -> Harness {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-2".into(), vec![2]);
+    remote.runs.insert(1, vec![run(1, 30, "in_progress")]);
+    let mut h = Harness::new(name, remote, &["github-1", "github-2"]);
+    h.live.set_refresh_interval(1800).unwrap();
+    h.load(&["github-1:1", "github-2:2"]);
+    h
+}
+
+#[test]
+fn an_account_a_refresh_sends_nothing_for_keeps_its_time() {
+    let mut h = one_busy_one_idle("health-idle");
+    let first = h.live.snapshot();
+    let read_at = state(&first, "github-2").updated_at.clone();
+    assert!(read_at.is_some());
+    h.remote().requests.clear();
+    advance(15);
+    let later = h.live.refresh();
+    assert_eq!(h.remote().count("github-2", "/"), 0);
+    assert!(!later.stale, "{:?}", later.message);
+    assert_eq!(state(&later, "github-2").updated_at, read_at);
+    assert!(state(&later, "github-1").updated_at > state(&first, "github-1").updated_at);
+    // The summary claims no more than the account read longest ago.
+    assert_eq!(Some(&later.updated_at), read_at.as_ref());
+    // github-1 fails, which rewrites every cached row: each keeps its own account's time.
+    h.remote().account_status.insert("github-1".into(), 502);
+    advance(15);
+    assert!(h.live.refresh().stale);
+    let restarted = h.restart().snapshot();
+    for id in ["github-1", "github-2"] {
+        assert_eq!(
+            state(&restarted, id).updated_at,
+            state(&later, id).updated_at
+        );
+    }
+}
+
+#[test]
+fn an_offline_account_stays_offline_until_a_request_of_it_succeeds() {
+    let mut h = one_busy_one_idle("health-offline");
+    // F5 polls both; then GitHub fails for github-2 once its catalog is due.
+    advance(1790);
+    h.live.refresh_now();
+    h.remote().account_status.insert("github-2".into(), 502);
+    advance(10);
+    let failed = h.live.refresh();
+    assert_eq!(
+        failed.message.as_deref(),
+        Some("Letzter Stand · GitHub-Fehler 502 bei fixture-github-2.")
+    );
+    let mut silent = 0;
+    for _ in 0..5 {
+        h.remote().requests.clear();
+        advance(15);
+        let snapshot = h.live.refresh();
+        silent += usize::from(h.remote().count("github-2", "/") == 0);
+        assert_eq!(
+            state(&snapshot, "github-2").connectivity,
+            Connectivity::Offline
+        );
+        assert!(!state(&snapshot, "github-1").stale);
+        // The summary stays with the account states.
+        assert!(snapshot.stale);
+        assert_eq!(snapshot.connectivity, Connectivity::Offline);
+        assert_eq!(snapshot.message, failed.message);
+    }
+    assert!(silent > 0, "some refreshes send nothing for it");
+    // An unchanged answer (304) or any other success ends it.
+    h.remote().account_status.clear();
+    advance(60);
+    let snapshot = h.live.refresh();
+    assert!(!snapshot.stale, "{:?}", snapshot.message);
+    assert_eq!(snapshot.message, None);
+}
+
 #[test]
 fn every_cached_account_is_stale_until_its_first_refresh() {
     let mut h = Harness::new("health-restart", Remote::new(), &["github-1"]);
