@@ -148,6 +148,105 @@
       "sent": {}
     },
     {
+      "name": "required text missing with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "string",
+        "required": true,
+        "options": [],
+        "default": "1.2"
+      },
+      "supplied": {},
+      "sent": {
+        "x": "1.2"
+      }
+    },
+    {
+      "name": "required choice missing with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": true,
+        "options": ["a", "b"],
+        "default": "b"
+      },
+      "supplied": {},
+      "sent": {
+        "x": "b"
+      }
+    },
+    {
+      "name": "required number missing with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "number",
+        "required": true,
+        "options": [],
+        "default": 0
+      },
+      "supplied": {},
+      "sent": {
+        "x": 0
+      }
+    },
+    {
+      "name": "required environment missing with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": true,
+        "options": ["staging"],
+        "default": "production"
+      },
+      "supplied": {},
+      "sent": {
+        "x": "production"
+      }
+    },
+    {
+      "name": "required boolean missing with a default",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": true,
+        "options": [],
+        "default": false
+      },
+      "supplied": {},
+      "sent": {
+        "x": false
+      }
+    },
+    {
+      "name": "required boolean missing",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "boolean",
+        "required": true,
+        "options": []
+      },
+      "supplied": {},
+      "sent": null
+    },
+    {
+      "name": "required choice missing",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "choice",
+        "required": true,
+        "options": ["a"]
+      },
+      "supplied": {},
+      "sent": null
+    },
+    {
       "name": "optional number left empty is not sent",
       "input": {
         "name": "x",

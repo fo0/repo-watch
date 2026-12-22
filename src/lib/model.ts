@@ -113,8 +113,9 @@ export function validateDispatch(
 
 /**
  * The first workflow input whose value would block a start, with the
- * message that names it; the start dialog marks that field. The service
- * decides by the same rules (`validate_inputs`); both run the vectors in
+ * message that names it; the start dialog marks that field. A missing input
+ * counts as its default, which the service sends. The service decides by the
+ * same rules (`validate_inputs`); both run the vectors in
  * fixtures/dispatch-inputs.json.
  */
 export function inputProblem(
@@ -123,7 +124,7 @@ export function inputProblem(
 ): { name: string; message: string } | null {
   const text = m().common.validation;
   for (const input of workflow.inputs) {
-    const value = inputs[input.name];
+    const value = inputs[input.name] ?? input.default;
     const empty = typeof value === 'string' && !value.trim();
     const absent = value === undefined || empty;
     const problem = (message: string) => ({ name: input.name, message });
