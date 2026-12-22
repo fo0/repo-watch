@@ -364,6 +364,7 @@ pub fn run() {
                     ));
                 }
                 while let Some(state) = handle.try_state::<NativeState>() {
+                    let read_from = chrono::Utc::now().timestamp();
                     let value = {
                         let Ok(mut engine) = state.engine.lock() else {
                             break;
@@ -378,7 +379,7 @@ pub fn run() {
                         ended,
                         active,
                         failed,
-                    } = notices.cycle(&value);
+                    } = notices.cycle(&value, read_from);
                     if let Some(tray) = handle.tray_by_id(TRAY_ID) {
                         let _ = tray.set_icon(Some(tray_image(active, failed)));
                     }

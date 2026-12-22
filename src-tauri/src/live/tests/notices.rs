@@ -18,7 +18,7 @@ fn timed(id: u64, status: &str, created: i64, updated: i64) -> Value {
 /// One worker cycle: the IDs it reports.
 fn cycle(notices: &mut RunNotices, live: &mut LiveStore<Fake>) -> Vec<u64> {
     let snapshot = live.refresh();
-    let cycle = notices.cycle(&snapshot);
+    let cycle = notices.cycle(&snapshot, clock() as i64);
     cycle.ended.iter().map(|run| run.id).collect()
 }
 
@@ -42,4 +42,29 @@ fn a_run_ends_once_while_the_other_account_is_revoked() {
         reported.extend(cycle(&mut notices, &mut h.live));
     }
     assert_eq!(reported, [30]);
+}
+
+#[test]
+fn a_short_run_of_an_idle_repository_is_reported_despite_the_open_run_pace() {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-1".into(), vec![1, 2]);
+    // Repository 2 keeps the worker at 15 s; repository 1 is read every ten minutes.
+    remote.runs.insert(2, vec![run(2, 90, "in_progress")]);
+    remote
+        .runs
+        .insert(1, vec![timed(20, "completed", -9_000, -8_000)]);
+    let mut h = Harness::new("notice-short", remote, &["github-1"]);
+    h.live.set_refresh_interval(600).unwrap();
+    let mut notices = RunNotices::new(&h.live.snapshot());
+    let mut reported = cycle(&mut notices, &mut h.live);
+    let runs = vec![
+        timed(31, "completed", 60, 300),
+        timed(20, "completed", -9_000, -8_000),
+    ];
+    h.remote().runs.insert(1, runs);
+    for _ in 0..45 {
+        advance(15);
+        reported.extend(cycle(&mut notices, &mut h.live));
+    }
+    assert_eq!(reported, [31]);
 }

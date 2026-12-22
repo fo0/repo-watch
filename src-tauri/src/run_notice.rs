@@ -1,9 +1,13 @@
 //! Which completed runs the desktop shell reports, what the notification says, and what the
 //! tray icon shows.
 
-use crate::models::{Conclusion, Repo, Run, RunStatus, Snapshot};
+use crate::models::{Conclusion, Connectivity, Permission, Repo, Run, RunStatus, Snapshot};
 use crate::trf;
 use std::collections::{HashMap, HashSet};
+
+/// How far this device's clock may run ahead of GitHub's before a run that ended right after
+/// its repository came into view counts as older history.
+const CLOCK_SKEW_SECONDS: i64 = 120;
 
 /// What one worker cycle changes outside the panel.
 #[derive(Debug, PartialEq)]
@@ -22,21 +26,26 @@ pub struct RunNotices {
     /// Runs the last snapshot showed open. A copy older than the run's known end does not
     /// count: an account that cannot refresh keeps showing its last known, open state.
     open: HashSet<u64>,
-    /// The latest end (UNIX seconds) seen of every completed run. Kept for the session, a few
-    /// bytes per run, so a run that leaves the history and returns is not new.
-    ended: HashMap<u64, i64>,
+    /// The latest end (UNIX seconds) and result seen of every completed run. Kept for the
+    /// session, a few bytes per run, so a run that leaves the history and returns is not new.
+    ended: HashMap<u64, (i64, Option<Conclusion>)>,
+    /// Since when (UNIX seconds) each repository is watched without a break. The time counts,
+    /// not the previous cycle: an idle repository is read less often than the worker runs.
+    watched: HashMap<String, i64>,
 }
 
 impl RunNotices {
-    /// Starts from the cached state, so a run that ended while the app was closed is reported.
+    /// Starts from the cached state: a run it shows open is reported when it ended while the
+    /// app was closed, every other run of the first cycle is history.
     pub fn new(baseline: &Snapshot) -> Self {
         let mut notices = Self::default();
-        notices.cycle(baseline);
+        notices.cycle(baseline, 0);
+        notices.watched.clear();
         notices
     }
 
-    /// Takes the worker's next snapshot.
-    pub fn cycle<'a>(&mut self, snapshot: &'a Snapshot) -> Cycle<'a> {
+    /// Takes the worker's next snapshot, read from `now` (UNIX seconds) on.
+    pub fn cycle<'a>(&mut self, snapshot: &'a Snapshot, now: i64) -> Cycle<'a> {
         let shown: HashSet<_> = snapshot
             .repos
             .iter()
@@ -48,23 +57,35 @@ impl RunNotices {
             .iter()
             .filter(|run| shown.contains(run.repo_id.as_str()))
             .partition(|run| run.status == RunStatus::Completed);
-        let mut ended = vec![];
+        let mut ended: Vec<&Run> = vec![];
         for &run in &completed {
-            let at = changed_at(run);
-            if self.ended.get(&run.id).is_some_and(|known| at <= *known) {
-                continue;
-            }
-            self.ended.insert(run.id, at);
-            if self.open.contains(&run.id) {
+            if self.is_new_end(run) && ended.iter().all(|known| known.id != run.id) {
                 ended.push(run);
             }
         }
+        for run in &completed {
+            let at = changed_at(run);
+            let known = self.ended.entry(run.id).or_insert((at, run.conclusion));
+            if at > known.0 {
+                *known = (at, run.conclusion);
+            }
+        }
+        self.watched = watched_repos(snapshot)
+            .map(|repo| {
+                // A clock set back moves the start along, so it never lies in the future.
+                let since = self
+                    .watched
+                    .get(&repo.id)
+                    .map_or(now, |since| now.min(*since));
+                (repo.id.clone(), since)
+            })
+            .collect();
         self.open = open
             .iter()
             .filter(|run| {
                 self.ended
                     .get(&run.id)
-                    .is_none_or(|end| changed_at(run) > *end)
+                    .is_none_or(|(end, _)| changed_at(run) > *end)
             })
             .map(|run| run.id)
             .collect();
@@ -76,6 +97,39 @@ impl RunNotices {
                 .any(|run| run.conclusion == Some(Conclusion::Failure)),
         }
     }
+
+    /// Whether a completed run ended since it was last seen: it was open, or it started and
+    /// ended between two reads of a repository that was watched already. A completed run that
+    /// only got a later change time is not a new end; a re-run with another result is.
+    fn is_new_end(&self, run: &Run) -> bool {
+        let at = changed_at(run);
+        let known = self.ended.get(&run.id);
+        if known.is_some_and(|(end, _)| at <= *end) {
+            return false;
+        }
+        self.open.contains(&run.id)
+            || known.is_none_or(|(_, conclusion)| *conclusion != run.conclusion)
+                && self
+                    .watched
+                    .get(&run.repo_id)
+                    .is_some_and(|since| at >= since - CLOCK_SKEW_SECONDS)
+    }
+}
+
+/// The shown repositories GitHub lets their account read. One without access starts over when
+/// the access returns, like a newly connected one: what ended meanwhile is history.
+fn watched_repos(snapshot: &Snapshot) -> impl Iterator<Item = &Repo> {
+    let forbidden: HashSet<_> = snapshot
+        .account_states
+        .iter()
+        .filter(|state| state.connectivity == Connectivity::Forbidden)
+        .map(|state| state.account_id.as_str())
+        .collect();
+    snapshot.repos.iter().filter(move |repo| {
+        repo.selected
+            && repo.permission != Permission::Denied
+            && !forbidden.contains(repo.account_id.as_str())
+    })
 }
 
 /// GitHub's last change of a run (UNIX seconds); for a completed run its end.
@@ -194,8 +248,10 @@ mod tests {
         }
     }
     fn reported(notices: &mut RunNotices, runs: &[Run]) -> Vec<u64> {
-        let snapshot = shared(runs);
-        let cycle = notices.cycle(&snapshot);
+        reported_at(notices, &shared(runs), 0)
+    }
+    fn reported_at(notices: &mut RunNotices, snapshot: &Snapshot, now: i64) -> Vec<u64> {
+        let cycle = notices.cycle(snapshot, START + now);
         cycle.ended.iter().map(|run| run.id).collect()
     }
 
@@ -246,5 +302,103 @@ mod tests {
         let history = [done("a:1", 30, Success, 10), done("a:1", 29, Success, 5)];
         assert_eq!(reported(&mut notices, &history), [30]);
         assert!(reported(&mut notices, &history).is_empty());
+    }
+
+    #[test]
+    fn a_run_that_starts_and_ends_between_two_reads_is_reported_once() {
+        use Conclusion::Failure;
+        let mut notices = RunNotices::new(&shared(&[]));
+        assert!(reported(&mut notices, &[]).is_empty());
+        // The worker keeps its 15 s pace for another repository; this one is read later.
+        for now in [15, 30, 600] {
+            assert!(reported_at(&mut notices, &shared(&[]), now).is_empty());
+        }
+        let ended = shared(&[done("b:1", 31, Failure, 360), done("a:1", 31, Failure, 360)]);
+        assert_eq!(reported_at(&mut notices, &ended, 615), [31]);
+        assert!(reported_at(&mut notices, &ended, 630).is_empty());
+    }
+
+    #[test]
+    fn history_is_never_reported() {
+        use Conclusion::Success;
+        // The first cycle after start, however recent the run.
+        let mut notices = RunNotices::new(&shared(&[]));
+        assert!(reported(&mut notices, &[done("a:1", 29, Success, -5)]).is_empty());
+        // An old run that enters the history, and a known one that leaves it and returns.
+        let old = [done("a:1", 12, Success, -5_000)];
+        assert!(reported_at(&mut notices, &shared(&old), 60).is_empty());
+        let known = [done("a:1", 29, Success, -5)];
+        assert!(reported_at(&mut notices, &shared(&known), 120).is_empty());
+        // A repository that was hidden or not selected brings its history along.
+        let mut hidden = shared(&[]);
+        hidden.repos[0].selected = false;
+        assert!(reported_at(&mut notices, &hidden, 600).is_empty());
+        let shown = shared(&[done("a:1", 40, Success, 590)]);
+        assert!(reported_at(&mut notices, &shown, 615).is_empty());
+        let later = shared(&[done("a:1", 41, Success, 620)]);
+        assert_eq!(reported_at(&mut notices, &later, 630), [41]);
+    }
+
+    #[test]
+    fn an_account_that_gets_its_access_back_brings_history() {
+        use Conclusion::Success;
+        let with = |connectivity, permission, runs: &[Run]| {
+            let mut snapshot = shared(runs);
+            snapshot.repos.truncate(1);
+            snapshot.repos[0].permission = permission;
+            snapshot.account_states = vec![crate::models::AccountState {
+                account_id: "account-1".into(),
+                stale: connectivity != Connectivity::Online,
+                connectivity,
+                updated_at: None,
+                repos_truncated: false,
+            }];
+            snapshot
+        };
+        let online = |runs: &[Run]| with(Connectivity::Online, Permission::Write, runs);
+        for (blocked, reports) in [
+            (with(Connectivity::Forbidden, Permission::Write, &[]), false),
+            (with(Connectivity::Online, Permission::Denied, &[]), false),
+            // A lost network is no break: what ended meanwhile is reported.
+            (with(Connectivity::Offline, Permission::Write, &[]), true),
+        ] {
+            let mut notices = RunNotices::new(&online(&[]));
+            reported_at(&mut notices, &online(&[]), 0);
+            reported_at(&mut notices, &blocked, 60);
+            let back = online(&[done("a:1", 50, Success, 4_000)]);
+            let expected: &[u64] = if reports { &[50] } else { &[] };
+            assert_eq!(reported_at(&mut notices, &back, 9_000), expected);
+        }
+    }
+
+    #[test]
+    fn a_rerun_that_ends_between_two_reads_is_reported_for_its_new_result() {
+        use Conclusion::{Failure, Success};
+        let mut notices = RunNotices::new(&shared(&[]));
+        let first = [
+            done("a:1", 30, Failure, -300),
+            done("b:1", 30, Failure, -300),
+        ];
+        assert!(reported(&mut notices, &first).is_empty());
+        // Only a later change time, no new result: GitHub touched the finished run.
+        let touched = [done("a:1", 30, Failure, 20)];
+        assert!(reported_at(&mut notices, &shared(&touched), 60).is_empty());
+        // The second account still shows the first attempt, then reads the new one.
+        let green = done("a:1", 30, Success, 90);
+        let half = shared(&[done("b:1", 30, Failure, -300), green.clone()]);
+        assert_eq!(reported_at(&mut notices, &half, 120), [30]);
+        let both = shared(&[done("b:1", 30, Success, 90), green]);
+        assert!(reported_at(&mut notices, &both, 180).is_empty());
+        assert!(reported_at(&mut notices, &half, 240).is_empty());
+    }
+
+    #[test]
+    fn a_clock_set_back_does_not_silence_later_runs() {
+        use Conclusion::Success;
+        let mut notices = RunNotices::new(&shared(&[]));
+        reported_at(&mut notices, &shared(&[]), 86_400);
+        reported_at(&mut notices, &shared(&[]), 0);
+        let ended = shared(&[done("a:1", 31, Success, 60)]);
+        assert_eq!(reported_at(&mut notices, &ended, 90), [31]);
     }
 }
