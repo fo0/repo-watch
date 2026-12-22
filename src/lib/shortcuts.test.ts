@@ -47,6 +47,13 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press('3', { ctrlKey: true, code: 'Numpad3' }))).toEqual(
       { kind: 'section', page: 'favorites' },
     );
+    // Without NumLock the keypad moves the cursor or scrolls.
+    for (const [key, code] of [
+      ['End', 'Numpad1'],
+      ['ArrowDown', 'Numpad2'],
+      ['PageDown', 'Numpad3'],
+    ] as const)
+      expect(shortcutFor(press(key, { ctrlKey: true, code })), key).toBeNull();
     expect(shortcutFor(press('4', { ctrlKey: true }))).toBeNull();
     expect(shortcutFor(press('1'))).toBeNull();
     expect(
