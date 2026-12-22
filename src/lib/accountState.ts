@@ -6,19 +6,21 @@ import type { AccountState, Snapshot } from './types';
  * the others. Without one — the demo's „Alle Konten“ (''), no active
  * account, a snapshot that carries none — the snapshot's summary applies
  * and the list counts as complete. An account that never refreshed without
- * a failure shows the snapshot's time.
+ * a failure has no time, and neither has a summary over one.
  */
 export function accountState(
   snapshot: Snapshot,
   accountId: string,
-): Required<Omit<AccountState, 'accountId'>> {
+): Required<Omit<AccountState, 'accountId' | 'updatedAt'>> & {
+  updatedAt: string | undefined;
+} {
   const own = snapshot.accountStates?.find(
     (state) => state.accountId === accountId,
   );
   return {
     stale: own ? own.stale : snapshot.stale,
     connectivity: own ? own.connectivity : snapshot.connectivity,
-    updatedAt: own?.updatedAt ?? snapshot.updatedAt,
+    updatedAt: (own ? own.updatedAt : snapshot.updatedAt) || undefined,
     reposTruncated: !!own?.reposTruncated,
   };
 }

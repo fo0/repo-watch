@@ -363,13 +363,13 @@ impl<T: Transport> LiveStore<T> {
             .ok_or(ApiError::InvalidResponse)
     }
     /// Writes the public metadata cache, each account's row with the time of its own last
-    /// refresh. A failed write never marks data stale: what is in memory is still what GitHub
-    /// returned, so the failure only becomes a notice.
+    /// refresh, or none before its first one. A failed write never marks data stale: what is
+    /// in memory is still what GitHub returned, so the failure only becomes a notice.
     fn persist(&mut self) {
         let mut failed = false;
         let summary = self.data.updated_at.clone();
         for account in &self.data.accounts {
-            let own = self.health.updated_at(&account.id).unwrap_or(&summary);
+            let own = self.health.updated_at(&account.id).unwrap_or_default();
             self.data.updated_at = own.to_owned();
             failed |= self.cache.save_snapshot(&account.id, &self.data).is_err();
         }

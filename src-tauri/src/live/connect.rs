@@ -203,6 +203,8 @@ impl<T: Transport> LiveStore<T> {
         if !stored {
             let mut minimal = empty_snapshot();
             minimal.accounts = vec![account.clone()];
+            // Nothing was read yet.
+            minimal.updated_at.clear();
             minimal.message = None;
             self.cache
                 .save_snapshot(&id, &minimal)

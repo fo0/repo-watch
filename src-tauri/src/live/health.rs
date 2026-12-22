@@ -61,11 +61,14 @@ pub(super) struct Health {
     leftovers: BTreeMap<String, Leftover>,
 }
 impl Health {
-    /// An account loaded from the cache: its data is from `updated_at` and not checked yet.
+    /// An account loaded from the cache: its data is from `updated_at` (empty: it was never
+    /// read without a failure) and not checked yet.
     pub(super) fn cached(&mut self, account: &str, updated_at: &str) {
         self.unchecked(account);
-        self.updated
-            .insert(account.to_owned(), updated_at.to_owned());
+        if !updated_at.is_empty() {
+            self.updated
+                .insert(account.to_owned(), updated_at.to_owned());
+        }
     }
     /// An account nothing is known of yet, as its cached snapshot does not read.
     pub(super) fn unchecked(&mut self, account: &str) {
@@ -193,9 +196,9 @@ impl Health {
 impl<T: Transport> LiveStore<T> {
     /// Sums the account states up in the snapshot: stale while any account is, with the most
     /// serious connection state and a message naming what fails, then every access a cancelled
-    /// sign-in left behind. Its time is the oldest
-    /// account's, so it never claims a refresh some account did not get; while one was never
-    /// current, it stays as it is. Without an account nothing remains.
+    /// sign-in left behind. Its time is the oldest account's, so it never claims a refresh some
+    /// account did not get: it is empty while one was never current. Without an account nothing
+    /// remains.
     pub(super) fn summarize(&mut self) {
         if self.data.accounts.is_empty() {
             self.data = empty_snapshot();
@@ -256,12 +259,11 @@ impl<T: Transport> LiveStore<T> {
             .map(|account| self.health.updated_at(&account.id))
             .min()
             .flatten()
-            .map(str::to_owned);
+            .unwrap_or_default()
+            .to_owned();
         self.data.stale = stale;
         self.data.connectivity = connectivity;
         self.data.message = message;
-        if let Some(oldest) = oldest {
-            self.data.updated_at = oldest;
-        }
+        self.data.updated_at = oldest;
     }
 }

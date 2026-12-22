@@ -65,6 +65,39 @@ fn an_unreadable_snapshot_keeps_its_account_and_the_next_refresh_reads_it_again(
 }
 
 #[test]
+fn an_account_that_was_never_read_has_no_time() {
+    let mut h = seeded("bad-snapshot-time");
+    let read_at = |snapshot: &Snapshot| -> Vec<Option<String>> {
+        let states = snapshot.account_states.iter();
+        states.map(|state| state.updated_at.clone()).collect()
+    };
+    let known = read_at(&h.live.snapshot())[1].clone();
+    sql(
+        &h,
+        "UPDATE snapshots SET payload='{' WHERE account_id='github-1'",
+    );
+    h.live = h.restart();
+    // Neither the summary nor its row takes another account's time or the start of the app.
+    h.remote().account_status.insert("github-1".into(), 502);
+    for _ in 0..2 {
+        let snapshot = h.live.snapshot();
+        assert_eq!(read_at(&snapshot)[0], None);
+        assert_eq!(snapshot.updated_at, "");
+        h.live.refresh();
+    }
+    let restarted = h.restart().snapshot();
+    assert_eq!(read_at(&restarted)[0], None);
+    assert!(read_at(&restarted)[1] >= known);
+    // Read at last, it has one and the summary is the oldest again.
+    h.remote().account_status.clear();
+    advance(60);
+    let snapshot = h.live.refresh();
+    let times = read_at(&snapshot);
+    assert!(times[0].is_some());
+    assert_eq!(Some(snapshot.updated_at), times.into_iter().min().flatten());
+}
+
+#[test]
 fn an_account_with_an_unreadable_snapshot_can_be_disconnected() {
     let h = seeded("bad-snapshot-disconnect");
     let held = ("github-1".into(), "synthetic-token".into());

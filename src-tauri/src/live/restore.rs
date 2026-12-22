@@ -33,7 +33,6 @@ pub(super) fn restore(cache: &Cache) -> Result<(Snapshot, Health), String> {
                 data.workflows.extend(cached.workflows);
                 data.runs.extend(cached.runs);
                 data.pins.extend(cached.pins);
-                data.updated_at = cached.updated_at;
             }
             Ok(_) => {}
             Err(error @ CacheError::Database(_)) => return Err(cache_unreadable(error).into()),

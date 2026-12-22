@@ -87,6 +87,7 @@ export interface Snapshot {
   pins: Pin[];
   mode: 'demo' | 'live';
   connectivity: 'online' | 'offline' | 'forbidden';
+  /** When the shown data was read; empty while an account was never read. */
   updatedAt: string;
   stale: boolean;
   message?: string | undefined;

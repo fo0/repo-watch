@@ -37,11 +37,11 @@ describe('accountState', () => {
       updatedAt: '2026-11-01T09:30:00Z',
       reposTruncated: false,
     });
-    // Never refreshed without a failure: the snapshot's time stands in.
+    // Never refreshed without a failure: no time, not the summary's.
     expect(accountState(data, 'b')).toEqual({
       stale: true,
       connectivity: 'offline',
-      updatedAt: SUMMARY_TIME,
+      updatedAt: undefined,
       reposTruncated: true,
     });
   });
@@ -72,5 +72,9 @@ describe('accountState', () => {
     });
     expect(accountState(data, '')).toEqual(summary);
     expect(accountState(data, 'unknown')).toEqual(summary);
+    // The service sends an empty time while one of its accounts was never read.
+    expect(accountState({ ...data, updatedAt: '' }, '').updatedAt).toBe(
+      undefined,
+    );
   });
 });

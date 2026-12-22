@@ -21,8 +21,8 @@ async function expand(page: Page, repo: string) {
 /**
  * Native panel (labelled IPC mock) on the demo fixture: demo-dev is current
  * (refreshed at :17) and its repository list was cut off; team-demo failed
- * every refresh so far, so it shows the summary's time (:45). The summary
- * (`stale`, `connectivity`, `message`) names the failing account.
+ * every refresh so far, so it has no time, whatever the summary says (:45).
+ * The summary (`stale`, `connectivity`, `message`) names the failing account.
  */
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
@@ -91,7 +91,7 @@ test('a failing account leaves the current one online and startable', async ({
   await expect(dot(page)).toHaveClass(/\bwait\b/);
   await expect(accountMenuButton(page)).toHaveAccessibleDescription(REASON);
   await expect(page.locator('.footer-stale')).toHaveText('Veralteter Stand');
-  await expect(stamp(page)).toHaveText(/^Stand \d\d:45$/);
+  await expect(stamp(page)).toHaveText('Erneut laden');
   await expand(page, 'example-org/runner-tools-demo');
   const refused = start(page, 'example-org/runner-tools-demo', 'Runner health');
   await expect(refused).toBeDisabled();

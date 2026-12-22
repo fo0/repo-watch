@@ -188,6 +188,8 @@ pub struct Snapshot {
     pub pins: Vec<Pin>,
     pub mode: Mode,
     pub connectivity: Connectivity,
+    /// When the shown data was read (RFC 3339): the oldest account's last refresh without a
+    /// failure, empty while one had none.
     pub updated_at: String,
     pub stale: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
