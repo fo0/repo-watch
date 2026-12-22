@@ -251,6 +251,13 @@ fn a_revoked_account_neither_storms_healthy_metadata_nor_retries_before_its_hold
 fn a_backward_clock_jump_neither_stalls_reads_nor_extends_a_hold() {
     let mut remote = Remote::new();
     remote.account_status.insert("github-2".into(), 401);
+    // More new runs than the newest page holds, so the poll also asks for the window.
+    let burst = (1..=51).map(|id| {
+        let mut value = run(1, id, "completed");
+        value["created_at"] = "2027-01-20T10:00:00Z".into();
+        value
+    });
+    remote.runs.insert(1, burst.collect());
     let mut h = Harness::new("clock", remote, &["github-1", "github-2"]);
     h.load(&["github-1:1"]);
     // The clock goes back a day: every deadline now lies more than an interval ahead.

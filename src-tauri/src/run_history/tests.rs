@@ -25,7 +25,8 @@ struct Remote {
     failing: BTreeMap<&'static str, u16>,
     /// Every active-run list page links a next page, as a listing past the page budget does.
     endless_active: bool,
-    /// Every discovery-window page links a next page, as a burst of runs past the budget does.
+    /// The newest page and every discovery-window page link a next page, as a burst of runs
+    /// past the budget does.
     endless_created: bool,
 }
 struct Mock(Arc<Mutex<Remote>>);
@@ -55,7 +56,7 @@ impl Transport for Mock {
         let query: BTreeMap<_, _> = uri.query_pairs().into_owned().collect();
         let mut headers = BTreeMap::new();
         if (remote.endless_active && query.contains_key("status"))
-            || (remote.endless_created && query.contains_key("created"))
+            || (remote.endless_created && !query.contains_key("status"))
         {
             let page = query
                 .get("page")
@@ -145,6 +146,8 @@ fn follows_open_run_to_completion_once_and_never_polls_completed_ids() {
         let mut remote = remote.lock().unwrap();
         remote.calls.clear();
         remote.active.clear();
+        // Newer runs have pushed run 2 off the newest page.
+        remote.recent.truncate(1);
         let mut finished = run(2, "completed");
         finished["conclusion"] = serde_json::json!("failure");
         remote.resolved.insert(2, finished);
@@ -155,10 +158,11 @@ fn follows_open_run_to_completion_once_and_never_polls_completed_ids() {
     let calls = remote.lock().unwrap().calls.clone();
     assert!(calls.iter().any(|uri| uri.ends_with("/runs/2")));
     assert!(calls.iter().all(|uri| !uri.ends_with("/runs/1")));
-    assert!(calls
-        .iter()
-        .filter(|uri| uri.contains('?'))
-        .all(|uri| uri.contains("status=") || uri.contains("created=")));
+    assert_eq!(
+        calls.iter().filter(|uri| !uri.contains("status=")).count(),
+        2,
+        "the newest page and the exact ID"
+    );
     remote.lock().unwrap().calls.clear();
     assert_eq!(
         refresh_repo_runs(&client, &repo(), &finished, Some(115), 130).unwrap(),
@@ -170,27 +174,6 @@ fn follows_open_run_to_completion_once_and_never_polls_completed_ids() {
         .calls
         .iter()
         .all(|uri| !uri.ends_with("/runs/2") && !uri.ends_with("/runs/1")));
-}
-#[test]
-fn discovers_short_new_runs_and_keeps_terminal_metadata_frozen_even_during_reseed() {
-    let old = parse_run(&repo().id, &run(1, "completed")).unwrap();
-    let mut changed = run(1, "completed");
-    changed["updated_at"] = serde_json::json!("2026-10-31T12:00:00Z");
-    let remote = Arc::new(Mutex::new(Remote {
-        recent: vec![changed],
-        created: vec![run(3, "completed")],
-        ..Remote::default()
-    }));
-    let client = ApiClient::new(Mock(remote));
-    let seeded =
-        refresh_repo_runs(&client, &repo(), std::slice::from_ref(&old), None, 100).unwrap();
-    assert_eq!(seeded, vec![old.clone()]);
-    let next = refresh_repo_runs(&client, &repo(), &seeded, Some(100), 115).unwrap();
-    assert_eq!(next.len(), 2);
-    assert_eq!(next.iter().find(|r| r.id == 1).unwrap(), &old);
-    assert!(next
-        .iter()
-        .any(|r| r.id == 3 && r.status == RunStatus::Completed));
 }
 #[test]
 fn missing_open_run_is_not_guessed_completed_on_network_failure() {
@@ -470,6 +453,8 @@ fn dispatched_run_survives_a_transient_lookup_failure() {
     assert!(runs.is_empty());
 }
 
+/// New results of known runs and the discovery of short new ones.
+mod reruns;
 /// Scope failures, page budgets and their texts.
 mod scopes;
 /// Stuck runs and their recovery.

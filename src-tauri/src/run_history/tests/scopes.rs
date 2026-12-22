@@ -79,6 +79,7 @@ fn an_active_run_list_past_the_page_budget_fails_the_repository_instead_of_hidin
 #[test]
 fn a_discovery_window_past_the_page_budget_keeps_its_newest_runs_and_the_repository_polling() {
     let remote = Arc::new(Mutex::new(Remote {
+        recent: vec![run(3, "completed")],
         created: vec![run(3, "completed")],
         endless_created: true,
         ..Remote::default()

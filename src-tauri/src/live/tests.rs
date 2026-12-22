@@ -25,4 +25,6 @@ mod owners;
 /// The user's refresh interval: stored, validated, and followed by the catalog.
 mod refresh_interval;
 mod refresh_scope;
+/// Re-runs under their known run ID: results, times and the kept history.
+mod reruns;
 mod store;

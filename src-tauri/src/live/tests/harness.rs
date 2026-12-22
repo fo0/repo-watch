@@ -240,15 +240,36 @@ impl Remote {
                 json(self.runs_status[&repo], serde_json::json!({}))
             }
             ["actions", "runs"] => {
-                let listed = self.runs.get(&repo).cloned().unwrap_or_default();
-                let listed: Vec<_> = match query.get("status") {
-                    Some(status) => listed
-                        .into_iter()
-                        .filter(|run| run["status"] == *status)
-                        .collect(),
-                    None => listed,
-                };
-                json(200, serde_json::json!({ "workflow_runs": listed }))
+                let mut listed = self.runs.get(&repo).cloned().unwrap_or_default();
+                if let Some(status) = query.get("status") {
+                    listed.retain(|run| run["status"] == *status);
+                }
+                listed.sort_by(|a, b| b["created_at"].as_str().cmp(&a["created_at"].as_str()));
+                let number = |key: &str| query.get(key).and_then(|value| value.parse().ok());
+                let per_page: usize = number("per_page").unwrap_or(30);
+                let page: usize = number("page").unwrap_or(1);
+                let mut headers = BTreeMap::new();
+                if listed.len() > page * per_page {
+                    let mut next = reqwest::Url::parse(&format!(
+                        "https://api.github.com/repos/fixture-owner/fixture-{repo}/actions/runs"
+                    ))
+                    .unwrap();
+                    next.query_pairs_mut()
+                        .extend_pairs(query.iter().filter(|(key, _)| *key != "page"))
+                        .append_pair("page", &(page + 1).to_string());
+                    headers.insert("Link".to_string(), format!("<{next}>; rel=\"next\""));
+                }
+                let listed: Vec<_> = listed
+                    .iter()
+                    .skip((page - 1) * per_page)
+                    .take(per_page)
+                    .collect();
+                Ok(ApiResponse {
+                    status: 200,
+                    headers,
+                    body: serde_json::to_vec(&serde_json::json!({ "workflow_runs": listed }))
+                        .unwrap(),
+                })
             }
             ["actions", "runs", id] => {
                 let id: u64 = id.parse().unwrap();
