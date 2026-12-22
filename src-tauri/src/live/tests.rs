@@ -17,6 +17,8 @@ mod hidden;
 /// The latest run of workflows the run history does not show.
 mod last_run;
 mod local_identity;
+/// Runs reported as ended, once per run, whichever accounts see them.
+mod notices;
 /// The refresh and dispatch orchestration against a synthetic GitHub. No real account,
 /// token or repository is involved; every name below is a labelled fixture.
 mod orchestration;

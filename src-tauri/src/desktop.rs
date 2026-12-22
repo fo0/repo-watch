@@ -5,14 +5,12 @@ use repowatch_core::{
     cache::Cache,
     i18n::tr,
     live::LiveStore,
-    DispatchOutcome, DispatchRequest, Pin, RunStatus, Snapshot, UncertainStart,
+    run_notice::{completion_notice, Cycle, RunNotices},
+    DispatchOutcome, DispatchRequest, Pin, Snapshot, UncertainStart,
 };
-use std::{
-    collections::HashMap,
-    sync::{
-        atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Mutex,
-    },
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    Arc, Mutex,
 };
 use tauri::{
     menu::{CheckMenuItem, Menu, MenuItem},
@@ -355,11 +353,7 @@ pub fn run() {
             }
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                let mut previous: HashMap<_, _> = baseline
-                    .runs
-                    .iter()
-                    .map(|run| (run.id, run.status))
-                    .collect();
+                let mut notices = RunNotices::new(&baseline);
                 // One serialized worker. Its first wait is a few seconds, so the panel's
                 // first `snapshot` gets the cached state before the heaviest refresh takes
                 // the engine lock, yet a long interval never keeps it stale; then every
@@ -380,34 +374,18 @@ pub fn run() {
                             .store(engine.has_open_run(), Ordering::Relaxed);
                         value
                     };
-                    let selected = |repo_id: &str| {
-                        value
-                            .repos
-                            .iter()
-                            .any(|repo| repo.id == repo_id && repo.selected)
-                    };
-                    let active = value
-                        .runs
-                        .iter()
-                        .any(|run| selected(&run.repo_id) && run.status.is_open());
-                    let failed = value.runs.iter().any(|run| {
-                        selected(&run.repo_id)
-                            && run.conclusion == Some(repowatch_core::Conclusion::Failure)
-                    });
+                    let Cycle {
+                        ended,
+                        active,
+                        failed,
+                    } = notices.cycle(&value);
                     if let Some(tray) = handle.tray_by_id(TRAY_ID) {
                         let _ = tray.set_icon(Some(tray_image(active, failed)));
                     }
                     desktop_tray::show_status(&handle, active, failed);
-                    for run in &value.runs {
-                        if selected(&run.repo_id)
-                            && run.status == RunStatus::Completed
-                            && previous
-                                .get(&run.id)
-                                .is_some_and(|status| *status != RunStatus::Completed)
-                            && state.notifications.load(Ordering::Relaxed)
-                        {
-                            let (title, body) =
-                                repowatch_core::run_notice::completion_notice(run, &value.repos);
+                    if state.notifications.load(Ordering::Relaxed) {
+                        for run in ended {
+                            let (title, body) = completion_notice(run, &value.repos);
                             let _ = handle
                                 .notification()
                                 .builder()
@@ -416,7 +394,6 @@ pub fn run() {
                                 .show();
                         }
                     }
-                    previous = value.runs.iter().map(|run| (run.id, run.status)).collect();
                     let _ = handle.emit("repowatch:snapshot", value);
                     wait_for_refresh(&handle);
                 }
