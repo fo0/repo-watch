@@ -170,6 +170,10 @@ impl<'de> Visitor<'de> for Node<'_> {
     fn visit_map<A: MapAccess<'de>>(mut self, mut entries: A) -> Result<Value, A::Error> {
         let mut mapping = Mapping::new();
         while let Some(key) = entries.next_key_seed(self.child())? {
+            if is_slow_key(&key) {
+                let left = self.budget.left.checked_sub(mapping.len());
+                self.budget.left = left.ok_or_else(|| A::Error::custom("unusual keys"))?;
+            }
             match mapping.entry(key) {
                 Entry::Occupied(_) => return Err(A::Error::custom("duplicate key")),
                 Entry::Vacant(entry) => entry.insert(entries.next_value_seed(self.child())?),
@@ -180,6 +184,16 @@ impl<'de> Visitor<'de> for Node<'_> {
     /// How the parser hands over a tagged value.
     fn visit_enum<A: EnumAccess<'de>>(self, _: A) -> Result<Value, A::Error> {
         Err(self.budget.refuse(tags_unsupported()))
+    }
+}
+
+/// Whether the map finds a key only by comparing it with every other: a list, a mapping or a
+/// fraction. Each pays for that, or a small file full of them would take seconds.
+fn is_slow_key(key: &Value) -> bool {
+    match key {
+        Value::Sequence(_) | Value::Mapping(_) => true,
+        Value::Number(number) => number.is_f64(),
+        _ => false,
     }
 }
 

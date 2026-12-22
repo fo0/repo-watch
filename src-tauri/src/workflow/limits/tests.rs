@@ -36,6 +36,24 @@ fn a_document_without_aliases_always_fits_the_budget() {
 }
 
 #[test]
+fn many_keys_that_are_slow_to_look_up_end_at_the_budget() {
+    fn keys(count: usize, key: fn(usize) -> String) -> String {
+        (0..count).map(|n| format!("? {}\n", key(n))).collect()
+    }
+    let slow: [fn(usize) -> String; 3] = [
+        |n| format!("{n}.5"),
+        |n| format!("[{n}.5]"),
+        |n| format!("{{{n}.5: }}"),
+    ];
+    for key in slow {
+        assert!(build(&keys(20, key)).is_ok(), "{}", key(0));
+        assert!(build(&keys(3_000, key)).is_err(), "{}", key(0));
+    }
+    assert!(build(&keys(3_000, |n| n.to_string())).is_ok());
+    assert!(build(&keys(3_000, |n| format!("'{n}.5'"))).is_ok());
+}
+
+#[test]
 fn nesting_ends_at_the_same_depth_in_every_form() {
     for (open, close) in [("- ", ""), ("[", "]"), ("? ", "")] {
         let nested = |depth: usize| format!("{}a{}", open.repeat(depth), close.repeat(depth));
