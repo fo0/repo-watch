@@ -110,8 +110,12 @@ fn rejects_unknown_inputs_wrong_types_missing_required_and_invalid_choices() {
             "Eingabe „x“ hat einen nicht unterstützten Typ.",
         ),
         (
-            "on: {workflow_dispatch: {inputs: {x: {type: choice, options: [a, a]}}}}",
-            "Eingabe „x“ braucht mindestens eine Option und keine doppelten.",
+            "on: {workflow_dispatch: {inputs: {x: {type: choice, options: []}}}}",
+            "Eingabe „x“ braucht mindestens eine Option.",
+        ),
+        (
+            "on: {workflow_dispatch: {inputs: {x: {type: number, default: five}}}}",
+            "Eingabe „x“ erwartet eine Zahl.",
         ),
         (
             "on: &a workflow_dispatch",
@@ -178,6 +182,9 @@ fn an_anchor_alias_or_tag_after_a_finished_text_is_still_refused() {
 #[test]
 fn inputs_github_accepts_are_startable() {
     let text = |value: &str| Some(InputValue::String(value.into()));
+    fn number(value: impl Into<serde_json::Value>) -> Option<InputValue> {
+        serde_json::from_value(value.into()).ok()
+    }
     for (settings, default, options) in [
         ("{type: string, required: true, default: ''}", None, vec![]),
         ("{type: string, required: true, default: ' '}", None, vec![]),
@@ -198,6 +205,19 @@ fn inputs_github_accepts_are_startable() {
             "{description: 5, type: string, default: ' '}",
             text(" "),
             vec![],
+        ),
+        ("{type: number, default: '5'}", number(5), vec![]),
+        ("{type: number, default: 007}", number(7), vec![]),
+        ("{type: number, default: ' -1.5 '}", number(-1.5), vec![]),
+        (
+            "{type: choice, options: [a, b], default: c}",
+            None,
+            vec!["a", "b"],
+        ),
+        (
+            "{type: choice, required: true, options: [b, a, b, 1.10, 1.1], default: a}",
+            text("a"),
+            vec!["b", "a", "1.1"],
         ),
     ] {
         let source = format!("on:\n  workflow_dispatch:\n    inputs:\n      x: {settings}\n");

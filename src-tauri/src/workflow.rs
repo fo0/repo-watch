@@ -133,6 +133,18 @@ fn scalar_text(value: &Value) -> Option<String> {
     }
 }
 
+/// A number, also one written as text such as `'5'` or `007`.
+fn number(value: &Value) -> Option<serde_json::Number> {
+    let Value::String(text) = value else {
+        return serde_yaml_ng::from_value(value.clone()).ok();
+    };
+    let text = text.trim();
+    match text.parse::<i64>() {
+        Ok(whole) => Some(whole.into()),
+        Err(_) => serde_json::Number::from_f64(text.parse().ok()?),
+    }
+}
+
 fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
     if inputs.len() > MAX_INPUTS {
         return Err(error(trf!(
@@ -199,7 +211,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
                 ))
             })?,
         };
-        let options = match field(settings, "options") {
+        let mut options = match field(settings, "options") {
             None | Some(Value::Null) => vec![],
             // An empty option is the unset input, which the panel offers by itself.
             Some(Value::Sequence(values)) if input_type == InputType::Choice => values
@@ -221,20 +233,20 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
                 )))
             }
         };
-        if input_type == InputType::Choice
-            && (options.is_empty()
-                || options.iter().collect::<BTreeSet<_>>().len() != options.len())
-        {
+        if input_type == InputType::Choice && options.is_empty() {
             return Err(error(trf!(
-                "Eingabe „{label}“ braucht mindestens eine Option und keine doppelten.",
-                "Input “{label}” needs at least one option and no duplicates."
+                "Eingabe „{label}“ braucht mindestens eine Option.",
+                "Input “{label}” needs at least one option."
             )));
         }
+        let mut offered = BTreeSet::new();
+        options.retain(|option| offered.insert(option.clone()));
         let default = field(settings, "default")
             .filter(|value| !value.is_null())
             .map(|value| {
-                match input_type {
-                    InputType::Choice => scalar_text(value).map(InputValue::String),
+                match (input_type, number(value)) {
+                    (InputType::Choice, _) => scalar_text(value).map(InputValue::String),
+                    (InputType::Number, Some(number)) => Some(InputValue::Number(number)),
                     _ => serde_yaml_ng::from_value(value.clone()).ok(),
                 }
                 .ok_or_else(|| {
@@ -248,6 +260,13 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
             // An empty default leaves the input unset, a required one for the user to fill.
             .filter(|default: &InputValue| {
                 !default.is_empty() || (input_type == InputType::String && !required)
+            })
+            // Nothing is preselected that the list does not offer.
+            .filter(|default| match default {
+                InputValue::String(text) if input_type == InputType::Choice => {
+                    options.contains(text)
+                }
+                _ => true,
             });
         let spec = InputSpec {
             name: name.into(),
