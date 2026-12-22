@@ -2,6 +2,7 @@ import {
   type Activity,
   autoInstallAllowed,
   isIdle,
+  newerVersion,
   validAutoUpdate,
 } from './autoUpdate';
 import { errorMessage } from './format';
@@ -96,22 +97,39 @@ export class Updater implements ScheduledChecks {
     return this.#busy;
   }
 
+  /**
+   * A background check (`silent`) goes on while an update is known: only a
+   * newer release replaces it. The same or an older answer, or a failure,
+   * leaves the offer as it is, an install error included, and the shell keeps
+   * its installer (`keepOffer`). A manual check always shows its own answer.
+   */
   check = async (silent = false) => {
     if (!this.#enabled || this.#busy) return;
+    const known = silent ? this.#info : null;
     this.#phase = 'checking';
-    this.#message = '';
+    if (!known) this.#message = '';
     this.#history.attemptedAt = Date.now();
     try {
-      this.#info = await call('check_update');
+      const found = await call('check_update', { keepOffer: known !== null });
       this.#history.succeededAt = Date.now();
       this.#history.failures = 0;
       this.#checkedAt = Date.now();
+      if (known && !(found && newerVersion(found.version, known.version))) {
+        this.#phase = 'available';
+        return;
+      }
+      this.#info = found;
+      this.#message = '';
       this.#phase = this.#info ? 'available' : 'current';
       // A manual check keeps the manual offer; only a background find installs by itself.
       this.#background = silent;
       if (this.#info && silent) void this.installIfIdle();
     } catch (cause) {
       this.#history.failures += 1;
+      if (known) {
+        this.#phase = 'available';
+        return;
+      }
       this.#info = null;
       this.#phase = 'idle';
       if (!silent) this.#message = errorMessage(cause);
@@ -126,25 +144,16 @@ export class Updater implements ScheduledChecks {
     if (this.#history.attemptedAt === null) void this.check(true);
   };
 
-  /*
-   * Scheduled checks pause while an update is known: its banner stays, an
-   * install error stays readable, and the native side keeps the candidate,
-   * which every check drops first. A manual check still replaces it, and the
-   * updated app looks for anything newer at its next start.
-   */
   checkIfDue = () => {
-    if (!this.#info && checkDue(this.#history, Date.now()))
-      void this.check(true);
+    if (checkDue(this.#history, Date.now())) void this.check(true);
   };
 
   checkIfStale = () => {
-    if (!this.#info && checkDueOnShow(this.#history, Date.now()))
-      void this.check(true);
+    if (checkDueOnShow(this.#history, Date.now())) void this.check(true);
   };
 
   retryIfFailed = () => {
-    if (!this.#info && retryDueOnline(this.#history, Date.now()))
-      void this.check(true);
+    if (retryDueOnline(this.#history, Date.now())) void this.check(true);
   };
 
   /**

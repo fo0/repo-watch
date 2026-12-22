@@ -186,6 +186,33 @@ describe('Updater: automatic install', () => {
     expect(installs()).toHaveLength(1);
   });
 
+  it('installs a newer release found while an older one is known', async () => {
+    const newer = { ...UPDATE, version: '2026.1102.0' };
+    let latest = UPDATE;
+    const answer = ipc.call.getMockImplementation()!;
+    ipc.call.mockImplementation((command) =>
+      command === 'check_update' ? Promise.resolve(latest) : answer(command),
+    );
+    // An attempted version, and one of a manual check, both stay offers.
+    for (const [attempted, silent] of [
+      [VERSION, true],
+      [null, false],
+    ] as const) {
+      ipc.call.mockClear();
+      shell.setting = { enabled: true, attempted };
+      latest = UPDATE;
+      const updater = new Updater(true);
+      await updater.check(silent);
+      await updater.check(true);
+      await updater.installIfIdle();
+      expect(installs()).toHaveLength(0);
+      latest = newer;
+      await updater.check(true);
+      await vi.waitFor(() => expect(installs()).toHaveLength(1));
+      expect(updater.info).toEqual(newer);
+    }
+  });
+
   it('shows a failure like a manual one and does not retry it this session', async () => {
     const updater = new Updater(true);
     shell.install = () => Promise.reject('Download fehlgeschlagen.');

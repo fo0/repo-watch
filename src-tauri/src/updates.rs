@@ -88,6 +88,16 @@ fn newer_than(version: &semver::Version, current: &str) -> Result<bool, String> 
     Ok(*version > current)
 }
 
+/// Whether a check's answer replaces the update that is on offer: only a release at least as
+/// new does. An equal one brings the installer details GitHub lists now.
+pub fn replaces_offer(offered: &str, found: Option<&str>) -> bool {
+    match (stable_version(offered), found.and_then(stable_version)) {
+        (Some(offered), Some(found)) => found >= offered,
+        (None, found) => found.is_some(),
+        (_, None) => false,
+    }
+}
+
 pub fn validate_download_url(url: &str, version: &str) -> bool {
     stable_version(version).is_some()
         && url == format!("https://github.com/fo0/repo-watch/releases/download/v{version}/RepoWatch_{version}_x64-setup.exe")

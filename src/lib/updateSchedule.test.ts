@@ -33,6 +33,7 @@ const history = (patch: Partial<CheckHistory> = {}): CheckHistory => ({
   ...patch,
 });
 const UPDATE = { version: '2026.1207.900', notes: '', date: null };
+const NEWER = { ...UPDATE, version: '2026.1208.700' };
 
 describe('nextCheckAt', () => {
   it('runs a missed startup check after the grace period', () => {
@@ -144,20 +145,60 @@ describe('Updater schedule', () => {
     expect(checks()).toBe(2);
   });
 
-  it('pauses every scheduled check while an update is known', async () => {
+  /** The arguments of the last check. */
+  const lastCheck = () =>
+    ipc.call.mock.calls
+      .filter(([command]) => command === 'check_update')
+      .at(-1);
+
+  it('goes on while an update is known: a newer release replaces it', async () => {
     const updater = new Updater(true);
     ipc.call.mockResolvedValue(UPDATE);
     await updater.check(true);
-    vi.setSystemTime(START + 3 * CHECK_INTERVAL);
+    expect(lastCheck()).toEqual(['check_update', { keepOffer: false }]);
+
+    ipc.call.mockResolvedValue(NEWER);
+    vi.setSystemTime(START + CHECK_INTERVAL);
     updater.checkIfDue();
-    updater.checkIfStale();
-    updater.retryIfFailed();
-    updater.checkAtStartup();
-    expect(checks()).toBe(1);
+    await vi.waitFor(() => expect(updater.info).toEqual(NEWER));
     expect(updater.phase).toBe('available');
-    // A manual check still asks.
-    await updater.check();
+    expect(lastCheck()).toEqual(['check_update', { keepOffer: true }]);
     expect(checks()).toBe(2);
+  });
+
+  it('keeps the offer and its install error on any other answer', async () => {
+    const updater = new Updater(true);
+    ipc.call.mockResolvedValue(null);
+    ipc.call.mockResolvedValueOnce(NEWER);
+    await updater.check();
+    ipc.call.mockRejectedValueOnce('Download fehlgeschlagen.');
+    await updater.install();
+
+    const answers = [
+      () => Promise.resolve({ ...NEWER, notes: 'x' }),
+      () => Promise.resolve(UPDATE),
+      () => Promise.resolve(null),
+      () => Promise.reject('offline'),
+    ];
+    for (const [index, answer] of answers.entries()) {
+      ipc.call.mockImplementationOnce(answer);
+      await updater.check(true);
+      expect(checks()).toBe(index + 2);
+      expect(updater.info).toEqual(NEWER);
+      expect(updater.phase).toBe('available');
+      expect(updater.message).toBe('Download fehlgeschlagen.');
+    }
+    // A newer release starts over without the old error.
+    ipc.call.mockResolvedValueOnce({ ...NEWER, version: '2027.101.0' });
+    await updater.check(true);
+    expect(updater.info?.version).toBe('2027.101.0');
+    expect(updater.message).toBe('');
+    // A manual check shows its own answer.
+    ipc.call.mockResolvedValueOnce(null);
+    await updater.check();
+    expect(lastCheck()).toEqual(['check_update', { keepOffer: false }]);
+    expect(updater.info).toBeNull();
+    expect(updater.phase).toBe('current');
   });
 
   it('sends nothing while an install runs', async () => {

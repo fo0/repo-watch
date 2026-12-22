@@ -74,8 +74,8 @@ describe('IPC contract', () => {
   });
 
   /** Parameter names of one Rust handler as the camelCase keys Tauri reads. */
-  function handlerArgs(command: string): string[] {
-    const source = read('src-tauri/src/desktop.rs');
+  function handlerArgs(command: string, file = 'desktop.rs'): string[] {
+    const source = read(`src-tauri/src/${file}`);
     const params = new RegExp(`async fn ${command}\\(([^)]*)\\)`).exec(
       source,
     )?.[1];
@@ -106,5 +106,12 @@ describe('IPC contract', () => {
       owners: ['o'],
     };
     expect(handlerArgs('set_owner_filter')).toEqual(Object.keys(args));
+  });
+
+  it('passes check_update the arguments its Rust handler names', () => {
+    const args: Commands['check_update']['args'] = { keepOffer: true };
+    expect(handlerArgs('check_update', 'desktop_updates.rs')).toEqual(
+      Object.keys(args),
+    );
   });
 });

@@ -172,10 +172,11 @@
         {#if error}<div class="alert danger" role="alert">
             <Icon name="warning" size={14} /><span>{error}</span>
           </div>{/if}
+        <!-- Off via aria-disabled: a background check keeps focus here. -->
         <button
           class="primary-button"
-          disabled={busy}
-          onclick={install}
+          aria-disabled={busy ? 'true' : undefined}
+          onclick={() => !busy && install()}
           bind:this={installButton}
         >
           {error ? m().common.retry : m().updates.install}

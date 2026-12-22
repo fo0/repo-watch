@@ -79,8 +79,12 @@ export interface Commands {
   autostart_status: { args: undefined; result: StartupStatus };
   set_autostart: { args: { enabled: boolean }; result: StartupStatus };
   open_startup_settings: { args: undefined; result: void };
-  /** `null` when the installed version is current. */
-  check_update: { args: undefined; result: UpdateInfo | null };
+  /**
+   * `null` when the installed version is current. With `keepOffer` the shell
+   * keeps the installer of the known update unless the answer is at least as
+   * new; without it, only this check's answer can be installed.
+   */
+  check_update: { args: { keepOffer: boolean }; result: UpdateInfo | null };
   /**
    * Downloads, verifies and starts the checked update; RepoWatch then exits and
    * restarts. `automatic` installs silently and restarts into the tray; it

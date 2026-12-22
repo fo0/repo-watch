@@ -259,3 +259,18 @@ fn signed_update_dates_are_rfc3339_utc() {
         Some("2026-11-01T09:05:42Z")
     );
 }
+#[test]
+fn only_a_release_at_least_as_new_replaces_the_offer() {
+    let offered = "2026.1101.905";
+    for newer in ["2026.1101.905", "2026.1101.1000", "2027.101.0"] {
+        assert!(replaces_offer(offered, Some(newer)), "{newer}");
+    }
+    for other in [
+        Some("2026.1101.904"),
+        Some("2025.1231.2359"),
+        Some("x"),
+        None,
+    ] {
+        assert!(!replaces_offer(offered, other), "{other:?}");
+    }
+}

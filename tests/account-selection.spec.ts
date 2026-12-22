@@ -143,6 +143,8 @@ async function disconnect(page: Page, title: string) {
     .getByRole('button', { name: 'Trennen', exact: true })
     .click();
 }
+/** All a startup or manual update check passes: no account, no token. */
+const NO_ACCOUNT = { keepOffer: false };
 function updateCalls(page: Page) {
   return readCalls(page, 'check_update');
 }
@@ -185,7 +187,7 @@ test('native startup requires an account choice for workflows while updates need
   await expect(
     page.getByRole('button', { name: 'Nach Updates suchen' }),
   ).toBeEnabled();
-  expect((await updateCalls(page))[0]?.args).toEqual({});
+  expect((await updateCalls(page))[0]?.args).toEqual(NO_ACCOUNT);
 });
 
 test('source-specific settings selection survives restart and pins remain tied to their original credential', async ({
@@ -306,7 +308,7 @@ test('public update results survive account switches without using any account t
     page.getByText('Öffentliches Update', { exact: true }),
   ).toBeVisible();
   expect(await updateCalls(page)).toHaveLength(1);
-  expect((await updateCalls(page))[0]?.args).toEqual({});
+  expect((await updateCalls(page))[0]?.args).toEqual(NO_ACCOUNT);
 });
 
 test('an in-flight public update check remains valid after switching the workflow account', async ({
@@ -330,11 +332,8 @@ test('an in-flight public update check remains valid after switching the workflo
   await expect(
     page.getByText('Öffentliches Update', { exact: true }),
   ).toBeVisible();
-  expect(
-    (await updateCalls(page)).every(
-      (call) => Object.keys(call.args ?? {}).length === 0,
-    ),
-  ).toBe(true);
+  for (const call of await updateCalls(page))
+    expect(call.args).toEqual(NO_ACCOUNT);
 });
 
 test('settings show each connection by login and source, the one in effect checked and tagged', async ({

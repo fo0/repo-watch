@@ -18,7 +18,7 @@ use std::{
 use tauri::{ipc::Channel, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
-/// What the last successful check found; `install_update` installs only this.
+/// The update on offer (`check_update`); `install_update` installs only this.
 #[derive(Clone)]
 enum Candidate {
     Signed(Box<Update>),
@@ -51,6 +51,10 @@ impl UpdateState {
                 )
             })?;
         Ok(Busy(&self.busy))
+    }
+    fn offered(&self) -> Result<Option<String>, String> {
+        let pending = self.pending.lock().map_err(|_| service_unavailable())?;
+        Ok(pending.as_ref().map(Candidate::version))
     }
     fn set(&self, candidate: Option<Candidate>) -> Result<(), String> {
         *self.pending.lock().map_err(|_| service_unavailable())? = candidate;
@@ -109,13 +113,23 @@ fn supported() -> Result<(), String> {
     }
 }
 
+/// Reads the latest release. With `keep_offer` (a background check while the panel offers an
+/// update) the offered installer stays installable unless the answer is at least as new.
 #[tauri::command]
-pub async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, String> {
+pub async fn check_update(
+    app: tauri::AppHandle,
+    keep_offer: bool,
+) -> Result<Option<UpdateInfo>, String> {
     supported()?;
     let state = app.state::<UpdateState>();
     let _busy = state.begin()?;
-    // A failed check never leaves an older candidate installable.
-    state.set(None)?;
+    let offered = if keep_offer {
+        state.offered()?
+    } else {
+        // A failed check never leaves an older candidate installable.
+        state.set(None)?;
+        None
+    };
     let (info, candidate) = match updater_key() {
         Some(key) => check_signed(&app, key).await?,
         None => {
@@ -133,7 +147,10 @@ pub async fn check_update(app: tauri::AppHandle) -> Result<Option<UpdateInfo>, S
             }
         }
     };
-    state.set(candidate)?;
+    let found = info.as_ref().map(|info| info.version.as_str());
+    if offered.is_none_or(|offered| updates::replaces_offer(&offered, found)) {
+        state.set(candidate)?;
+    }
     Ok(info)
 }
 
