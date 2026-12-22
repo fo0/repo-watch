@@ -84,6 +84,7 @@
       ? notice.runId
       : undefined}
   <NoticeBanner
+    key={notice.key}
     text={notice.text}
     tone={notice.tone}
     actionLabel={notice.action?.label ??

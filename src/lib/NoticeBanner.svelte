@@ -5,6 +5,7 @@
   import { m } from './i18n/index.svelte';
 
   let {
+    key,
     text,
     tone,
     actionLabel,
@@ -14,6 +15,8 @@
     paused = false,
     onDismiss,
   }: {
+    /** The notice's key; a failed action finds its own notice again by it. */
+    key: string;
     text: string;
     tone: NoticeTone;
     /** Optional follow-up action, e.g. „Im Verlauf anzeigen“. */
@@ -112,6 +115,7 @@
 
 <div
   class={`alert ${tone} notice-banner`}
+  data-notice={key}
   role={tone === 'danger' ? 'alert' : 'status'}
   use:engagement
 >

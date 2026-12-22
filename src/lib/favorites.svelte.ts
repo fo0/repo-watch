@@ -49,6 +49,11 @@ const enabled = (card: HTMLElement | null, selector = 'button') =>
 const noCardLeft = () =>
   document.querySelector<HTMLElement>('[data-maximize="favorites"]') ??
   landing();
+/** The „Rückgängig“ of an offer, while it is shown. */
+const undoButton = (key: string) =>
+  document.querySelector<HTMLElement>(
+    `[data-notice="${CSS.escape(key)}"] .text-button`,
+  );
 /** The nearest other card in one direction, by its pin id. */
 function sibling(card: HTMLElement, forward: boolean) {
   let next = forward ? card.nextElementSibling : card.previousElementSibling;
@@ -216,7 +221,7 @@ export class Favorites {
     );
     if (existing) {
       panel.showNotice(m().favorites.notices.alreadySaved);
-      return this.#focusCard(existing.id);
+      return this.#focusAfterUndo(key, existing.id);
     }
     // A second try replaces the error of the first one.
     panel.error = '';
@@ -226,14 +231,18 @@ export class Favorites {
       () => panel.showNotice(m().favorites.notices.restored(pin.label)),
       () => this.#offer(key, removed),
     );
-    if (done !== null) await this.#focusCard(pin.id);
+    if (done !== null) await this.#focusAfterUndo(key, pin.id);
   }
 
-  /** Focus left with the undo button goes to the card, else the section. */
-  async #focusCard(pinId: string) {
+  /**
+   * Focus left with the undo button goes back to it when it is offered again
+   * after a failure, else to the card, else the section.
+   */
+  async #focusAfterUndo(key: string, pinId: string) {
     if (!hasDom()) return;
     await tick();
-    if (focusLost()) (enabled(pinCard(pinId)) ?? noCardLeft())?.focus();
+    if (focusLost())
+      (undoButton(key) ?? enabled(pinCard(pinId)) ?? noCardLeft())?.focus();
   }
 
   /**
