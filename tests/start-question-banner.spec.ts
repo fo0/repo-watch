@@ -34,7 +34,7 @@ test('a changed favorite turns its question off; its next start sends the new va
   await expect(questions(page)).toContainText('Es wurde nichts gestartet.');
   await expect(without).toBeDisabled();
   await expect(without).toHaveAccessibleDescription(
-    'Der Favorit wurde inzwischen geändert oder entfernt.',
+    'Favoriten dieses Workflows haben sich inzwischen geändert.',
   );
   await without.click({ force: true });
   expect(await requests(page)).toHaveLength(1);

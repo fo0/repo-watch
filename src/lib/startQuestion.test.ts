@@ -205,7 +205,7 @@ describe('A start that asks to leave inputs out', () => {
       // Still says that nothing was started, but its request holds old values.
       expect(question(), change).toBe(asked);
       expect(asked.action!.off!(), change).toBe(
-        'Der Favorit wurde inzwischen geändert oder entfernt.',
+        'Favoriten dieses Workflows haben sich inzwischen geändert.',
       );
       asked.action!.run();
       await flush();
