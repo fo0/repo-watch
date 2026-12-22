@@ -13,7 +13,7 @@ import { pushSnapshot } from './support/tauriMock';
 const questions = (page: Page) =>
   page.locator('.notice-banner.warning').filter({ hasText: /kennt nicht/ });
 
-test('a changed favorite ends its question; its next start sends the new values', async ({
+test('a changed favorite turns its question off; its next start sends the new values', async ({
   page,
 }) => {
   await openFavorites(page);
@@ -31,11 +31,18 @@ test('a changed favorite ends its question; its next start sends the new values'
     dialog.getByText('„Windows build“ als Favorit gespeichert.'),
   ).toBeVisible();
   await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
-  await expect(questions(page)).toHaveCount(0);
+  await expect(questions(page)).toContainText('Es wurde nichts gestartet.');
+  await expect(without).toBeDisabled();
+  await expect(without).toHaveAccessibleDescription(
+    'Der Favorit wurde inzwischen geändert oder entfernt.',
+  );
+  await without.click({ force: true });
+  expect(await requests(page)).toHaveLength(1);
 
   // Past the favorite's cooldown after its last start.
   await page.clock.runFor(2000);
   await card.locator('.pin-start').click();
+  await expect(without).toBeEnabled();
   await without.click();
   await expect(
     page.getByRole('status').filter({ hasText: 'Mock-Run #9001.' }),

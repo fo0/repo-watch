@@ -65,6 +65,7 @@ export const dispatch: typeof German = {
     notStartedYet: 'Not started yet',
     startWithout: (count: number) =>
       count === 1 ? 'Start without this input' : 'Start without these inputs',
+    favoriteChanged: 'The favorite has been changed or removed since.',
     rejectedNotice: (name: string, message: string) =>
       `${name}: Start rejected. ${message}`,
   },

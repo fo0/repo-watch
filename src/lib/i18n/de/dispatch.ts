@@ -73,6 +73,8 @@ export const dispatch = {
       count === 1
         ? 'Ohne diese Eingabe starten'
         : 'Ohne diese Eingaben starten',
+    /** Why that button is off once the favorite no longer holds what was asked. */
+    favoriteChanged: 'Der Favorit wurde inzwischen geändert oder entfernt.',
     /** Banner text of a rejected start the dialog no longer shows. */
     rejectedNotice: (name: string, message: string) =>
       `${name}: Start abgelehnt. ${message}`,

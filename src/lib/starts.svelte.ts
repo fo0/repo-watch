@@ -2,10 +2,9 @@ import type { Bridge } from './demo';
 import { errorMessage } from './format';
 import { rememberRef } from './lastRefs';
 import { targetKey, validateDispatch } from './model';
-import type { Notice } from './notices.svelte';
 import type { Panel } from './panel.svelte';
 import { startNotice } from './startNotice';
-import { questionStands, startQuestion } from './startQuestion';
+import { sameFavorites, startQuestion } from './startQuestion';
 import {
   startReasons,
   startGate,
@@ -131,10 +130,10 @@ export class Starts {
   }
 
   /**
-   * Drops the questions a new snapshot ends (`questionStands`) and the session
-   * locks of accounts it no longer lists, as the service deletes a
-   * disconnected account's claims (its confirmation warns); a reconnect must
-   * not bring back a lock nothing can release.
+   * Drops session locks and what notices still offer for accounts a snapshot
+   * no longer lists, as the service deletes a disconnected account's claims (its
+   * confirmation warns); a reconnect must not bring back a lock nothing can
+   * release.
    */
   retain(snapshot: Snapshot) {
     const ids = new Set(snapshot.accounts.map((account) => account.id));
@@ -142,8 +141,9 @@ export class Starts {
       ids.has(target.accountId),
     );
     if (kept.length !== this.#session.size) this.#session = new Map(kept);
-    for (const { key, stands } of this.#panel.notices.items)
-      if (stands && !stands(snapshot)) this.#panel.notices.clear(key);
+    for (const { key, accountId, action } of this.#panel.notices.items)
+      if (action && accountId && !ids.has(accountId))
+        this.#panel.notices.clear(key);
   }
 
   /**
@@ -198,7 +198,7 @@ export class Starts {
       );
     const invalid = validateDispatch(panel.snapshot, payload);
     if (invalid) return this.#settle({ error: invalid }, payload, options);
-    const stands = questionStands(panel.snapshot, payload);
+    const same = sameFavorites(panel.snapshot, payload);
     const seq = ++this.#seq;
     this.running = new Map(this.running).set(key, seq);
     panel.error = '';
@@ -236,7 +236,7 @@ export class Starts {
     const refused = 'outcome' in result && result.outcome.state === 'rejected';
     const last = this.settled.get(key)?.seq === seq && !this.running.has(key);
     if (refused && !last) return null;
-    return this.#settle(result, payload, options, stands);
+    return this.#settle(result, payload, options, same);
   }
 
   #connected = (accountId: string) =>
@@ -272,18 +272,20 @@ export class Starts {
     result: StartResult,
     payload: DispatchRequest,
     options: StartOptions,
-    stands?: Notice['stands'],
+    same?: ReturnType<typeof sameFavorites>,
   ): StartResult | null {
     if (options.owner?.()) return result;
     const panel = this.#panel;
     const leaveOut = ('outcome' in result && result.outcome.leftOut) || [];
-    const asks = !!stands && leaveOut.length > 0;
-    // Its favorite changed or its account left while the answer was read.
-    if (asks && !stands(panel.snapshot)) return null;
+    const asks = !!same && leaveOut.length > 0;
+    // Its account left while the answer was read.
+    if (asks && !this.#connected(payload.accountId)) return null;
     panel.notices.show({
       key: targetKey(payload),
       ...startNotice(panel.snapshot, payload, options.label, result),
-      ...(asks && startQuestion(panel, leaveOut, payload, options, stands)),
+      ...(asks && {
+        action: startQuestion(panel, leaveOut, payload, options, same),
+      }),
     });
     return null;
   }

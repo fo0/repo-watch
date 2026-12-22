@@ -5,7 +5,7 @@ import { lastRef } from './lastRefs';
 import { targetKey } from './model';
 import { Panel } from './panel.svelte';
 import { startReasons } from './startReason';
-import type { DispatchOutcome, DispatchRequest, Snapshot } from './types';
+import type { DispatchOutcome, DispatchRequest, Repo, Snapshot } from './types';
 
 const flush = () => new Promise((done) => setTimeout(done, 0));
 const request: DispatchRequest = {
@@ -17,7 +17,7 @@ const request: DispatchRequest = {
   requestId: 'request-a',
 };
 const message =
-  '„develop“ kennt diese Eingabe nicht: Dry run. Es wurde nichts gestartet.';
+  '„develop“ kennt diese Eingabe nicht: „Dry run“. Es wurde nichts gestartet.';
 const accepted: DispatchOutcome = {
   state: 'accepted',
   runId: 9001,
@@ -179,7 +179,7 @@ describe('A start that asks to leave inputs out', () => {
     expect(notice()).toBeUndefined();
   });
 
-  it('goes once its favorite is saved, removed or restored', async () => {
+  it('offers no start once its favorite is saved, removed or restored', async () => {
     const { panel, sent, push } = await setup();
     const pin = panel.snapshot!.pins[0]!;
     const edited = { ...pin, inputs: { ...pin.inputs, version: '2.0.0' } };
@@ -202,13 +202,16 @@ describe('A start that asks to leave inputs out', () => {
       expect(asked.action!.off!(), change).toBeNull();
       sent.length = 0;
       await apply();
-      expect(question(), change).toBeUndefined();
-      // Its request holds the old values: not even a late press sends it.
+      // Still says that nothing was started, but its request holds old values.
+      expect(question(), change).toBe(asked);
+      expect(asked.action!.off!(), change).toBe(
+        'Der Favorit wurde inzwischen geändert oder entfernt.',
+      );
       asked.action!.run();
       await flush();
       expect(sent, change).toEqual([]);
     }
-    expect(question('v0.1.0')).toBeDefined();
+    expect(question('v0.1.0')!.action!.off!()).toBeNull();
   });
 
   it('waits while its favorite is being saved', async () => {
@@ -230,10 +233,10 @@ describe('A start that asks to leave inputs out', () => {
     expect(sent).toHaveLength(1);
     answer();
     await saving;
-    expect(notice()).toBeUndefined();
+    expect(asked.action!.off!()).toContain('inzwischen geändert');
   });
 
-  it('is never asked for a favorite that changed while the answer was read', async () => {
+  it('says that nothing was started also for a favorite that changed meanwhile', async () => {
     const { panel, bridge, notice } = await setup();
     const pin = panel.snapshot!.pins[0]!;
     const read = bridge.snapshot;
@@ -243,7 +246,8 @@ describe('A start that asks to leave inputs out', () => {
     expect(panel.starts.settledFor(pin)?.result).toMatchObject({
       outcome: { leftOut: ['dry_run'] },
     });
-    expect(notice()).toBeUndefined();
+    expect(notice()!.text).toContain('Es wurde nichts gestartet.');
+    expect(notice()!.action!.off!()).toContain('inzwischen geändert');
   });
 
   it('offers no start once its repository left the tray', async () => {
