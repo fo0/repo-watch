@@ -49,8 +49,7 @@ const texts = (panel: Panel) => panel.notices.items.map((item) => item.text);
 describe('Starts and running mutations', () => {
   it('a catch-up after a start never cancels a favorite removal in flight', async () => {
     const deletion = deferred<Snapshot>();
-    let reads = 0;
-    const { panel, bridge } = await setup({
+    const { panel } = await setup({
       deletePin: () => deletion.promise,
       dispatchWorkflow: async () => ({
         state: 'accepted',
@@ -58,18 +57,51 @@ describe('Starts and running mutations', () => {
         message: 'Angenommen.',
       }),
     });
-    const snapshot = bridge.snapshot;
-    bridge.snapshot = () => (reads++, snapshot());
-    const loaded = panel.snapshot!;
-    const removal = panel.favorites.remove(loaded.pins[0]!.id);
+    const removal = panel.favorites.remove(panel.snapshot!.pins[0]!.id);
     await panel.starts.dispatch(other, { label: 'Checks' });
-    const after = { ...loaded, pins: [] };
+    const read = panel.snapshot!;
+    const after = { ...read, pins: [], revision: read.revision! + 1 };
     deletion.resolve(after);
     await removal;
     expect(panel.snapshot).toBe(after);
     expect(texts(panel)).toContain('Favorit „Windows build“ entfernt.');
-    // The removal's own answer is the fresh snapshot: no extra read.
-    expect(reads).toBe(0);
+  });
+
+  it('shows the started run although a change running meanwhile fails', async () => {
+    let refuse!: (cause: unknown) => void;
+    const { panel } = await setup({
+      deletePin: () => new Promise((_, fail) => (refuse = fail)),
+    });
+    const removal = panel.favorites.remove(panel.snapshot!.pins[0]!.id);
+    await panel.starts.dispatch(other, { label: 'Checks' });
+    refuse(new Error('Speichern fehlgeschlagen.'));
+    await removal;
+    expect(panel.snapshot!.runs.map((run) => run.id)).toContain(9001);
+  });
+
+  it('shows the newer claim of a refused release although a change running meanwhile fails', async () => {
+    const newer = { ...claim, claimedAt: '2026-11-01T09:00:00Z' };
+    let refuse!: (cause: unknown) => void;
+    const { panel, bridge, push } = await setup({
+      deletePin: () => new Promise((_, fail) => (refuse = fail)),
+      releaseUncertainStart: async () => {
+        throw new Error('Neuere Startsperre.');
+      },
+    });
+    push({ ...panel.snapshot!, uncertainStarts: [claim] });
+    const base = panel.snapshot!;
+    bridge.refreshSnapshot = async () => ({
+      ...base,
+      uncertainStarts: [newer],
+    });
+    const removal = panel.favorites.remove(base.pins[0]!.id);
+    await expect(panel.starts.release(claim)).rejects.toThrow(
+      'Neuere Startsperre.',
+    );
+    refuse(new Error('Speichern fehlgeschlagen.'));
+    await removal;
+    await flush();
+    expect(panel.starts.claimFor(request)).toEqual(newer);
   });
 
   it('a release never cancels a favorite removal in flight', async () => {

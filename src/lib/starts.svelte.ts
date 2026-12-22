@@ -161,9 +161,8 @@ export class Starts {
       panel.notices.clear(key);
     } catch (cause) {
       // A refusal (e.g. a newer claim) means the snapshot is outdated: show
-      // the current claim, so a retry does not fail the same way. A running
-      // mutation brings a fresh snapshot anyway.
-      if (!panel.mutating) void panel.refresh();
+      // the current claim, so a retry does not fail the same way.
+      void panel.refresh();
       throw cause;
     } finally {
       const rest = new Set(this.releasing);
@@ -244,8 +243,6 @@ export class Starts {
    */
   async #catchUp() {
     const panel = this.#panel;
-    // A running mutation answers with a fresh snapshot of its own.
-    if (panel.mutating) return;
     // An older read in flight has nothing left to report.
     panel.viewEpoch.invalidate();
     panel.refreshing = false;
