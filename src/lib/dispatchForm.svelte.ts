@@ -1,7 +1,7 @@
 import type { DispatchSeed } from './DispatchDialog.svelte';
 import { m } from './i18n/index.svelte';
 import { lastRef } from './lastRefs';
-import { defaultInputs, inputProblem, validateDispatch } from './model';
+import { currentInputs, inputProblem, validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import type { DispatchRequest, DispatchTarget, InputValue, Pin } from './types';
 
@@ -14,7 +14,8 @@ export class DispatchForm {
   repoId = $state('');
   workflowId = $state(0);
   ref = $state('main');
-  inputs = $state<Record<string, InputValue>>({});
+  /** What the favorite stored or the user set; `inputs` adds the defaults. */
+  #values = $state<Record<string, InputValue>>({});
   pinLabel = $state('');
   /** The legacy `Pin.quickStart` the edited favorite had; saved unchanged. */
   #pinQuickStart = false;
@@ -35,6 +36,10 @@ export class DispatchForm {
   );
   workflow = $derived(
     this.workflows.find((workflow) => workflow.id === this.workflowId),
+  );
+  /** What the form shows, sends and saves. */
+  inputs = $derived.by(() =>
+    this.workflow ? currentInputs(this.workflow, this.#values) : {},
   );
   target = $derived<DispatchTarget>({
     accountId: this.repo?.accountId ?? '',
@@ -70,7 +75,7 @@ export class DispatchForm {
     if (pin) {
       this.selectWorkflow(pin.workflowId);
       this.ref = pin.ref;
-      this.inputs = { ...pin.inputs };
+      this.#values = { ...pin.inputs };
       this.pinLabel = pin.label;
       this.#pinQuickStart = pin.quickStart === true;
       this.editingPinId = pin.id;
@@ -85,7 +90,7 @@ export class DispatchForm {
     this.workflowId = value;
     this.editingPinId = null;
     const workflow = this.workflows.find((item) => item.id === value);
-    this.inputs = workflow ? defaultInputs(workflow) : {};
+    this.#values = {};
     // The ref of this workflow's last start here, while the workflow still lists it.
     const last =
       workflow &&
@@ -116,7 +121,7 @@ export class DispatchForm {
     this.ref = value;
   };
   setInput = (name: string, value: InputValue) => {
-    this.inputs = { ...this.inputs, [name]: value };
+    this.#values = { ...this.#values, [name]: value };
   };
   /** The favorite to save: the edited one, or a new copy. */
   pin(asNew: boolean): Pin {

@@ -108,3 +108,21 @@ test('an input with a default cannot be started empty', async ({ page }) => {
   await field.fill('4');
   await expect(start).toBeEnabled();
 });
+
+test('a favorite shows the default of an input its workflow gained since', async ({
+  page,
+}) => {
+  const publish = { name: 'publish', label: 'Veröffentlichen', options: [] };
+  const dialog = await openFavorite(
+    page,
+    [{ ...publish, type: 'boolean', default: true }],
+    {},
+  );
+  await expect(
+    dialog.getByRole('checkbox', { name: 'Veröffentlichen' }),
+  ).toBeChecked();
+  await dialog.getByRole('button', { name: 'Workflow starten' }).click();
+  await expect
+    .poll(() => readCalls(page, 'dispatch_workflow'))
+    .toMatchObject([{ args: { request: { inputs: { publish: true } } } }]);
+});

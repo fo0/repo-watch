@@ -39,6 +39,15 @@ export function defaultInputs(workflow: Workflow): Record<string, InputValue> {
 }
 
 /**
+ * A favorite's stored inputs as the workflow takes them now: an input it
+ * gained since has its default, which the service sends for a missing one.
+ */
+export const currentInputs = (
+  workflow: Workflow,
+  stored: Record<string, InputValue>,
+): Record<string, InputValue> => ({ ...defaultInputs(workflow), ...stored });
+
+/**
  * A default GitHub would fill in for an input left out, so the panel cannot
  * offer „Nicht gesetzt“ for it. An empty text is a value of its own.
  */

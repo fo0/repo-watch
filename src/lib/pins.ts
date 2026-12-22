@@ -19,7 +19,11 @@ export const workflowTarget = (
   ref: repo.defaultBranch,
 });
 
-/** The heart favorite of a workflow: its default inputs on the default branch. */
+/**
+ * The heart favorite of a workflow: its default inputs on the default branch.
+ * An input the workflow gained after the favorite was saved counts as its
+ * default, which the service sends for it.
+ */
 export function findFavorite(
   snapshot: Snapshot | null,
   workflow: Workflow,
@@ -32,9 +36,8 @@ export function findFavorite(
       pin.repoId === workflow.repoId &&
       pin.workflowId === workflow.id &&
       pin.ref === repo?.defaultBranch &&
-      Object.keys(pin.inputs).length === Object.keys(defaults).length &&
-      Object.entries(defaults).every(
-        ([key, value]) => pin.inputs[key] === value,
+      Object.entries(pin.inputs).every(
+        ([key, value]) => defaults[key] === value,
       ),
   );
 }
