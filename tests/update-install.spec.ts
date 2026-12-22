@@ -273,6 +273,25 @@ test('the banner closes for this version and returns for a newer one', async ({
   await expect(page.getByText('Update 2026.1101.1000 verfügbar')).toBeVisible();
 });
 
+test('a key held since before it reached the banner does not close it', async ({
+  page,
+}) => {
+  const banner = page.getByText(`Update ${VERSION} verfügbar`);
+  await expect(banner).toBeVisible();
+  await page.locator('[data-focus-landing]').focus();
+  await page.keyboard.down('Enter');
+  for (const name of ['Hinweis schließen', 'Ansehen']) {
+    await page.getByRole('button', { name, exact: true }).focus();
+    for (let repeat = 0; repeat < 3; repeat++)
+      await page.keyboard.down('Enter');
+  }
+  await page.keyboard.up('Enter');
+  await expect(banner).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Hinweis schließen' }).press('Enter');
+  await expect(banner).toHaveCount(0);
+});
+
 test('a background check keeps the offer and its error; a newer release brings the banner back', async ({
   page,
 }) => {

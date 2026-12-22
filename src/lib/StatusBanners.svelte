@@ -5,7 +5,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
-  import { focusAfterNotice, neighbourNotice } from './focus';
+  import { focusAfterNotice, ignoreHeld, neighbourNotice } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Notice } from './notices.svelte';
   import type { Snapshot } from './types';
@@ -56,12 +56,17 @@
   >
     <Icon name="refresh" size={16} /><span>
       {m().shell.banners.update(update.version)}
-    </span><button class="text-button" onclick={() => onShowUpdate()}>
+    </span><button
+      class="text-button"
+      onclick={() => onShowUpdate()}
+      onkeydown={ignoreHeld}
+    >
       {m().shell.banners.view}
     </button><button
       class="icon-button small"
       aria-label={m().shell.banners.closeHint}
       onclick={(event) => dismissUpdate(event, update.version)}
+      onkeydown={ignoreHeld}
     >
       <Icon name="close" size={13} />
     </button>

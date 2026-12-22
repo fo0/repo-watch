@@ -1,7 +1,12 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
-  import { focusAfterNotice, focusLost, neighbourNotice } from './focus';
+  import {
+    focusAfterNotice,
+    focusLost,
+    ignoreHeld,
+    neighbourNotice,
+  } from './focus';
   import { m } from './i18n/index.svelte';
 
   let {
@@ -104,11 +109,6 @@
       focusAfterNotice(banner ? neighbourNotice(banner) : null);
     }
     onDismiss();
-  }
-  /** A held key that closed another notice neither runs nor closes this one. */
-  function ignoreHeld(event: KeyboardEvent) {
-    if (event.repeat && (event.key === 'Enter' || event.key === ' '))
-      event.preventDefault();
   }
   function act(event: MouseEvent) {
     // The second click of a double-click never runs what moved under it.

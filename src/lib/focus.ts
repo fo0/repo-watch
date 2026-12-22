@@ -41,6 +41,12 @@ export function focusAfterNotice(neighbour: HTMLElement | null) {
   (neighbour?.isConnected ? neighbour : landing())?.focus();
 }
 
+/** For a notice's buttons: a held key that closed another one leaves this alone. */
+export function ignoreHeld(event: KeyboardEvent) {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' '))
+    event.preventDefault();
+}
+
 /** The repository listed after (else before) a repository, by its id. */
 export function neighbourRow(repoId: string) {
   const row = document.querySelector(`[data-repo-id="${CSS.escape(repoId)}"]`);
