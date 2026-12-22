@@ -55,6 +55,7 @@ test.beforeEach(async ({ page }) => {
       return async (cmd, args) => {
         if (cmd === 'snapshot' || cmd === 'refresh_snapshot')
           return structuredClone(snapshot);
+        if (cmd === 'auto_update') return { enabled: true, attempted: null };
         if (cmd === 'check_update') {
           if (state.checkDelay)
             await new Promise((resolve) =>
