@@ -250,6 +250,24 @@ describe('A start that asks to leave inputs out', () => {
     expect(notice()!.action!.off!()).toContain('inzwischen geändert');
   });
 
+  it('names the owner where a fork is called like its original', async () => {
+    const { panel, bridge, notice } = await setup();
+    const snapshot = panel.snapshot!;
+    const repo = snapshot.repos.find((item) => item.id === request.repoId)!;
+    const fork = { ...repo, id: 'fork', owner: 'someone-else' };
+    const named = async (other: Repo) => {
+      const repos = [...snapshot.repos, other];
+      bridge.snapshot = async () => ({ ...snapshot, repos });
+      await panel.starts.dispatch(request, { label: 'A' });
+      return notice()!.text;
+    };
+    expect(await named(fork)).toBe(`demo-dev/launch-kit-demo · A: ${message}`);
+    // Another account's repositories are never listed next to it.
+    expect(await named({ ...fork, accountId: 'demo-work' })).toBe(
+      `launch-kit-demo · A: ${message}`,
+    );
+  });
+
   it('offers no start once its repository left the tray', async () => {
     const { panel, sent, push, notice } = await setup();
     await panel.starts.dispatch(request, { label: 'A' });

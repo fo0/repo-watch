@@ -1,4 +1,5 @@
 import { m } from './i18n/index.svelte';
+import { fullRepo } from './model';
 import type { Notice } from './notices.svelte';
 import type { StartResult } from './starts.svelte';
 import type { DispatchTarget, Snapshot } from './types';
@@ -23,7 +24,16 @@ export function startNotice(
   const { state, message, runId, leftOut } = result.outcome;
   if (leftOut?.length) {
     const repo = snapshot?.repos.find((item) => item.id === repoId);
-    const start = repo ? `${repo.name} · ${name}` : name;
+    // A fork is called like its original.
+    const twin = snapshot?.repos.some(
+      (item) =>
+        item.id !== repoId &&
+        item.accountId === accountId &&
+        item.name === repo?.name,
+    );
+    const start = repo
+      ? `${twin ? fullRepo(repo) : repo.name} · ${name}`
+      : name;
     return { text: `${start}: ${message}`, tone: 'warning', accountId };
   }
   const refused = state === 'rejected';
