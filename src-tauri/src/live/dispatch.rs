@@ -13,18 +13,22 @@ fn declares<'a>(workflow: &'a ParsedWorkflow, name: &str) -> Option<&'a InputSpe
     workflow.inputs.iter().find(|input| input.name == name)
 }
 
-/// Whether an input still holds the default its file on the default branch declares. The
-/// panel knows only that file's inputs: one the chosen ref does not declare is then left out
-/// of its start, while a value the user set stays refused. JSON from the panel has no `3.0`.
-fn holds_default(workflow: &ParsedWorkflow, name: &str, value: &InputValue) -> bool {
-    match (
-        declares(workflow, name).and_then(|input| input.default.as_ref()),
-        value,
-    ) {
+/// Whether an input is as the panel first showed it: with the default its file on the default
+/// branch declares, else blank or unticked. The panel knows only that file's inputs: one the
+/// chosen ref does not declare is then left out of its start, while a value the user set stays
+/// refused. JSON from the panel has no `3.0`.
+fn untouched(workflow: &ParsedWorkflow, name: &str, value: &InputValue) -> bool {
+    let Some(input) = declares(workflow, name) else {
+        return false;
+    };
+    match (&input.default, value) {
         (Some(InputValue::Number(default)), InputValue::Number(value)) => {
             default.as_f64() == value.as_f64()
         }
-        (default, value) => default == Some(value),
+        (Some(default), value) => default == value,
+        (None, InputValue::Boolean(ticked)) => input.r#type == InputType::Boolean && !ticked,
+        (None, InputValue::String(text)) => text.is_empty(),
+        (None, InputValue::Number(_)) => false,
     }
 }
 
@@ -146,7 +150,7 @@ impl<T: Transport> LiveStore<T> {
             }
             let mut supplied = request.inputs.clone();
             supplied.retain(|name, value| {
-                declares(&actual, name).is_some() || !holds_default(&default, name, value)
+                declares(&actual, name).is_some() || !untouched(&default, name, value)
             });
             let inputs = validate_inputs(&actual.inputs, &supplied).map_err(|e| e.to_string())?;
             let api = ApiRequest::workflow_dispatch(

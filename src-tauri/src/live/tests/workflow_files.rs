@@ -31,7 +31,7 @@ fn a_start_leaves_unset_optional_inputs_out() {
 fn start_on_an_older_ref(name: &str, inputs: &[(&str, Value)]) -> (Harness, DispatchOutcome) {
     let mut remote = Remote::new();
     remote.workflow_source = Some(
-        "on:\n  workflow_dispatch:\n    inputs:\n      version: {type: string, default: '1'}\n      publish: {type: boolean, default: true}\n      retries: {type: number, default: 3.0}\n      note: {type: string}\n",
+        "on:\n  workflow_dispatch:\n    inputs:\n      version: {type: string, default: '1'}\n      publish: {type: boolean, default: true}\n      retries: {type: number, default: 3.0}\n      note: {type: string}\n      force: {type: boolean}\n",
     );
     remote.ref_sources.insert(
         "v1".into(),
@@ -55,13 +55,16 @@ fn start_on_an_older_ref(name: &str, inputs: &[(&str, Value)]) -> (Harness, Disp
 }
 
 #[test]
-fn an_input_an_older_ref_does_not_declare_is_left_out_while_it_holds_its_default() {
+fn an_input_an_older_ref_does_not_declare_is_left_out_while_untouched() {
     let (h, outcome) = start_on_an_older_ref(
         "older-ref",
         &[
             ("version", "1".into()),
             ("publish", true.into()),
             ("retries", 3.into()),
+            // Without a declared default the panel shows a blank or an unticked field.
+            ("note", "".into()),
+            ("force", false.into()),
         ],
     );
     assert_eq!(
@@ -83,9 +86,10 @@ fn a_changed_input_an_older_ref_does_not_declare_still_rejects_the_start() {
         ("publish", Value::from(false)),
         ("publish", "true".into()),
         ("retries", 4.into()),
-        // Declared without a default, or not at all: nothing says the user left it alone.
-        ("note", "".into()),
-        ("gone", true.into()),
+        ("note", "text".into()),
+        ("force", true.into()),
+        // The default branch does not declare it either.
+        ("gone", "".into()),
     ] {
         let (h, outcome) = start_on_an_older_ref("older-ref-changed", &[(name, value)]);
         assert_eq!(outcome.state, DispatchState::Rejected, "{name}");
