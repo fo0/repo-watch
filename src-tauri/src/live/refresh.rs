@@ -4,8 +4,7 @@ use super::{
     catalog::{
         account_repos, list_all, list_values, merge_catalog, offered_refs, RefListing, REF_PAGES,
     },
-    empty_snapshot,
-    health::{Failure, Health},
+    health::Failure,
     number, text,
     transport::OAuthClient,
     LiveStore, Schedule,
@@ -194,8 +193,7 @@ impl<T: Transport> LiveStore<T> {
     /// marks its account stale (`Health`), and the snapshot's `stale` sums the accounts up.
     pub fn refresh(&mut self) -> Snapshot {
         if self.data.accounts.is_empty() {
-            self.data = empty_snapshot();
-            self.health = Health::default();
+            self.summarize();
             return self.snapshot();
         }
         let now = (self.clock)();

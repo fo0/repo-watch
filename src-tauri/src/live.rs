@@ -275,9 +275,7 @@ impl<T: Transport> LiveStore<T> {
             failure_log: crate::app_log::FailureLog::default(),
             health,
         };
-        if !store.data.accounts.is_empty() {
-            store.summarize();
-        }
+        store.summarize();
         Ok(store)
     }
     /// A denied repository's open runs are frozen at their last known state; they leave the

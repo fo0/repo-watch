@@ -289,6 +289,8 @@ impl<T: Transport> LiveStore<T> {
         self.browsed.retain(|id| ids.contains(id));
         self.tracked
             .retain(|_, tracker| tracker.account_id != account);
+        // Its warning and stale mark go with it.
+        self.summarize();
         Ok(self.snapshot())
     }
 }

@@ -227,3 +227,44 @@ fn a_disconnected_account_leaves_no_state_behind() {
     assert!(snapshot.account_states.is_empty());
     assert!(!h.live.health.stale("github-1"));
 }
+
+#[test]
+fn disconnecting_a_failing_account_takes_its_warning_along() {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-2".into(), vec![2]);
+    remote.repos.insert("github-3".into(), vec![3]);
+    let accounts = ["github-1", "github-2", "github-3"];
+    let mut h = Harness::new("health-disconnect", remote, &accounts);
+    h.load(&["github-1:1", "github-2:2", "github-3:3"]);
+    h.remote().account_status.insert("github-2".into(), 401);
+    h.remote().account_status.insert("github-3".into(), 502);
+    advance(60);
+    let snapshot = h.live.refresh();
+    assert_eq!(snapshot.connectivity, Connectivity::Forbidden);
+    assert_eq!(
+        snapshot.message.as_deref(),
+        Some("Letzter Stand · Zugang von fixture-github-2 abgelaufen oder widerrufen – verbinde das Konto neu. (+1 weitere)")
+    );
+    // The summary now stands for the remaining accounts only.
+    h.remote().requests.clear();
+    let snapshot = h.live.disconnect("github-2").unwrap();
+    assert!(snapshot.stale);
+    assert_eq!(snapshot.connectivity, Connectivity::Offline);
+    assert_eq!(
+        snapshot.message.as_deref(),
+        Some("Letzter Stand · GitHub-Fehler 502 bei fixture-github-3.")
+    );
+    let snapshot = h.live.disconnect("github-3").unwrap();
+    assert!(!snapshot.stale);
+    assert_eq!(snapshot.connectivity, Connectivity::Online);
+    assert_eq!(snapshot.message, None);
+    assert!(h.remote().requests.is_empty(), "no refresh needed");
+    // The last account leaves the invitation to connect one.
+    h.remote().account_status.insert("github-1".into(), 401);
+    advance(60);
+    assert!(h.live.refresh().stale);
+    let snapshot = h.live.disconnect("github-1").unwrap();
+    assert!(!snapshot.stale);
+    assert_eq!(snapshot.connectivity, Connectivity::Online);
+    assert_eq!(snapshot.message, empty_snapshot().message);
+}

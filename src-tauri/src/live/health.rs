@@ -1,6 +1,9 @@
 //! Freshness and catalog completeness per account, sent as `Snapshot.accountStates`, and
 //! their summary over all accounts in the snapshot.
-use super::{browser_setup_notice, refresh::more_count, unchecked_notice, with_notice, LiveStore};
+use super::{
+    browser_setup_notice, empty_snapshot, refresh::more_count, unchecked_notice, with_notice,
+    LiveStore,
+};
 use crate::{
     browser_auth,
     github::Transport,
@@ -129,8 +132,13 @@ impl<T: Transport> LiveStore<T> {
     /// Sums the account states up in the snapshot: stale while any account is, with the most
     /// serious connection state and a message naming what fails. Its time is the oldest
     /// account's, so it never claims a refresh some account did not get; while one was never
-    /// current, it stays as it is.
+    /// current, it stays as it is. Without an account nothing remains.
     pub(super) fn summarize(&mut self) {
+        if self.data.accounts.is_empty() {
+            self.data = empty_snapshot();
+            self.health = Health::default();
+            return;
+        }
         let accounts = &self.data.accounts;
         let failures: Vec<_> = self.health.failures(accounts).collect();
         // An account that needs reconnecting is the most actionable headline.
