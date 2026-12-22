@@ -169,7 +169,8 @@ impl Health {
             self.truncated.remove(account);
         }
     }
-    /// The account carries a notice until it is connected again or removed.
+    /// The account carries a notice until it is connected again or removed, at most for this
+    /// session.
     pub(super) fn left_over(&mut self, account: &str, leftover: Leftover) {
         self.leftovers.insert(account.to_owned(), leftover);
     }

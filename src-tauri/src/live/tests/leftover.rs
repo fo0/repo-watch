@@ -1,4 +1,5 @@
-//! An access the vault keeps although its sign-in was cancelled: named until it is settled.
+//! An access the vault keeps although its sign-in was cancelled: named until it is settled, in
+//! the session that left it.
 use super::connect::{cancelled_while_loading, stranded, ROLLBACK_FAILED};
 use super::harness::*;
 use crate::i18n::{with_locale, Locale};

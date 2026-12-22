@@ -146,7 +146,8 @@ impl LiveStore<HttpTransport> {
 }
 
 /// What a cancelled sign-in left in the vault because it refused the undo. The access stays
-/// there until the account is disconnected or connected again, and the panel says so until then.
+/// there until the account is disconnected or connected again. The panel says so until then,
+/// but no longer than this session: it is not stored, and a restart only lists the account.
 #[derive(Clone, Copy, Debug)]
 pub(super) enum Leftover {
     /// The cancelled access took the place of the account's earlier one.
@@ -273,8 +274,9 @@ impl<T: Transport> LiveStore<T> {
             }
         }
     }
-    /// Names an access the vault would not give up in every snapshot from now on. The panel
-    /// drops the answer of a cancelled sign-in, so the worker's next tick brings it the notice.
+    /// Names an access the vault would not give up in every further snapshot of this session.
+    /// The panel drops the answer of a cancelled sign-in, so the worker's next tick brings it
+    /// the notice.
     fn left_over(&mut self, account: Account, leftover: Leftover) {
         self.health.left_over(&account.id, leftover);
         if !self.data.accounts.iter().any(|a| a.id == account.id) {
