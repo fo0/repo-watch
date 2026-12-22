@@ -4,7 +4,7 @@ import { tick } from 'svelte';
 import type { NoticeTone } from './StatusBanners.svelte';
 import type { Bridge } from './demo';
 import { UNDO_TIMEOUT } from './favorites.svelte';
-import { focusLost, hasDom, landing } from './focus';
+import { focusLost, hasDom, landing, neighbourRow, rowToggle } from './focus';
 import { errorMessage } from './format';
 import { hiddenKey } from './hiddenRepos';
 import { m } from './i18n/index.svelte';
@@ -20,21 +20,6 @@ type ActionPort = Pick<
 /** The notice of one hidden repository and its „Rückgängig“. */
 const hideNotice = (accountId: string, repoId: string) =>
   `hide:${hiddenKey(accountId, repoId)}`;
-/** The toggle of the row after (else before) a repository's row, by its id. */
-function neighbourRow(repoId: string) {
-  const row = document.querySelector(`[data-repo-id="${CSS.escape(repoId)}"]`);
-  return (
-    [row?.nextElementSibling, row?.previousElementSibling]
-      .map((item) => item?.getAttribute('data-repo-id'))
-      .find(Boolean) ?? null
-  );
-}
-const rowToggle = (repoId: string | null) =>
-  repoId
-    ? document.querySelector<HTMLElement>(
-        `[data-repo-id="${CSS.escape(repoId)}"] .repository-toggle`,
-      )
-    : null;
 
 /** The panel state these actions read and change. */
 export interface ActionHost {

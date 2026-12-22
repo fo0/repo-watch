@@ -47,3 +47,25 @@ it('shows the repository of a restored favorite again', async () => {
   expect(restored.pins.at(-1)).toEqual(pin);
   expect(shown(restored)).toBe(true);
 });
+
+it('drops a repository only the removed favorite kept at once', async () => {
+  const bridge = createDemoBridge(undefined, 0);
+  const first = (await bridge.snapshot()).pins[0]!;
+  const target = { accountId: 'demo-work', repoId: 'demo-extra' };
+  const pin = { ...first, ...target, id: 'x', workflowId: 401, inputs: {} };
+  const shown = (snapshot: Snapshot) =>
+    snapshot.repos.find((repo) => repo.id === 'demo-extra')!.selected;
+  await bridge.savePin(pin);
+  await bridge.savePin({ ...pin, id: 'y' });
+  expect(shown(await bridge.deletePin('x'))).toBe(true);
+  expect(shown(await bridge.deletePin('y'))).toBe(false);
+  expect(shown(await bridge.savePin(pin))).toBe(true);
+  expect(shown(await bridge.deletePin('x'))).toBe(false);
+  // One opened from the search stays for the session, until it is hidden.
+  await bridge.openRepository('demo-extra');
+  await bridge.savePin(pin);
+  expect(shown(await bridge.deletePin('x'))).toBe(true);
+  await bridge.savePin(pin);
+  await bridge.setRepoHidden('demo-work', 'demo-extra', true);
+  expect(shown(await bridge.deletePin('x'))).toBe(false);
+});

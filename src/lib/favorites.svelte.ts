@@ -1,6 +1,6 @@
 import { tick } from 'svelte';
 import type { Bridge } from './demo';
-import { focusLost, hasDom, landing } from './focus';
+import { focusLost, hasDom, landing, neighbourRow, rowToggle } from './focus';
 import { errorMessage } from './format';
 import { m } from './i18n/index.svelte';
 import { validateDispatch } from './model';
@@ -113,13 +113,18 @@ export class Favorites {
 
   /**
    * Removes at once and offers „Rückgängig“ for a few seconds. Focus on the
-   * removed card moves to the next card, else to the favorites section.
+   * removed card moves to the next card, else to the favorites section; on the
+   * heart of a repository that leaves with it, to the next repository.
    */
   remove = async (pinId: string) => {
     const pin = this.#panel.snapshot?.pins.find((item) => item.id === pinId);
     const card = hasDom() ? pinCard(pinId) : null;
-    const owned = !!card && card.contains(document.activeElement);
-    const neighbours = owned ? [sibling(card, true), sibling(card, false)] : [];
+    const active = hasDom() ? document.activeElement : null;
+    const owned = !!card?.contains(active);
+    const row = active?.closest('[data-repo-id]')?.getAttribute('data-repo-id');
+    const nextRow = row ? neighbourRow(row) : null;
+    const neighbours =
+      card && owned ? [sibling(card, true), sibling(card, false)] : [];
     const done = await this.#change(
       () => this.#bridge.deletePin(pinId),
       () =>
@@ -127,9 +132,10 @@ export class Favorites {
           ? this.#offerUndo(pin)
           : this.#panel.showNotice(m().favorites.notices.removed),
     );
-    if (!owned || done === null) return;
+    if (!(owned || row) || done === null) return;
     await tick();
     if (!focusLost()) return;
+    if (row) return (rowToggle(nextRow) ?? landing())?.focus();
     if (this.#panel.snapshot?.pins.some((item) => item.id === pinId))
       return enabled(pinCard(pinId), '[data-pin-remove]')?.focus();
     for (const id of neighbours) {

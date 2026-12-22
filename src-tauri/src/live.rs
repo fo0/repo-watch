@@ -378,7 +378,8 @@ impl<T: Transport> LiveStore<T> {
             self.data.message = Some(with_notice(self.data.message.take(), cache_notice()));
         }
     }
-    /// Pins have their own cache table, so saving or deleting one never rewrites the snapshot.
+    /// Pins have their own cache table: saving or deleting one rewrites the snapshot only when
+    /// that changes the selection.
     pub fn save_pin(&mut self, pin: Pin) -> Result<Snapshot, String> {
         validate_pin_fields(&pin)?;
         check_pin_room(&self.data.pins, &pin.id)?;
@@ -429,13 +430,19 @@ impl<T: Transport> LiveStore<T> {
         }
         Ok(self.snapshot())
     }
+    /// A repository only this favorite kept leaves the selection at once, and what failed for
+    /// it goes along. Its workflows stay known, which „Rückgängig“ (`save_pin`) needs.
     pub fn delete_pin(&mut self, id: String) -> Result<Snapshot, String> {
-        if let Some(pin) = self.data.pins.iter().find(|p| p.id == id) {
-            self.cache
-                .delete_pin(&pin.account_id, &id)
-                .map_err(|_| pin_delete_failed())?;
+        let Some(index) = self.data.pins.iter().position(|p| p.id == id) else {
+            return Ok(self.snapshot());
+        };
+        self.cache
+            .delete_pin(&self.data.pins[index].account_id, &id)
+            .map_err(|_| pin_delete_failed())?;
+        let removed = self.data.pins.remove(index);
+        if !self.data.pins.iter().any(|p| p.repo_id == removed.repo_id) {
+            self.reselect();
         }
-        self.data.pins.retain(|p| p.id != id);
         Ok(self.snapshot())
     }
 }

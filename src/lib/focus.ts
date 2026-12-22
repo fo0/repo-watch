@@ -38,6 +38,23 @@ export function focusAfterNotice(neighbour: HTMLElement | null) {
   (neighbour?.isConnected ? neighbour : landing())?.focus();
 }
 
+/** The repository listed after (else before) a repository, by its id. */
+export function neighbourRow(repoId: string) {
+  const row = document.querySelector(`[data-repo-id="${CSS.escape(repoId)}"]`);
+  return (
+    [row?.nextElementSibling, row?.previousElementSibling]
+      .map((item) => item?.getAttribute('data-repo-id'))
+      .find(Boolean) ?? null
+  );
+}
+/** The toggle of a repository's row. */
+export const rowToggle = (repoId: string | null) =>
+  repoId
+    ? document.querySelector<HTMLElement>(
+        `[data-repo-id="${CSS.escape(repoId)}"] .repository-toggle`,
+      )
+    : null;
+
 /** Focus moves only in the panel; the unit tests run without a DOM. */
 export const hasDom = () => typeof document !== 'undefined';
 

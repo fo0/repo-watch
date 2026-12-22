@@ -94,6 +94,43 @@ test('the heart removes a renamed favorite with undo, and the removal is final a
   await expect(pinned.locator('.pin-row')).toHaveCount(0);
 });
 
+test('a repository only its favorite kept leaves with it and comes back with „Rückgängig“', async ({
+  page,
+}) => {
+  // The least recently pushed repository of its account, outside the 10 shown.
+  await page.addInitScript(() => {
+    const pin = {
+      id: 'extra',
+      label: 'Sandbox check',
+      accountId: 'demo-work',
+      repoId: 'demo-extra',
+      workflowId: 401,
+      ref: 'main',
+      inputs: {},
+      quickStart: false,
+    };
+    localStorage.setItem(
+      'repowatch.demo.preferences.v1',
+      JSON.stringify({ pins: [pin] }),
+    );
+  });
+  await page.reload();
+  await openPage(page, 'repos');
+  const row = page.locator('[data-repo-id="demo-extra"]');
+  await row.locator('.repository-toggle').click();
+  const heart = row.getByRole('button', {
+    name: 'Sandbox check aus Favoriten entfernen',
+  });
+  await heart.focus();
+  await page.keyboard.press('Enter');
+  await expect(row).toHaveCount(0);
+  // Focus goes on to the next row, never to <body>.
+  await expect(page.locator('.repository-toggle:focus')).toHaveCount(1);
+  const notice = page.getByRole('status').filter(removed('Sandbox check'));
+  await notice.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(heart).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('keyboard removal moves focus to the next favorite, „Rückgängig“ to the restored row', async ({
   page,
 }) => {
