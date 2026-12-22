@@ -130,3 +130,69 @@ fn an_account_github_never_answered_is_read_soon_once_its_failing_repositories_a
     assert!(!snapshot.stale, "{:?}", snapshot.message);
     assert_eq!(live.worker_wait(), 3600);
 }
+
+#[test]
+fn an_unread_workflow_file_is_read_again_within_a_minute_and_nothing_else_is() {
+    let mut h = loaded("retry-file", 3);
+    assert_eq!(h.live.worker_wait(), 1800);
+    // The file of the first repository fails, whose metadata alone is due.
+    h.remote().file_status.insert("build.yml", 500);
+    h.live.schedule.metadata_now("github-1:1");
+    let read = |h: &mut Harness, refresh: fn(&mut LiveStore<Fake>) -> Snapshot| {
+        h.remote().requests.clear();
+        let snapshot = refresh(&mut h.live);
+        assert!(!snapshot.stale, "{:?}", snapshot.message);
+        let remote = h.remote();
+        for number in [2, 3] {
+            let file = format!("/fixture-{number}/contents/");
+            assert_eq!(remote.count("github-1", &file), 0);
+        }
+        remote.count("github-1", "/fixture-1/contents/")
+    };
+    assert_eq!(read(&mut h, LiveStore::refresh), 1);
+    // However long it fails, the idle repositories and the listing keep their interval.
+    for _ in 0..3 {
+        assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+        advance(RETRY_SECONDS);
+        assert_eq!(read(&mut h, LiveStore::refresh), 1);
+        for idle in [
+            "/actions/runs?",
+            "/user/repos",
+            "/fixture-2/",
+            "/fixture-3/",
+        ] {
+            assert_eq!(h.remote().count("github-1", idle), 0, "{idle}");
+        }
+    }
+    // F5 reads it at once.
+    advance(10);
+    assert_eq!(read(&mut h, LiveStore::refresh_now), 1);
+    // Read again, the interval is back, also for F5.
+    h.remote().file_status.clear();
+    assert_eq!(read(&mut h, LiveStore::refresh_now), 1);
+    assert_eq!(h.live.worker_wait(), 1800);
+    assert_eq!(read(&mut h, LiveStore::refresh_now), 0);
+}
+
+#[test]
+fn no_retry_waits_for_a_workflow_file_nothing_would_read() {
+    let unread = |name: &str| {
+        let mut h = loaded(name, 1);
+        h.remote().file_status.insert("build.yml", 500);
+        h.live.schedule.metadata_now("github-1:1");
+        h.live.refresh();
+        assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+        h
+    };
+    let mut h = unread("retry-file-hidden");
+    hide(&mut h.live, 1);
+    assert_eq!(h.live.worker_wait(), 1800);
+    for (name, status) in [("retry-file-denied", 403), ("retry-file-revoked", 401)] {
+        let mut h = unread(name);
+        h.remote().runs_status.insert(1, status);
+        h.remote().file_status.clear();
+        h.live.poll_at.clear();
+        h.live.refresh();
+        assert_eq!(h.live.worker_wait(), 1800, "{name}");
+    }
+}

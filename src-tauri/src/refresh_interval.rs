@@ -55,8 +55,8 @@ pub fn poll_seconds(open_run: bool, refresh: u64) -> u64 {
 }
 
 /// How long the desktop worker waits before its next refresh: like an idle repository, or
-/// like one with an open run; `retry` (an account failed in a way that may pass by itself)
-/// never waits out a longer interval.
+/// like one with an open run; `retry` (a read failed in a way that may pass by itself) never
+/// waits out a longer interval.
 pub fn worker_seconds(open_run: bool, retry: bool, refresh: u64) -> u64 {
     let wait = poll_seconds(open_run, refresh);
     if retry {

@@ -1,6 +1,10 @@
 //! How soon the desktop worker refreshes again.
 use super::LiveStore;
-use crate::{github::Transport, models::Permission, refresh_interval::worker_seconds};
+use crate::{
+    github::Transport,
+    models::{Connectivity, Permission},
+    refresh_interval::worker_seconds,
+};
 
 impl<T: Transport> LiveStore<T> {
     /// Whether the panel shows an open run (queued, running, waiting; not stuck), or a started
@@ -24,8 +28,19 @@ impl<T: Transport> LiveStore<T> {
             })
         })
     }
+    /// Whether the next metadata read of a repository may bring a workflow file GitHub did not
+    /// give yet. It fails no account, so `Health::retry` does not know of it.
+    fn awaits_file(&self) -> bool {
+        self.data.repos.iter().any(|repo| {
+            self.schedule.metadata_partial(&repo.id)
+                && repo.selected
+                && repo.permission != Permission::Denied
+                && self.health.connectivity(&repo.account_id) != Connectivity::Forbidden
+        })
+    }
     /// Seconds the desktop worker waits before its next refresh, read after every refresh and
-    /// command; none when a repository just moved up into the selection.
+    /// command; none when a repository just moved up into the selection. Coming back early
+    /// reads only what is due: an idle repository keeps its interval.
     pub fn worker_wait(&self) -> u64 {
         if self.wake {
             return 0;
@@ -34,7 +49,7 @@ impl<T: Transport> LiveStore<T> {
         // account does.
         worker_seconds(
             self.has_open_run(),
-            self.health.retry(),
+            self.health.retry() || self.awaits_file(),
             self.refresh_seconds,
         )
     }

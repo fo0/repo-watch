@@ -153,7 +153,7 @@ impl Health {
     pub(super) fn updated_at(&self, account: &str) -> Option<&str> {
         self.updated.get(account).map(String::as_str)
     }
-    fn connectivity(&self, account: &str) -> Connectivity {
+    pub(super) fn connectivity(&self, account: &str) -> Connectivity {
         match self.failing.get(account) {
             None => Connectivity::Online,
             // An unauthorized answer outweighs every other failure.

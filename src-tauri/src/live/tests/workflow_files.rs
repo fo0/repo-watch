@@ -372,7 +372,7 @@ fn one_file_that_keeps_failing_takes_nothing_else_of_its_account_down() {
         assert_eq!(startable(&snapshot), startable(&loaded));
         let later = |workflow: &Workflow| workflow.refs.iter().any(|name| name == "later");
         assert!(snapshot.workflows.iter().all(later));
-        assert_eq!(h.live.worker_wait(), 1800);
+        assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
         advance(RETRY_SECONDS);
     }
     // The other workflow starts meanwhile.

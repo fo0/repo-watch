@@ -404,8 +404,8 @@ impl<T: Transport> LiveStore<T> {
         self.persist();
     }
     /// The explicit refresh (F5, the refresh button): every repository polls its runs now,
-    /// also an idle one inside its refresh interval, and a repository listing or metadata that
-    /// could not be read is read again. Everything else keeps its timers.
+    /// also an idle one inside its refresh interval, and a repository listing, metadata or a
+    /// workflow file that could not be read is read again. Everything else keeps its timers.
     pub fn refresh_now(&mut self) -> Snapshot {
         self.poll_at.clear();
         self.schedule.retry_failed();
