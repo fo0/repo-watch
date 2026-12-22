@@ -27,6 +27,77 @@ fn a_start_leaves_unset_optional_inputs_out() {
     assert_eq!(h.remote().bodies[0]["inputs"], serde_json::json!({}));
 }
 
+/// The panel sends the default branch's inputs for every ref; `v1` declares only `version`.
+fn start_on_an_older_ref(name: &str, inputs: &[(&str, Value)]) -> (Harness, DispatchOutcome) {
+    let mut remote = Remote::new();
+    remote.workflow_source = Some(
+        "on:\n  workflow_dispatch:\n    inputs:\n      version: {type: string, default: '1'}\n      publish: {type: boolean, default: true}\n      retries: {type: number, default: 3.0}\n      note: {type: string}\n",
+    );
+    remote.ref_sources.insert(
+        "v1".into(),
+        "on:\n  workflow_dispatch:\n    inputs:\n      version: {type: string, default: '0'}\n",
+    );
+    remote.dispatches.push_back(confirmation(1, 77));
+    let mut h = Harness::new(name, remote, &["github-1"]);
+    h.load(&["github-1:1"]);
+    let mut start = request("start-1", "v1");
+    start.inputs = inputs
+        .iter()
+        .map(|(name, value)| {
+            (
+                name.to_string(),
+                serde_json::from_value(value.clone()).unwrap(),
+            )
+        })
+        .collect();
+    let outcome = h.live.dispatch(start);
+    (h, outcome)
+}
+
+#[test]
+fn an_input_an_older_ref_does_not_declare_is_left_out_while_it_holds_its_default() {
+    let (h, outcome) = start_on_an_older_ref(
+        "older-ref",
+        &[
+            ("version", "1".into()),
+            ("publish", true.into()),
+            ("retries", 3.into()),
+        ],
+    );
+    assert_eq!(
+        outcome.state,
+        DispatchState::Accepted,
+        "{}",
+        outcome.message
+    );
+    // The ref's own input is sent as chosen, also when the default branch declares its value.
+    assert_eq!(
+        h.remote().bodies[0]["inputs"],
+        serde_json::json!({"version": "1"})
+    );
+}
+
+#[test]
+fn a_changed_input_an_older_ref_does_not_declare_still_rejects_the_start() {
+    for (name, value) in [
+        ("publish", Value::from(false)),
+        ("publish", "true".into()),
+        ("retries", 4.into()),
+        // Declared without a default, or not at all: nothing says the user left it alone.
+        ("note", "".into()),
+        ("gone", true.into()),
+    ] {
+        let (h, outcome) = start_on_an_older_ref("older-ref-changed", &[(name, value)]);
+        assert_eq!(outcome.state, DispatchState::Rejected, "{name}");
+        assert_eq!(
+            outcome.message,
+            format!("Der Workflow kennt die Eingabe „{name}“ nicht (mehr).")
+        );
+        assert_eq!(h.remote().posts(), 0);
+        assert!(h.live.snapshot().uncertain_starts.is_empty());
+    }
+}
+
 #[test]
 fn an_unusable_file_is_not_startable_and_its_reason_is_logged_once_per_change() {
     let mut remote = Remote::new();

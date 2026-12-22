@@ -86,6 +86,8 @@ pub(super) struct Remote {
     pub(super) endless_workflows: bool,
     /// The workflow file on every known ref; `on: workflow_dispatch` without inputs if unset.
     pub(super) workflow_source: Option<&'static str>,
+    /// The workflow file on single refs, instead of `workflow_source`.
+    pub(super) ref_sources: BTreeMap<String, &'static str>,
     /// Status every workflow file read answers with.
     pub(super) contents_status: Option<u16>,
     pub(super) environments: Vec<String>,
@@ -224,7 +226,12 @@ impl Remote {
             ["contents", ".github", "workflows", _] => {
                 let git_ref = query.get("ref").cloned().unwrap_or_default();
                 if self.branches.contains(&git_ref) || self.tags.contains(&git_ref) {
-                    let source = self.workflow_source.unwrap_or("on: workflow_dispatch\n");
+                    let source = self
+                        .ref_sources
+                        .get(&git_ref)
+                        .copied()
+                        .or(self.workflow_source)
+                        .unwrap_or("on: workflow_dispatch\n");
                     let content = base64::engine::general_purpose::STANDARD.encode(source);
                     json(
                         200,

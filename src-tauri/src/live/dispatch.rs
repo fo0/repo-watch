@@ -6,8 +6,27 @@ use crate::{
     github::{ApiRequest, ApiUrl, Transport},
     i18n::tr,
     models::*,
-    workflow::validate_inputs,
+    workflow::{validate_inputs, ParsedWorkflow},
 };
+
+fn declares<'a>(workflow: &'a ParsedWorkflow, name: &str) -> Option<&'a InputSpec> {
+    workflow.inputs.iter().find(|input| input.name == name)
+}
+
+/// Whether an input still holds the default its file on the default branch declares. The
+/// panel knows only that file's inputs: one the chosen ref does not declare is then left out
+/// of its start, while a value the user set stays refused. JSON from the panel has no `3.0`.
+fn holds_default(workflow: &ParsedWorkflow, name: &str, value: &InputValue) -> bool {
+    match (
+        declares(workflow, name).and_then(|input| input.default.as_ref()),
+        value,
+    ) {
+        (Some(InputValue::Number(default)), InputValue::Number(value)) => {
+            default.as_f64() == value.as_f64()
+        }
+        (default, value) => default == Some(value),
+    }
+}
 
 impl<T: Transport> LiveStore<T> {
     /// Explicit user action after checking the runs on GitHub. It never dispatches, and no
@@ -125,8 +144,11 @@ impl<T: Transport> LiveStore<T> {
                     input.note = unavailable.clone();
                 }
             }
-            let inputs =
-                validate_inputs(&actual.inputs, &request.inputs).map_err(|e| e.to_string())?;
+            let mut supplied = request.inputs.clone();
+            supplied.retain(|name, value| {
+                declares(&actual, name).is_some() || !holds_default(&default, name, value)
+            });
+            let inputs = validate_inputs(&actual.inputs, &supplied).map_err(|e| e.to_string())?;
             let api = ApiRequest::workflow_dispatch(
                 &repo.account_id,
                 &repo.owner,
