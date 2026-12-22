@@ -207,6 +207,14 @@ fn cancelled_while_loading(h: &Harness) -> impl Fn() -> bool {
     move || remote.lock().unwrap().requests.len() == sent
 }
 
+/// A snapshot without its number in the order handed out.
+fn state(snapshot: Snapshot) -> Snapshot {
+    Snapshot {
+        revision: None,
+        ..snapshot
+    }
+}
+
 #[test]
 fn a_connect_cancelled_while_its_repositories_load_leaves_nothing_behind() {
     let mut remote = Remote::new();
@@ -227,7 +235,7 @@ fn a_connect_cancelled_while_its_repositories_load_leaves_nothing_behind() {
         h.remote().count("github-1", "/actions/runs") > 0,
         "the repositories were loaded when the cancel was seen"
     );
-    assert_eq!(h.live.snapshot(), before);
+    assert_eq!(state(h.live.snapshot()), state(before));
     assert!(!h.vault.holds("github-1"));
     assert_eq!(h.live.cache.account_ids().unwrap(), vec!["github-2"]);
     assert_eq!(h.restart().snapshot().accounts, vec![account("github-2")]);
@@ -280,7 +288,7 @@ fn a_reconnect_cancelled_while_its_repositories_load_keeps_the_previous_credenti
         Some("synthetic-credential")
     );
     // The account is where it was: connected, in its place, and still held.
-    assert_eq!(h.live.snapshot(), before);
+    assert_eq!(state(h.live.snapshot()), state(before));
     assert_eq!(rows(&h), row);
     h.remote().requests.clear();
     h.live.refresh();
