@@ -386,6 +386,11 @@ pub(super) fn selected_ids(snapshot: &Snapshot) -> Vec<&str> {
         .map(|repo| repo.id.as_str())
         .collect()
 }
+/// The repository IDs the panel shows as loading, in catalog order.
+pub(super) fn unread_ids(snapshot: &Snapshot) -> Vec<&str> {
+    let unread = snapshot.repos.iter().filter(|repo| repo.unread);
+    unread.map(|repo| repo.id.as_str()).collect()
+}
 pub(super) fn account(id: &str) -> Account {
     Account {
         id: id.into(),

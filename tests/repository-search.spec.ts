@@ -124,10 +124,13 @@ test.describe('demo', () => {
 });
 
 test.describe('native', () => {
-  type OpenMock = { fail: string };
+  type OpenMock = { fail: string; offline: boolean };
   const NOW = Date.parse('2026-11-01T09:00:00Z');
 
-  async function openNativeSearch(page: Page, fail = '') {
+  async function openNativeSearch(
+    page: Page,
+    { fail = '', offline = false } = {},
+  ) {
     await page.clock.install({ time: NOW - 5_000 });
     await page.addInitScript(() =>
       localStorage.setItem(
@@ -171,6 +174,21 @@ test.describe('native', () => {
             return structuredClone(live(loaded));
           if (cmd !== 'open_repository') return null;
           if (state.fail) throw state.fail;
+          // Selected, but GitHub was not reached: nothing was read.
+          if (state.offline) {
+            loaded = true;
+            return {
+              ...structuredClone(base),
+              mode: 'live',
+              stale: true,
+              connectivity: 'offline',
+              message: 'Letzter Stand · GitHub ist nicht erreichbar.',
+              repos: [
+                ...base.repos,
+                { ...hidden, selected: true, unread: true },
+              ],
+            };
+          }
           // Answers once the spec releases it, so the loading state shows.
           return new Promise((resolve) => {
             open.releaseOpen = () => {
@@ -180,7 +198,7 @@ test.describe('native', () => {
           });
         };
       },
-      { arg: { fixture }, state: { fail } },
+      { arg: { fixture }, state: { fail, offline } },
     );
     await page.goto('/');
     await page.clock.pauseAt(NOW);
@@ -232,8 +250,32 @@ test.describe('native', () => {
     await expect(row.locator('.run-strip')).toHaveCount(1);
   });
 
+  test('a repository that could not be read yet says it loads, not that it has nothing', async ({
+    page,
+  }) => {
+    await openNativeSearch(page, { offline: true });
+    const row = card(page, 'demo-dev/archive-tools-demo');
+    const meta = row.locator('.repository-meta');
+    await row.locator('.repository-toggle').click();
+    await expect(meta).toHaveText('Wird geladen …');
+    await expect(row.locator('.repository-no-actions')).toHaveText(
+      'Wird geladen …',
+    );
+    // The strip would say „Noch keine Runs“.
+    await expect(row.locator('.run-strip')).toHaveCount(0);
+    // Read at last: the workflows and the last run.
+    await page.keyboard.press('F5');
+    await expect(
+      row.getByRole('button', { name: 'Archive sync · main', exact: true }),
+    ).toBeVisible();
+    await expect(meta.locator('time')).toHaveText('vor 3 Tagen');
+    await expect(row).not.toContainText('Wird geladen …');
+  });
+
   test('a failed load closes the row again and says why', async ({ page }) => {
-    await openNativeSearch(page, 'Repository konnte nicht geladen werden.');
+    await openNativeSearch(page, {
+      fail: 'Repository konnte nicht geladen werden.',
+    });
     const row = card(page, 'demo-dev/archive-tools-demo');
     const toggle = row.locator('.repository-toggle');
     await toggle.click();

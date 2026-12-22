@@ -63,13 +63,7 @@ impl<T: Transport> LiveStore<T> {
         if listings.is_empty() {
             return;
         }
-        let before: BTreeSet<_> = self
-            .data
-            .repos
-            .iter()
-            .filter(|r| r.selected)
-            .map(|r| r.id.clone())
-            .collect();
+        let before = self.selection();
         self.data.repos = merge_catalog(
             &self.data.repos,
             &self.data.accounts,
@@ -78,16 +72,10 @@ impl<T: Transport> LiveStore<T> {
             &self.hidden,
             &self.owner_filters,
         );
-        // Before the loop below, so a repository opened from the search keeps its history.
+        // First, so a repository opened from the search keeps its history.
         self.keep_browsed();
-        for repo in &self.data.repos {
-            if repo.selected && !before.contains(&repo.id) {
-                // A deselected repository's runs left the snapshot: a newly selected one
-                // loads its initial history now, not just the runs since its last poll.
-                self.history_since.remove(&repo.id);
-                self.poll_at.remove(&repo.id);
-            }
-        }
+        // This refresh loads the newly selected ones.
+        self.selection_changed(&before);
     }
     fn repo_metadata(&self, repo: &Repo, now: u64) -> Result<Vec<Workflow>, ScopeError> {
         let base = ["repos", repo.owner.as_str(), repo.name.as_str()];
@@ -192,6 +180,7 @@ impl<T: Transport> LiveStore<T> {
     /// repository is marked on the repository itself and named in a notice; any other failure
     /// marks its account stale (`Health`), and the snapshot's `stale` sums the accounts up.
     pub fn refresh(&mut self) -> Snapshot {
+        self.wake = false;
         if self.data.accounts.is_empty() {
             self.summarize();
             return self.snapshot();
@@ -244,6 +233,7 @@ impl<T: Transport> LiveStore<T> {
                         self.schedule.metadata_read(&repo.id, None, now);
                         self.data.workflows.retain(|w| w.repo_id != repo.id);
                         self.data.workflows.extend(workflows);
+                        self.known_repo(&repo.id, |known| known.unread = false);
                     }
                     Err(error) => {
                         self.schedule.metadata_read(&repo.id, Some(&error), now);
@@ -312,6 +302,11 @@ impl<T: Transport> LiveStore<T> {
             .find(|account| account.id == account_id)
             .map_or_else(|| account_id.to_owned(), |account| account.login.clone())
     }
+    fn known_repo(&mut self, id: &str, change: impl FnOnce(&mut Repo)) {
+        if let Some(repo) = self.data.repos.iter_mut().find(|repo| repo.id == id) {
+            change(repo);
+        }
+    }
     /// A repository-level denial marks only that repository (shown as having no access),
     /// which also blocks dispatch to it; the next catalog listing re-reads its permission
     /// and retries it. An unauthorized answer holds the whole account. Every other failure
@@ -324,9 +319,10 @@ impl<T: Transport> LiveStore<T> {
         now: u64,
     ) {
         if let ScopeError::Denied(_) = error {
-            if let Some(known) = self.data.repos.iter_mut().find(|r| r.id == repo.id) {
+            self.known_repo(&repo.id, |known| {
                 known.permission = Permission::Denied;
-            }
+                known.unread = false;
+            });
             return;
         }
         if let ScopeError::Unauthorized(_) = error {

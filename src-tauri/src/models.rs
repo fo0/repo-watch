@@ -47,6 +47,10 @@ pub struct Repo {
     #[serde(default)]
     pub pushed_at: Option<String>,
     pub selected: bool,
+    /// Selected, but its workflows were not read since: the panel says it loads instead of
+    /// claiming it has none. Omitted once read; older cache rows lack it.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unread: bool,
     pub permission: Permission,
 }
 

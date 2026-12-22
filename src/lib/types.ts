@@ -14,6 +14,8 @@ export interface Repo {
   pushedAt: string | null;
   /** One of the account's newest repositories or of a favorite: shown in the tray. */
   selected: boolean;
+  /** Selected, but its workflows were not read since; absent once read. */
+  unread?: boolean;
   permission: 'write' | 'read' | 'denied';
 }
 export interface InputSpec {

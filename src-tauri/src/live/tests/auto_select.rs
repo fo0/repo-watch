@@ -14,6 +14,7 @@ fn repo(number: u64, day: Option<u64>, selected: bool) -> Repo {
         default_branch: "main".into(),
         pushed_at: day.map(|day| format!("2026-10-{day:02}T08:00:00Z")),
         selected,
+        unread: false,
         permission: Permission::Write,
     }
 }

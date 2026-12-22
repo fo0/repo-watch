@@ -1,6 +1,6 @@
 use super::harness::*;
 use crate::live::hidden::{hidden_too_many, hidden_unknown, MAX_HIDDEN_REPOS};
-use crate::live::schedule::METADATA_SECONDS;
+use crate::live::schedule::{METADATA_SECONDS, RETRY_SECONDS};
 use crate::live::*;
 
 /// `github-1:<number>` for each number.
@@ -96,6 +96,75 @@ fn showing_again_restores_the_newest_and_a_missing_entry_is_no_error() {
         .set_repo_hidden("github-1".into(), "github-1:404".into(), false)
         .unwrap();
     assert_eq!(selected(&unchanged), ids(1..=10));
+}
+
+#[test]
+fn a_repository_that_moves_up_is_loaded_at_the_workers_next_tick() {
+    let mut h = eleven();
+    h.live.set_refresh_interval(1800).unwrap();
+    assert_eq!(h.live.worker_wait(), 1800);
+    assert!(unread_ids(&h.live.snapshot()).is_empty());
+    let set_hidden = |h: &mut Harness, number: u64, hidden| {
+        h.remote().requests.clear();
+        let repo = format!("github-1:{number}");
+        let snapshot = h
+            .live
+            .set_repo_hidden("github-1".into(), repo, hidden)
+            .unwrap();
+        assert!(h.remote().requests.is_empty(), "no network round trip");
+        snapshot
+    };
+    // Hiding 1 brings up 11, which was never read; showing 1 again brings itself back.
+    for (hidden, moved_up) in [(true, "github-1:11"), (false, "github-1:1")] {
+        let snapshot = set_hidden(&mut h, 1, hidden);
+        assert_eq!(unread_ids(&snapshot), [moved_up]);
+        assert_eq!(h.live.worker_wait(), 0, "refresh at the next tick");
+        let snapshot = h.live.refresh();
+        assert!(unread_ids(&snapshot).is_empty());
+        assert!(snapshot.workflows.iter().any(|w| w.repo_id == moved_up));
+        assert_eq!(h.live.worker_wait(), 1800, "once");
+    }
+    assert!(h.live.snapshot().runs.iter().any(|run| run.id == 10));
+    // Nothing moves up: nothing to load.
+    set_hidden(&mut h, 11, true);
+    assert_eq!(h.live.worker_wait(), 1800);
+}
+
+#[test]
+fn a_repository_that_moved_up_stays_unread_until_github_answers_for_it() {
+    let mut h = eleven();
+    h.live.set_refresh_interval(1800).unwrap();
+    h.remote().account_status.insert("github-1".into(), 502);
+    h.live
+        .set_repo_hidden("github-1".into(), "github-1:1".into(), true)
+        .unwrap();
+    let snapshot = h.live.refresh();
+    assert!(snapshot.stale);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    assert_eq!(unread_ids(&h.restart().snapshot()), ["github-1:11"]);
+    // F5 as soon as the network is back: the runs load, the workflows wait for their retry.
+    h.remote().account_status.clear();
+    advance(10);
+    let snapshot = h.live.refresh_now();
+    assert!(!snapshot.stale, "{:?}", snapshot.message);
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    advance(RETRY_SECONDS);
+    assert!(unread_ids(&h.live.refresh()).is_empty());
+    assert_eq!(h.live.worker_wait(), 1800);
+}
+
+#[test]
+fn a_repository_without_access_is_not_shown_as_loading() {
+    let mut h = eleven();
+    h.live.data.repos[10].permission = Permission::Denied;
+    let snapshot = h
+        .live
+        .set_repo_hidden("github-1".into(), "github-1:1".into(), true)
+        .unwrap();
+    assert_eq!(selected(&snapshot), ids(2..=11));
+    assert!(unread_ids(&snapshot).is_empty(), "no refresh reads it");
 }
 
 #[test]

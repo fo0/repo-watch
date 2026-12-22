@@ -1,4 +1,5 @@
-//! Pin and request bounds, git ref rules, the bounded outcome cache and the owner filter.
+//! Pin and request bounds, git ref rules, the bounded outcome cache and the snapshot's
+//! optional fields.
 use super::*;
 
 fn pin(id: &str, label: &str) -> Pin {
@@ -213,4 +214,18 @@ fn a_run_cached_before_attempt_starts_existed_reads_its_creation_as_its_start() 
     assert_eq!(run.started(), "2026-10-04T08:00:00Z");
     let value = serde_json::to_value(&run).unwrap();
     assert_eq!(value["startedAt"], "2026-10-04T08:00:00Z");
+}
+#[test]
+fn a_repo_omits_its_unread_mark_once_read_and_reads_an_older_one() {
+    // A cached repository from before the mark existed counts as read.
+    let older = serde_json::json!({
+        "id": "github-1:1", "accountId": "github-1", "owner": "fixture-owner",
+        "name": "fixture-1", "defaultBranch": "main", "selected": true, "permission": "write"
+    });
+    let mut repo: Repo = serde_json::from_value(older).unwrap();
+    assert!(!repo.unread);
+    let value = serde_json::to_value(&repo).unwrap();
+    assert!(value.get("unread").is_none());
+    repo.unread = true;
+    assert_eq!(serde_json::to_value(&repo).unwrap()["unread"], true);
 }

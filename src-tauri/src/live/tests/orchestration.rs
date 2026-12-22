@@ -406,6 +406,7 @@ fn schedule_timers_are_per_scope_and_unauthorized_waits_the_full_interval() {
         default_branch: "main".into(),
         pushed_at: None,
         selected: true,
+        unread: false,
         permission: Permission::Write,
     }];
     schedule.forget_account("c", &repos);

@@ -114,6 +114,7 @@ fn repo() -> Repo {
         default_branch: "main".into(),
         pushed_at: None,
         selected: true,
+        unread: false,
         permission: crate::models::Permission::Write,
     }
 }

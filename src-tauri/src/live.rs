@@ -199,6 +199,8 @@ pub struct LiveStore<T: Transport = HttpTransport> {
     clock: fn() -> u64,
     /// The user's refresh interval (`refresh_interval`), read once and kept in step on save.
     refresh_seconds: u64,
+    /// A repository moved up into the selection: the worker refreshes at its next tick.
+    wake: bool,
     /// Repositories the user hid (`AppSettings::hidden_repos`), kept in step on save.
     hidden: Vec<HiddenRepo>,
     /// The owners each account watches (`AppSettings::owner_filters`), kept in step on save.
@@ -271,6 +273,7 @@ impl<T: Transport> LiveStore<T> {
             claims,
             clock: now,
             refresh_seconds,
+            wake: false,
             hidden,
             owner_filters,
             failure_log: crate::app_log::FailureLog::default(),

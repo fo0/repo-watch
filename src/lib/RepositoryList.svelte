@@ -89,6 +89,7 @@
       repoId: group.repo.id,
     }).length}
     {@const status = group.status}
+    {@const unread = !!group.repo.unread && !group.latest}
     <section
       class="repository-card"
       class:open
@@ -122,7 +123,8 @@
                     group.repo.pushedAt,
                     m().repos.lastPush,
                     m().repos.pushPrefix,
-                  )}{/if}{:else}<!-- With a last run the count goes to assistive tech only: the
+                  )}{/if}{:else if unread}{m().repos.list
+                  .loading}{:else}<!-- With a last run the count goes to assistive tech only: the
                      time is what the row is for, and the expanded card
                      lists the workflows. --><span
                   class="repository-count"
@@ -159,7 +161,7 @@
                   </span>{/if}{/if}
             </small>
           </span>
-          {#if group.loaded}<RunStrip cells={group.recent} />{/if}
+          {#if group.loaded && !unread}<RunStrip cells={group.recent} />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
         </button>
         <RepoMenu
@@ -259,7 +261,9 @@
               </button>
             </div>
           {:else}<p class="repository-no-actions">
-              {m().repos.list.noMatchingWorkflows}
+              {unread
+                ? m().repos.list.loading
+                : m().repos.list.noMatchingWorkflows}
             </p>{/each}{/if}
       </div>
     </section>

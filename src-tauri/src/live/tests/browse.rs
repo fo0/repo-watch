@@ -74,6 +74,18 @@ fn an_opened_repository_loads_at_once_and_survives_the_next_catalog_listing() {
 }
 
 #[test]
+fn a_repository_opened_while_offline_stays_unread() {
+    let mut h = listed("browse-offline", 12);
+    h.remote().account_status.insert("github-1".into(), 502);
+    let snapshot = h.live.open_repository("github-1:12".into()).unwrap();
+    assert!(snapshot.stale);
+    assert_eq!(unread_ids(&snapshot), ["github-1:12"]);
+    h.remote().account_status.clear();
+    advance(60);
+    assert!(unread_ids(&h.live.refresh()).is_empty());
+}
+
+#[test]
 fn a_deselected_repository_reads_its_metadata_again_when_opened() {
     let mut h = listed("browse-reopen", 10);
     // Deselected after its metadata was read, whose timer has not run out yet.

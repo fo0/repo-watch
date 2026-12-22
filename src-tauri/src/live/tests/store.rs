@@ -183,6 +183,7 @@ fn a_refused_favorite_write_is_reported_in_german() {
         default_branch: "main".into(),
         pushed_at: None,
         selected: true,
+        unread: false,
         permission: Permission::Write,
     }];
     live.data.workflows = vec![Workflow {
