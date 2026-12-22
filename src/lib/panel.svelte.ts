@@ -67,7 +67,7 @@ export class Panel {
   settingsBusy = $derived(
     this.accountBusy || this.accessBusy || this.resetBusy,
   );
-  /** A mutation could still change state; pushed snapshots wait meanwhile. */
+  /** A mutation is running; it answers with a snapshot of its own. */
   mutating = $derived(this.settingsBusy || this.pinsBusy || this.templateBusy);
 
   constructor({ bridge, native, observe }: PanelDeps) {
@@ -143,7 +143,11 @@ export class Panel {
     this.notices.show({ key: PANEL_NOTICE, text, tone });
   }
 
-  /** Takes a snapshot, unless the panel already shows a newer one. */
+  /**
+   * Takes a snapshot, unless the panel already shows a newer one. Its revision
+   * alone decides that, whichever operation, push or view it comes from; a
+   * ticket only says whether a notice or error still belongs to the view.
+   */
   accept(value: Snapshot) {
     if ((value.revision ?? Infinity) < (this.snapshot?.revision ?? 0)) return;
     this.starts.retainAccounts(value);
@@ -170,20 +174,20 @@ export class Panel {
   /** Loads the first snapshot and follows pushed ones; returns the cleanup. */
   load(onLoaded?: () => void) {
     const ticket = this.viewEpoch.next();
+    let disposed = false;
     this.#bridge
       .snapshot()
       .then((value) => {
-        if (!this.viewEpoch.current(ticket)) return;
+        if (disposed) return;
         this.accept(value);
         onLoaded?.();
       })
       .catch((cause) => {
         if (this.viewEpoch.current(ticket)) this.error = errorMessage(cause);
       });
-    let disposed = false;
     let unsubscribe: (() => void) | undefined;
     void this.#observe((value) => {
-      if (!disposed && !this.mutating && !this.starts.any) this.accept(value);
+      if (!disposed) this.accept(value);
     }).then((stop) => {
       if (disposed) stop();
       else unsubscribe = stop;
@@ -217,7 +221,10 @@ export class Panel {
     this.favorites.clearUndo();
   }
 
-  /** Resolves to null when the refresh failed or a newer view change won. */
+  /**
+   * Resolves to null when the refresh failed or a newer view change won; what
+   * it read counts for every view, only its notice does not.
+   */
   async refresh(): Promise<Snapshot | null> {
     if (this.refreshing) return null;
     const ticket = this.viewEpoch.next();
@@ -226,8 +233,9 @@ export class Panel {
     this.notices.clear(PANEL_NOTICE);
     try {
       const value = await this.#bridge.refreshSnapshot();
-      if (!this.viewEpoch.current(ticket)) return null;
+      const current = this.viewEpoch.current(ticket);
       this.accept(value);
+      if (!current) return null;
       if (!value.stale) this.showNotice(m().shell.refreshed(this.demo));
       return value;
     } catch (cause) {
@@ -241,9 +249,8 @@ export class Panel {
   // Dialog mutations reject with a user-facing error for the dialog.
   /** Resolves to false when another template save is still running. */
   saveTemplate = async (pin: Pin) =>
-    !!(await this.#mutation('templateBusy', async (ticket) => {
-      const value = await this.#bridge.savePin(pin);
-      if (this.viewEpoch.current(ticket)) this.accept(value);
+    !!(await this.#mutation('templateBusy', async () => {
+      this.accept(await this.#bridge.savePin(pin));
       this.favorites.saved(pin);
       return true;
     }));
@@ -254,11 +261,8 @@ export class Panel {
     });
 
   refreshAccess = () =>
-    this.#mutation('accessBusy', async (ticket) => {
-      const value = await call('refresh_repositories');
-      if (!this.viewEpoch.current(ticket)) return null;
-      this.accept(value);
-      return value;
+    this.#mutation('accessBusy', async () => {
+      this.accept(await call('refresh_repositories'));
     });
 
   manageInstallation = () => call('open_browser_installation');
@@ -266,34 +270,29 @@ export class Panel {
   // The native settings offer no scenario or reset; both stay no-ops there.
   changeScenario = async (value: DemoScenario) => {
     if (!this.#bridge.setDemoScenario) return;
-    const ticket = this.viewEpoch.next();
+    this.viewEpoch.invalidate();
     this.refreshing = false;
     this.scenario = value;
-    const data = await this.#bridge.setDemoScenario(value);
-    if (this.viewEpoch.current(ticket)) this.snapshot = data;
+    this.accept(await this.#bridge.setDemoScenario(value));
   };
 
   resetDemo = () =>
-    this.#mutation('resetBusy', async (ticket) => {
+    this.#mutation('resetBusy', async () => {
       if (!this.#bridge.resetDemo) return;
-      const value = await this.#bridge.resetDemo();
-      if (this.viewEpoch.current(ticket)) this.accept(value);
+      this.accept(await this.#bridge.resetDemo());
       this.accountId = '';
       this.scenario = 'normal';
       this.starts.clearQuarantine();
       this.showNotice(m().shell.demoReset);
     });
 
-  async #mutation<T>(
-    flag: BusyFlag,
-    run: (ticket: number) => Promise<T>,
-  ): Promise<T | null> {
+  async #mutation<T>(flag: BusyFlag, run: () => Promise<T>): Promise<T | null> {
     if (this[flag]) return null;
     this[flag] = true;
-    const ticket = this.viewEpoch.next();
+    this.viewEpoch.invalidate();
     this.refreshing = false;
     try {
-      return await run(ticket);
+      return await run();
     } finally {
       this[flag] = false;
     }

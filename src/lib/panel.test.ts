@@ -235,15 +235,20 @@ describe('Panel mode', () => {
 });
 
 describe('Panel busy state', () => {
-  it('owns a pin deletion until it settles and holds pushed snapshots meanwhile', async () => {
+  it('owns a pin deletion until it settles and takes newer pushed snapshots meanwhile', async () => {
     const answer = deferred<Snapshot>();
     const { panel, push } = await setup({ deletePin: () => answer.promise });
     const loaded = panel.snapshot!;
     const deletion = panel.favorites.remove(loaded.pins[0]!.id);
     expect(panel.pinsBusy).toBe(true);
-    push({ ...loaded, updatedAt: 'pushed-mid-operation' });
+    const revision = loaded.revision!;
+    push({ ...loaded, revision: revision - 1 });
     expect(panel.snapshot).toBe(loaded);
-    const after = { ...loaded, pins: [] };
+    const pushed = { ...loaded, revision: revision + 1 };
+    push(pushed);
+    expect(panel.snapshot).toBe(pushed);
+    expect(panel.pinsBusy).toBe(true);
+    const after = { ...loaded, pins: [], revision: revision + 2 };
     answer.resolve(after);
     await deletion;
     expect(panel.pinsBusy).toBe(false);

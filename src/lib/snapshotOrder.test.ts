@@ -2,8 +2,17 @@ import { describe, expect, it } from 'vitest';
 import { createDemoBridge, type Bridge } from './demo';
 import { Panel } from './panel.svelte';
 import { repositoryActivity } from './repoActivity';
-import type { Snapshot } from './types';
+import type { DispatchOutcome, Run, Snapshot } from './types';
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (cause: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
 const flush = () => new Promise((done) => setTimeout(done, 0));
 
 /** A browser-demo panel whose bridge calls the test can override. */
@@ -22,6 +31,18 @@ async function setup(overrides: Partial<Bridge> = {}) {
   await flush();
   return { panel, bridge, push: (value: Snapshot) => push(value) };
 }
+const texts = (panel: Panel) => panel.notices.items.map((item) => item.text);
+const run = (panel: Panel, id: number) =>
+  panel.snapshot!.runs.find((item) => item.id === id)!;
+/** The service's next snapshot, in which one run has moved on. */
+const later = (panel: Panel, id: number, change: Partial<Run>): Snapshot => ({
+  ...panel.snapshot!,
+  runs: panel.snapshot!.runs.map((item) =>
+    item.id === id ? { ...item, ...change } : item,
+  ),
+  revision: panel.snapshot!.revision! + 1,
+});
+const finished = { status: 'completed', conclusion: 'success' } as const;
 const rows = (panel: Panel) =>
   repositoryActivity(panel.snapshot!, '', '').map((group) => group.repo.id);
 
@@ -80,5 +101,83 @@ describe('An older pushed snapshot', () => {
     const next = { ...mock, updatedAt: 'next' };
     push(next);
     expect(panel.snapshot).toBe(next);
+  });
+});
+
+describe('A newer snapshot counts whatever the panel is busy with', () => {
+  it('a push during a favorite change that then fails', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel, push } = await setup({ deletePin: () => answer.promise });
+    const removal = panel.favorites.remove(panel.snapshot!.pins[0]!.id);
+    push(later(panel, 8401, finished));
+    answer.reject('Favorit konnte nicht lokal entfernt werden.');
+    await removal;
+    expect(run(panel, 8401).status).toBe('completed');
+    expect(panel.error).toBe('Favorit konnte nicht lokal entfernt werden.');
+  });
+
+  it('a push during a running start', async () => {
+    const answer = deferred<DispatchOutcome>();
+    const { panel, push } = await setup({
+      dispatchWorkflow: () => answer.promise,
+    });
+    const request = {
+      accountId: 'demo-personal',
+      repoId: 'demo-personal-kit',
+      workflowId: 101,
+      ref: 'main',
+      inputs: { target: 'windows-x64', version: '0.1.0', dry_run: true },
+      requestId: 'request-a',
+    };
+    const started = panel.starts.dispatch(request, { label: 'A' });
+    const older = panel.snapshot!;
+    push(later(panel, 8401, finished));
+    expect(run(panel, 8401).status).toBe('completed');
+    push(older);
+    expect(run(panel, 8401).status).toBe('completed');
+    expect(panel.starts.isRunning(request)).toBe(true);
+    answer.resolve({ state: 'uncertain', message: 'Offen.' });
+    await started;
+    // The lock of the unknown outcome does not depend on any snapshot.
+    expect(panel.starts.isQuarantined(request)).toBe(true);
+  });
+
+  it('a refresh answer after a cancel that GitHub refused', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel } = await setup({
+      refreshSnapshot: () => answer.promise,
+      cancelRun: async () => {
+        throw new Error('Run lässt sich nicht mehr abbrechen.');
+      },
+    });
+    const refreshing = panel.refresh();
+    await panel.actions.cancelRun(run(panel, 8401));
+    answer.resolve(later(panel, 8401, finished));
+    await refreshing;
+    expect(run(panel, 8401).status).toBe('completed');
+    // Only the refusal is left to say; the refresh lost its turn to report.
+    expect(texts(panel)).toEqual(['Run lässt sich nicht mehr abbrechen.']);
+  });
+
+  it('a refresh answer after an account switch, without its notice', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel } = await setup({ refreshSnapshot: () => answer.promise });
+    const refreshing = panel.refresh();
+    panel.changeAccount('demo-personal');
+    answer.resolve(later(panel, 8401, finished));
+    expect(await refreshing).toBeNull();
+    expect(run(panel, 8401).status).toBe('completed');
+    expect(texts(panel)).toEqual([]);
+  });
+
+  it('but an older refresh answer never replaces a newer one', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel } = await setup({ refreshSnapshot: () => answer.promise });
+    const older = panel.snapshot!;
+    const refreshing = panel.refresh();
+    await panel.favorites.remove(older.pins[0]!.id);
+    answer.resolve(older);
+    await refreshing;
+    expect(panel.snapshot!.pins).toEqual([]);
   });
 });

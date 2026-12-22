@@ -17,9 +17,7 @@ export const UNDO_TIMEOUT = 8000;
  */
 export const RESTART_COOLDOWN = 1500;
 /** Runs a pin change under the panel's pin busy flag and view epoch. */
-export type PinMutation = (
-  run: (ticket: number) => Promise<void>,
-) => Promise<void | null>;
+export type PinMutation = (run: () => Promise<void>) => Promise<void | null>;
 
 const UNDO_PREFIX = 'pin:';
 

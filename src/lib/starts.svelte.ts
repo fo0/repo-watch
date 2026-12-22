@@ -154,19 +154,15 @@ export class Starts {
       const session = new Map(this.#session);
       session.delete(key);
       this.#session = session;
-      // The answer is authoritative; older reads in flight must not win. A
-      // running mutation keeps its ticket: it reports and accepts its own
-      // answer, which at worst shows the claim again until the next snapshot.
-      if (!panel.mutating) {
-        panel.viewEpoch.next();
-        panel.refreshing = false;
-      }
+      // An older read in flight has nothing left to report.
+      panel.viewEpoch.invalidate();
+      panel.refreshing = false;
       panel.accept(value);
       panel.notices.clear(key);
     } catch (cause) {
       // A refusal (e.g. a newer claim) means the snapshot is outdated: show
       // the current claim, so a retry does not fail the same way. A running
-      // mutation brings a fresh snapshot anyway and must not be cancelled.
+      // mutation brings a fresh snapshot anyway.
       if (!panel.mutating) void panel.refresh();
       throw cause;
     } finally {
@@ -248,16 +244,13 @@ export class Starts {
    */
   async #catchUp() {
     const panel = this.#panel;
-    // A running mutation answers with a fresh snapshot of its own; a read
-    // now would only cancel it.
+    // A running mutation answers with a fresh snapshot of its own.
     if (panel.mutating) return;
-    // Cancels older reads only: no mutation holds a ticket right now, and
-    // one that starts meanwhile cancels this read instead.
-    const ticket = panel.viewEpoch.next();
+    // An older read in flight has nothing left to report.
+    panel.viewEpoch.invalidate();
     panel.refreshing = false;
     try {
-      const value = await this.#bridge.snapshot();
-      if (panel.viewEpoch.current(ticket)) panel.accept(value);
+      panel.accept(await this.#bridge.snapshot());
     } catch {
       /* The next pushed snapshot shows the new run. */
     }
