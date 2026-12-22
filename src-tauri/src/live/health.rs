@@ -39,7 +39,7 @@ impl Failure {
     /// Whether the same request may succeed a minute later; a listing past the page budget
     /// stays too long. A throttled account counts: until its backoff ends the request queue
     /// sends nothing for it.
-    fn may_pass(&self) -> bool {
+    pub(super) fn may_pass(&self) -> bool {
         matches!(&self.error, ScopeError::Transient(cause) if *cause != Cause::Truncated)
     }
 }

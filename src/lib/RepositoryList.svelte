@@ -103,7 +103,8 @@
       repoId: group.repo.id,
     }).length}
     {@const status = group.status}
-    {@const unread = !!group.repo.unread && !group.latest}
+    {@const read = !group.repo.unread}
+    {@const nothingYet = !read && !group.latest}
     <section
       class="repository-card"
       class:open
@@ -133,19 +134,19 @@
                 )}{/if}
             </span>
             <small class="repository-meta">
-              {#if !group.loaded}{#if group.repo.pushedAt}{@render when(
+              {#if !group.loaded || (nothingYet && group.paused)}{#if group.repo.pushedAt}{@render when(
                     group.repo.pushedAt,
                     m().repos.lastPush,
                     m().repos.pushPrefix,
-                  )}{/if}{:else if unread}{m().repos.list
+                  )}{/if}{:else if nothingYet}{m().repos.list
                   .loading}{:else}<!-- With a last run the count goes to assistive tech only: the
                      time is what the row is for, and the expanded card
-                     lists the workflows. --><span
-                  class="repository-count"
-                  class:sr-only={!!group.last}
-                >
-                  {m().repos.list.workflows(group.workflows.length)}
-                </span>{#if status}{#if !group.last}{@render dot()}{/if}<span
+                     lists the workflows. -->{#if read}<span
+                    class="repository-count"
+                    class:sr-only={!!group.last}
+                  >
+                    {m().repos.list.workflows(group.workflows.length)}
+                  </span>{/if}{#if status}{#if read && !group.last}{@render dot()}{/if}<span
                     class="repository-status"
                     data-tone={status.tone}
                     title={status.tone === 'stuck'
@@ -175,7 +176,9 @@
                   </span>{/if}{/if}
             </small>
           </span>
-          {#if group.loaded && !unread}<RunStrip cells={group.recent} />{/if}
+          {#if group.loaded && !nothingYet}<RunStrip
+              cells={group.recent}
+            />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
         </button>
         <RepoMenu
@@ -274,11 +277,11 @@
                 <Icon name="play" size={12} />{m().repos.list.start}
               </button>
             </div>
-          {:else}<p class="repository-no-actions">
-              {unread
-                ? m().repos.list.loading
-                : m().repos.list.noMatchingWorkflows}
-            </p>{/each}{/if}
+          {:else}{#if read || !group.paused}<p class="repository-no-actions">
+                {read
+                  ? m().repos.list.noMatchingWorkflows
+                  : m().repos.list.loading}
+              </p>{/if}{/each}{/if}
       </div>
     </section>
   {/each}

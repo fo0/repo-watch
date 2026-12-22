@@ -164,6 +164,50 @@ fn a_repository_that_moved_up_stays_unread_until_github_answers_for_it() {
 }
 
 #[test]
+fn a_repository_whose_runs_fail_stays_unread_until_they_are_read() {
+    let mut h = eleven();
+    h.live.set_refresh_interval(1800).unwrap();
+    h.remote().runs_status.insert(11, 502);
+    h.live
+        .set_repo_hidden("github-1".into(), "github-1:1".into(), true)
+        .unwrap();
+    let snapshot = h.live.refresh();
+    let loaded = |w: &Workflow| w.repo_id == "github-1:11";
+    assert!(snapshot.workflows.iter().any(loaded));
+    // Not „Noch keine Runs“ yet, also after a restart.
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert_eq!(unread_ids(&h.restart().snapshot()), ["github-1:11"]);
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    h.remote().runs_status.clear();
+    h.remote().requests.clear();
+    advance(RETRY_SECONDS);
+    let snapshot = h.live.refresh();
+    assert!(!snapshot.stale, "{:?}", snapshot.message);
+    assert!(unread_ids(&snapshot).is_empty());
+    assert_eq!(h.remote().count("github-1", "/fixture-11/branches"), 0);
+    assert_eq!(h.live.worker_wait(), 1800);
+}
+
+#[test]
+fn a_moved_up_repository_is_retried_soon_only_for_what_may_pass() {
+    let mut h = eleven();
+    h.live.set_refresh_interval(1800).unwrap();
+    // Its workflow listing never fits the page budget, its runs fail for now.
+    h.remote().endless_workflows = true;
+    h.remote().runs_status.insert(11, 502);
+    h.live
+        .set_repo_hidden("github-1".into(), "github-1:1".into(), true)
+        .unwrap();
+    assert!(h.live.refresh().stale);
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    h.remote().runs_status.clear();
+    advance(RETRY_SECONDS);
+    let snapshot = h.live.refresh();
+    assert_eq!(unread_ids(&snapshot), ["github-1:11"]);
+    assert_eq!(h.live.worker_wait(), 1800, "no request can bring the rest");
+}
+
+#[test]
 fn a_repository_without_access_is_not_shown_as_loading() {
     let mut h = eleven();
     h.live.data.repos[10].permission = Permission::Denied;

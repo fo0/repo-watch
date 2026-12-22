@@ -1,4 +1,5 @@
 // Repository rows: activity, search reach and when each last ran.
+import { accountState } from './accountState';
 import { isHidden } from './hiddenRepos';
 import { isFilteredOut } from './ownerFilter';
 import { fullRepo } from './model';
@@ -26,6 +27,9 @@ export function repositoryActivity(
     (repo) => !accountId || repo.accountId === accountId,
   );
   const hidden = (repo: Repo) => isHidden(snapshot.hiddenRepos, repo);
+  /** Nothing loads for an account that must be reconnected first. */
+  const paused = (repo: Repo) =>
+    accountState(snapshot, repo.accountId).connectivity === 'forbidden';
   const listed = (repo: Repo) =>
     !hidden(repo) && !isFilteredOut(snapshot.ownerFilters, repo);
   const loaded = ofAccount
@@ -44,6 +48,7 @@ export function repositoryActivity(
       return {
         repo,
         hidden: hidden(repo),
+        paused: paused(repo),
         loaded: true,
         runs,
         workflows,
@@ -74,6 +79,7 @@ export function repositoryActivity(
     .map((repo) => ({
       repo,
       hidden: hidden(repo),
+      paused: paused(repo),
       loaded: false,
       runs: [] as Run[],
       workflows: [] as Workflow[],

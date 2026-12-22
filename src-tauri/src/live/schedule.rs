@@ -103,6 +103,10 @@ impl Schedule {
             .get(repo)
             .filter(|error| matches!(error, ScopeError::Transient(_)))
     }
+    /// Whether the repository's metadata was read since it was selected.
+    pub(super) fn metadata_known(&self, repo: &str) -> bool {
+        self.metadata.contains_key(repo) && !self.failed.contains_key(repo)
+    }
     /// Failed metadata reads are due again now.
     pub(super) fn retry_failed(&mut self) {
         for repo in self.failed.keys() {

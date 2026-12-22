@@ -127,7 +127,7 @@ impl<T: Transport> LiveStore<T> {
 
     /// Settles a changed selection; `before` is the earlier one. A newly selected repository's
     /// runs left the snapshot when it was deselected, so the next refresh loads its metadata
-    /// and its initial history instead of following its old timers; until then it is
+    /// and its initial history instead of following its old timers; until both were read it is
     /// `unread`. Returns whether there is one.
     pub(super) fn selection_changed(&mut self, before: &BTreeMap<String, bool>) -> bool {
         let mut added = false;

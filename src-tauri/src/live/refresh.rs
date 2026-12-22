@@ -212,7 +212,6 @@ impl<T: Transport> LiveStore<T> {
                         }
                         self.data.workflows.retain(|w| w.repo_id != repo.id);
                         self.data.workflows.extend(read.workflows);
-                        self.known_repo(&repo.id, |known| known.unread = false);
                     }
                     Err(error) => {
                         self.schedule.metadata_read(&repo.id, Some(&error), now);
@@ -278,6 +277,12 @@ impl<T: Transport> LiveStore<T> {
             self.poll_at.insert(repo_id.clone(), polled_at);
             self.history_since.insert(repo_id, polled_at);
         }
+        // Read since its selection only with its workflows and its runs.
+        for repo in &mut self.data.repos {
+            if self.schedule.metadata_known(&repo.id) && self.history_since.contains_key(&repo.id) {
+                repo.unread = false;
+            }
+        }
         self.settle(issues);
         self.snapshot()
     }
@@ -319,11 +324,16 @@ impl<T: Transport> LiveStore<T> {
             self.schedule.hold(&repo.account_id, error.clone(), now);
         }
         let name = Some(format!("{}/{}", repo.owner, repo.name));
-        // Metadata and runs may fail alike in one refresh: the repository is named once.
-        let known =
-            |failure: &Failure| failure.account_id == repo.account_id && failure.repo == name;
-        if matches!(error, ScopeError::Transient(_)) && issues.failures.iter().any(known) {
-            return;
+        // Metadata and runs may fail alike in one refresh: the repository is named once, by the
+        // failure that may pass, so the other never keeps it from being tried again soon.
+        let mut failures = issues.failures.iter_mut();
+        if let Some(known) = failures.find(|failure| failure.only_of(repo)) {
+            if matches!(error, ScopeError::Transient(_)) {
+                if !known.may_pass() {
+                    known.error = error;
+                }
+                return;
+            }
         }
         issues.failures.push(Failure {
             account_id: repo.account_id.clone(),
