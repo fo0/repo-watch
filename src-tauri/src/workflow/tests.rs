@@ -202,10 +202,17 @@ fn inputs_github_accepts_are_startable() {
             vec!["a"],
         ),
         (
+            "{type: choice, options: [007, -010, +00, '007', \"\\x30007\"], default: 007}",
+            text("7"),
+            vec!["7", "-10", "0", "007", "0007"],
+        ),
+        (
             "{description: 5, type: string, default: ' '}",
             text(" "),
             vec![],
         ),
+        ("{type: string, default: 007}", text("7"), vec![]),
+        ("{type: string, default: '007'}", text("007"), vec![]),
         ("{type: number, default: '5'}", number(5), vec![]),
         ("{type: number, default: 007}", number(7), vec![]),
         ("{type: number, default: ' -1.5 '}", number(-1.5), vec![]),

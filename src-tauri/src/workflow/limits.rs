@@ -54,6 +54,7 @@ pub(super) fn build(source: &str) -> Result<Value, WorkflowError> {
         refused: None,
     };
     let root = Node {
+        source,
         budget: &mut budget,
         depth: 0,
     };
@@ -90,6 +91,7 @@ impl Budget {
 
 /// The place of one node: takes any value like `Value` itself does, and pays for it first.
 struct Node<'a> {
+    source: &'a str,
     budget: &'a mut Budget,
     depth: usize,
 }
@@ -97,9 +99,16 @@ struct Node<'a> {
 impl Node<'_> {
     fn child(&mut self) -> Node<'_> {
         Node {
+            source: self.source,
             budget: self.budget,
             depth: self.depth + 1,
         }
+    }
+    /// Whether `text`, a part of the source, stands there in quotes.
+    fn is_quoted(&self, text: &str) -> bool {
+        let start = (text.as_ptr() as usize).wrapping_sub(self.source.as_ptr() as usize);
+        let after = self.source.as_bytes().get(start.wrapping_add(text.len()));
+        matches!(after, Some(b'"' | b'\''))
     }
 }
 
@@ -138,6 +147,14 @@ impl<'de> Visitor<'de> for Node<'_> {
     }
     fn visit_f64<E: Error>(self, value: f64) -> Result<Value, E> {
         Ok(Value::Number(value.into()))
+    }
+    /// The parser takes a whole number with leading zeros for a text. GitHub's reads it as
+    /// decimal unless it is quoted, so an option `007` is `7`.
+    fn visit_borrowed_str<E: Error>(self, text: &'de str) -> Result<Value, E> {
+        match text.parse::<i64>() {
+            Ok(number) if !self.is_quoted(text) => self.visit_str(&number.to_string()),
+            _ => self.visit_str(text),
+        }
     }
     fn visit_str<E: Error>(self, text: &str) -> Result<Value, E> {
         self.budget.spend(text.len())?;
