@@ -49,6 +49,19 @@ fn a_connected_account_survives_restart_when_its_full_snapshot_cannot_be_written
 }
 
 #[test]
+fn a_connected_account_without_repositories_keeps_the_time_it_was_read() {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-1".into(), vec![]);
+    let mut h = Harness::new("connect-empty", remote, &[]);
+    let snapshot = h
+        .live
+        .connect_account(account("github-1"), commit("github-1"), || true)
+        .unwrap();
+    assert!(snapshot.repos.is_empty() && !snapshot.updated_at.is_empty());
+    assert_eq!(h.restart().snapshot().updated_at, snapshot.updated_at);
+}
+
+#[test]
 fn a_connect_whose_account_row_cannot_be_written_stores_no_credential() {
     let mut h = Harness::new("connect-refused", Remote::new(), &[]);
     refuse(&h.path, "%");

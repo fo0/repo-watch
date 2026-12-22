@@ -114,8 +114,9 @@ pub enum Release {
 
 pub struct Cache {
     connection: Connection,
-    /// Last written payload per account with `updatedAt` cleared, to skip unchanged writes.
-    written: HashMap<String, String>,
+    /// Last written payload per account with `updatedAt` cleared, and whether it had one, to
+    /// skip unchanged writes.
+    written: HashMap<String, (String, bool)>,
 }
 
 impl Cache {
@@ -280,7 +281,8 @@ impl Cache {
 
     /// Stores GitHub metadata for one account. Pins and claims live in their own tables and
     /// are never written or deleted here. An unchanged payload (ignoring `updatedAt`) is not
-    /// rewritten, so a cached `updatedAt` may be older than the last successful refresh.
+    /// rewritten, so a cached `updatedAt` may be older than the last successful refresh; only
+    /// the first one an account gets always is.
     pub fn save_snapshot(
         &mut self,
         account_id: &str,
@@ -291,7 +293,7 @@ impl Cache {
         // Defense in depth: redaction must have left no credential-looking string behind.
         reject_credential_strings(&serde_json::to_value(&scoped)?)?;
         let updated_at = std::mem::take(&mut scoped.updated_at);
-        let comparable = encode(&scoped)?;
+        let comparable = (encode(&scoped)?, !updated_at.is_empty());
         if self.written.get(account_id) == Some(&comparable) {
             return Ok(());
         }
