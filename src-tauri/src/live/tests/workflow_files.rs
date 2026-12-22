@@ -130,7 +130,7 @@ const ENVIRONMENT_INPUT: &str =
     "on:\n  workflow_dispatch:\n    inputs:\n      target: {type: environment}\n";
 
 #[test]
-fn a_transient_failure_keeps_the_known_workflow_and_live_runs_and_is_retried_soon() {
+fn a_transient_failure_of_the_files_keeps_the_known_workflow_and_is_retried_soon() {
     for (name, contents, environments) in
         [("file", Some(502), None), ("environments", None, Some(503))]
     {
@@ -139,28 +139,26 @@ fn a_transient_failure_keeps_the_known_workflow_and_live_runs_and_is_retried_soo
         remote.environments = vec!["production".into()];
         let mut h = Harness::new(name, remote, &["github-1"]);
         h.load(&["github-1:1"]);
-        let known = h.live.data.workflows.clone();
-        assert!(known[0].dispatch);
+        let known = h.live.data.workflows[0].clone();
+        assert!(known.dispatch);
         advance(METADATA_SECONDS);
         h.remote().contents_status = contents;
         h.remote().environments_status = environments;
         h.remote().runs.insert(1, vec![run(1, 40, "in_progress")]);
         let failed = h.live.refresh();
-        assert_eq!(failed.workflows, known, "{name}");
+        assert_eq!(failed.workflows.len(), 1, "{name}");
+        assert!(failed.workflows[0].dispatch, "{name}");
+        assert_eq!(failed.workflows[0].inputs, known.inputs, "{name}");
         assert!(failed.runs.iter().any(|run| run.id == 40), "{name}");
-        // Named like any other failing scope, once.
-        assert!(failed.stale);
-        let message = failed.message.unwrap();
-        assert!(
-            message.contains("bei fixture-owner/fixture-1."),
-            "{message}"
-        );
+        // The listings and the runs were read: the account stays current.
+        assert!(!failed.stale, "{name}: {:?}", failed.message);
+        assert_eq!(failed.message, None);
         // The retry waits a minute, not the whole metadata interval.
         h.remote().contents_status = None;
         h.remote().environments_status = None;
         let reads = h.remote().count("github-1", "/contents/");
         advance(RETRY_SECONDS - 1);
-        assert!(!h.live.refresh().stale);
+        h.live.refresh();
         assert_eq!(h.remote().count("github-1", "/contents/"), reads);
         advance(1);
         h.live.refresh();
@@ -168,12 +166,112 @@ fn a_transient_failure_keeps_the_known_workflow_and_live_runs_and_is_retried_soo
     }
 }
 
+/// Two repositories with a startable `build.yml` (ID 9) and `bad.yml` (ID 10) each; github-1
+/// is idle within a 30-minute interval once loaded.
+fn with_bad_file(name: &str) -> Harness {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-1".into(), vec![1, 2]);
+    remote.extra_workflows = vec![serde_json::json!({
+        "id": 10, "name": "Bad", "path": ".github/workflows/bad.yml", "state": "active"
+    })];
+    let mut h = Harness::new(name, remote, &["github-1"]);
+    h.live.set_refresh_interval(1800).unwrap();
+    h
+}
+fn startable(snapshot: &Snapshot) -> Vec<(&str, u64, bool)> {
+    let workflows = snapshot.workflows.iter();
+    workflows
+        .map(|w| (w.repo_id.as_str(), w.id, w.dispatch))
+        .collect()
+}
+
+#[test]
+fn one_file_that_keeps_failing_takes_nothing_else_of_its_account_down() {
+    let mut h = with_bad_file("one-bad-file");
+    h.load(&["github-1:1", "github-1:2"]);
+    let loaded = h.live.snapshot();
+    assert!(loaded.workflows.iter().all(|workflow| workflow.dispatch));
+    h.remote().file_status.insert("bad.yml", 500);
+    h.remote().branches.push("later".into());
+    advance(METADATA_SECONDS);
+    for _ in 0..3 {
+        let snapshot = h.live.refresh();
+        assert!(!snapshot.stale, "{:?}", snapshot.message);
+        assert_eq!(snapshot.message, None);
+        // What is known of its workflow stays, everything else is taken over.
+        assert_eq!(startable(&snapshot), startable(&loaded));
+        let later = |workflow: &Workflow| workflow.refs.iter().any(|name| name == "later");
+        assert!(snapshot.workflows.iter().all(later));
+        assert_eq!(h.live.worker_wait(), 1800);
+        advance(RETRY_SECONDS);
+    }
+    // The other workflow starts meanwhile.
+    h.remote().dispatches.push_back(confirmation(1, 77));
+    let outcome = h.live.dispatch(request("start-1", "main"));
+    assert_eq!(
+        outcome.state,
+        DispatchState::Accepted,
+        "{}",
+        outcome.message
+    );
+}
+
+#[test]
+fn a_file_that_fails_from_the_first_load_leaves_only_its_workflow_not_startable() {
+    let mut h = with_bad_file("bad-first-load");
+    h.remote().file_status.insert("bad.yml", 500);
+    let expected = |bad| {
+        [
+            ("github-1:1", 9, true),
+            ("github-1:1", 10, bad),
+            ("github-1:2", 9, true),
+            ("github-1:2", 10, bad),
+        ]
+    };
+    for _ in 0..3 {
+        let snapshot = h.live.refresh();
+        assert!(!snapshot.stale, "{:?}", snapshot.message);
+        assert!(unread_ids(&snapshot).is_empty());
+        assert_eq!(startable(&snapshot), expected(false));
+        advance(RETRY_SECONDS);
+    }
+    h.remote().file_status.clear();
+    assert_eq!(startable(&h.live.refresh()), expected(true));
+    // Read completely: the next one waits the whole metadata interval.
+    h.remote().requests.clear();
+    advance(METADATA_SECONDS - 1);
+    h.live.refresh();
+    assert_eq!(h.remote().count("github-1", "/contents/"), 0);
+}
+
+#[test]
+fn an_account_level_failure_of_a_file_still_fails_the_account() {
+    let mut h = with_bad_file("throttled-file");
+    h.load(&["github-1:1", "github-1:2"]);
+    let known = h.live.data.workflows.clone();
+    h.remote().file_status.insert("build.yml", 429);
+    advance(METADATA_SECONDS);
+    let snapshot = h.live.refresh();
+    assert!(snapshot.stale);
+    assert!(snapshot
+        .message
+        .is_some_and(|message| message.contains("GitHub-Limit erreicht")));
+    assert_eq!(snapshot.workflows, known);
+
+    let mut h = with_bad_file("revoked-file");
+    h.load(&["github-1:1", "github-1:2"]);
+    h.remote().file_status.insert("build.yml", 401);
+    advance(METADATA_SECONDS);
+    let snapshot = h.live.refresh();
+    assert_eq!(snapshot.connectivity, Connectivity::Forbidden);
+}
+
 #[test]
 fn metadata_and_runs_failing_together_name_the_repository_once() {
     let mut h = Harness::new("both", Remote::new(), &["github-1"]);
     h.load(&["github-1:1"]);
     advance(METADATA_SECONDS);
-    h.remote().contents_status = Some(502);
+    h.remote().workflows_status.insert(1, 502);
     h.remote().runs_status.insert(1, 502);
     let message = h.live.refresh().message.unwrap();
     assert!(message.contains("502"), "{message}");

@@ -22,17 +22,28 @@ enum FileError {
     Content(String),
 }
 
-/// GitHub's definite answer (a 4xx such as 404) makes a workflow not startable; any other
-/// failure is passed on, so the known metadata stays and is retried.
-fn not_there(error: ScopeError) -> Result<Option<ParsedWorkflow>, ScopeError> {
+/// What a workflow's file and the environments its inputs offer say about starting it.
+pub(super) enum Declared {
+    Usable(ParsedWorkflow),
+    /// Definitely nothing to start: no file, one GitHub refuses or one RepoWatch cannot use.
+    Unusable,
+    /// GitHub did not give the file or the environments this time, which says nothing about
+    /// the workflow: what is known of it stays until a retry reads it.
+    Unread,
+}
+
+/// What a failed read of a file or the environments means for its workflow. A definite answer
+/// (a 4xx such as 404) makes it not startable; one that may pass concerns this workflow alone.
+/// An unauthorized or throttled account fails every other read alike: that is the scope's error.
+fn failed_read(error: &ScopeError) -> Option<Declared> {
     match error {
-        ScopeError::Denied(_) => Ok(None),
-        ScopeError::Transient(Cause::Http(status))
-            if status < 500 && !matches!(status, 408 | 429) =>
-        {
-            Ok(None)
+        ScopeError::Unauthorized(_)
+        | ScopeError::Transient(Cause::RateLimited { .. } | Cause::Http(429)) => None,
+        ScopeError::Transient(Cause::Http(status)) if *status < 500 && *status != 408 => {
+            Some(Declared::Unusable)
         }
-        error => Err(error),
+        ScopeError::Denied(_) => Some(Declared::Unusable),
+        ScopeError::Transient(_) => Some(Declared::Unread),
     }
 }
 
@@ -46,32 +57,43 @@ fn environments_unavailable() -> &'static str {
 
 impl<T: Transport> LiveStore<T> {
     /// The workflow as its file on the default branch declares it, environment inputs with
-    /// their choices. Fail closed: without a usable file it is `None`, not startable, while
-    /// its activity remains available; `unusable` then takes the reason under its path. A
-    /// read that only failed for now is the scope's error: it says nothing about the file.
+    /// their choices. Fail closed: without a usable file it is not startable, while its
+    /// activity remains available. `unusable` takes the reason under its path, also for a read
+    /// that only failed for now. An error is one of the whole account (`failed_read`).
     pub(super) fn declared(
         &self,
         repo: &Repo,
         path: &str,
         unusable: &mut BTreeMap<String, String>,
         now: u64,
-    ) -> Result<Option<ParsedWorkflow>, ScopeError> {
+    ) -> Result<Declared, ScopeError> {
+        let mut failed = |error: ScopeError| {
+            let declared = failed_read(&error).ok_or_else(|| error.clone())?;
+            if matches!(declared, Declared::Unread) {
+                let name = format!("{}/{}", repo.owner, repo.name);
+                let reason = error.describe(&self.login(&repo.account_id), Some(&name));
+                unusable.insert(path.to_owned(), reason);
+            }
+            Ok(declared)
+        };
         let mut parsed = match self.workflow_file(repo, path, &repo.default_branch) {
             Ok(parsed) => parsed,
             Err(FileError::Content(reason)) => {
                 unusable.insert(path.to_owned(), reason);
-                return Ok(None);
+                return Ok(Declared::Unusable);
             }
             // An address RepoWatch never requests stays refused, too.
-            Err(FileError::NoFile | FileError::Read(ApiError::Policy(_))) => return Ok(None),
-            Err(FileError::Read(error)) => return not_there(error.into()),
+            Err(FileError::NoFile | FileError::Read(ApiError::Policy(_))) => {
+                return Ok(Declared::Unusable)
+            }
+            Err(FileError::Read(error)) => return failed(error.into()),
         };
         if !parsed
             .inputs
             .iter()
             .any(|input| input.r#type == InputType::Environment)
         {
-            return Ok(Some(parsed));
+            return Ok(Declared::Usable(parsed));
         }
         let environments = list_all(
             &self.client,
@@ -93,7 +115,7 @@ impl<T: Transport> LiveStore<T> {
             Err(ScopeError::Transient(Cause::Truncated)) => {
                 (vec![], Some(environments_unavailable().to_string()))
             }
-            Err(error) => return not_there(error),
+            Err(error) => return failed(error),
         };
         for input in &mut parsed.inputs {
             if input.r#type == InputType::Environment {
@@ -101,7 +123,7 @@ impl<T: Transport> LiveStore<T> {
                 input.note = note.clone();
             }
         }
-        Ok(Some(parsed))
+        Ok(Declared::Usable(parsed))
     }
     fn workflow_file(
         &self,
@@ -154,8 +176,9 @@ impl<T: Transport> LiveStore<T> {
     }
 }
 
-/// The unusable workflow files of each repository (by ID) as last logged, path → reason: the
-/// panel only shows such a workflow as not startable, the log says why, once per change.
+/// The unusable or unread workflow files of each repository (by ID) as last logged, path →
+/// reason: the panel shows at most a workflow that is not startable, the log says why, once
+/// per change.
 #[derive(Debug, Default)]
 pub(super) struct FileLog(BTreeMap<String, BTreeMap<String, String>>);
 

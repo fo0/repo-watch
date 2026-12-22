@@ -89,6 +89,11 @@ impl Schedule {
         self.metadata
             .insert(repo.to_owned(), now.saturating_add(delay));
     }
+    /// The repository's metadata was read except for a part GitHub did not give this time.
+    pub(super) fn metadata_soon(&mut self, repo: &str, now: u64) {
+        self.metadata
+            .insert(repo.to_owned(), now.saturating_add(RETRY_SECONDS));
+    }
     /// The repository reads its metadata on the next refresh.
     pub(super) fn metadata_now(&mut self, repo: &str) {
         self.metadata.remove(repo);

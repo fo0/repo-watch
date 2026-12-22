@@ -92,6 +92,8 @@ pub(super) struct Remote {
     pub(super) ref_sources: BTreeMap<String, &'static str>,
     /// Status every workflow file read answers with.
     pub(super) contents_status: Option<u16>,
+    /// Status the reads of one workflow file answer with, by file name.
+    pub(super) file_status: BTreeMap<&'static str, u16>,
     pub(super) environments: Vec<String>,
     /// Status every environment listing answers with.
     pub(super) environments_status: Option<u16>,
@@ -171,6 +173,9 @@ impl Remote {
             }
             ["contents", ".github", "workflows", _] if self.contents_status.is_some() => {
                 json(self.contents_status.unwrap(), serde_json::json!({}))
+            }
+            ["contents", ".github", "workflows", file] if self.file_status.contains_key(file) => {
+                json(self.file_status[file], serde_json::json!({}))
             }
             ["environments"] if self.endless_environments => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);

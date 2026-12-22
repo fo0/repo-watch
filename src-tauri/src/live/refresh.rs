@@ -7,6 +7,7 @@ use super::{
     health::Failure,
     number, text,
     transport::OAuthClient,
+    workflow_file::Declared,
     LiveStore, Schedule,
 };
 use crate::{
@@ -68,12 +69,10 @@ impl<T: Transport> LiveStore<T> {
         // This refresh loads the newly selected ones.
         self.selection_changed(&before);
     }
-    /// A repository's workflows, and why the files that cannot be used cannot (by path).
-    fn repo_metadata(
-        &self,
-        repo: &Repo,
-        now: u64,
-    ) -> Result<(Vec<Workflow>, BTreeMap<String, String>), ScopeError> {
+    /// A repository's branches, tags and workflows. Its listings are the scope: one that fails
+    /// is the error. A single file that could not be read this time keeps what is known of
+    /// its workflow (not startable if nothing is) and only asks for an early retry.
+    fn repo_metadata(&self, repo: &Repo, now: u64) -> Result<Metadata, ScopeError> {
         let base = ["repos", repo.owner.as_str(), repo.name.as_str()];
         let mut listing = RefListing::default();
         for (kind, names) in [
@@ -90,6 +89,7 @@ impl<T: Transport> LiveStore<T> {
         }
         let mut workflows = vec![];
         let mut unusable = BTreeMap::new();
+        let mut incomplete = false;
         let values = list_all(
             &self.client,
             &repo.account_id,
@@ -99,14 +99,25 @@ impl<T: Transport> LiveStore<T> {
         )?;
         for value in values {
             let path = text(&value, "path")?;
-            let parsed = self.declared(repo, path, &mut unusable, now)?;
+            let id = number(&value, "id")?;
+            let (dispatch, inputs) = match self.declared(repo, path, &mut unusable, now)? {
+                Declared::Usable(parsed) => (parsed.dispatch, parsed.inputs),
+                Declared::Unusable => (false, vec![]),
+                Declared::Unread => {
+                    incomplete = true;
+                    let mut known = self.data.workflows.iter();
+                    known
+                        .find(|w| w.id == id && w.repo_id == repo.id)
+                        .map_or((false, vec![]), |w| (w.dispatch, w.inputs.clone()))
+                }
+            };
             workflows.push(Workflow {
-                id: number(&value, "id")?,
+                id,
                 repo_id: repo.id.clone(),
                 name: text(&value, "name")?.into(),
                 path: path.into(),
-                dispatch: value["state"] == "active" && parsed.as_ref().is_some_and(|p| p.dispatch),
-                inputs: parsed.map(|p| p.inputs).unwrap_or_default(),
+                dispatch: value["state"] == "active" && dispatch,
+                inputs,
                 refs: vec![],
                 last_run_at: None,
             });
@@ -131,7 +142,11 @@ impl<T: Transport> LiveStore<T> {
                 .unwrap_or_else(|| vec![repo.default_branch.clone()]);
         }
         self.fill_last_runs(repo, &mut workflows, now);
-        Ok((workflows, unusable))
+        Ok(Metadata {
+            workflows,
+            unusable,
+            incomplete,
+        })
     }
     /// Every account and repository refreshes on its own: a failing scope keeps its last
     /// known data while the others update, and each keeps its own metadata timer. A denied
@@ -187,13 +202,16 @@ impl<T: Transport> LiveStore<T> {
             }
             if self.schedule.metadata_due(&repo.id, now) {
                 match self.repo_metadata(repo, now) {
-                    Ok((workflows, unusable)) => {
-                        for line in self.file_log.lines(repo, unusable) {
+                    Ok(read) => {
+                        for line in self.file_log.lines(repo, read.unusable) {
                             crate::app_log::info(&line);
                         }
                         self.schedule.metadata_read(&repo.id, None, now);
+                        if read.incomplete {
+                            self.schedule.metadata_soon(&repo.id, now);
+                        }
                         self.data.workflows.retain(|w| w.repo_id != repo.id);
-                        self.data.workflows.extend(workflows);
+                        self.data.workflows.extend(read.workflows);
                         self.known_repo(&repo.id, |known| known.unread = false);
                     }
                     Err(error) => {
@@ -366,6 +384,15 @@ impl<T: Transport> LiveStore<T> {
         self.schedule = Schedule::new(self.refresh_seconds);
         self.refresh_now()
     }
+}
+
+/// What a metadata read of one repository brought.
+struct Metadata {
+    workflows: Vec<Workflow>,
+    /// Why the files that give no inputs do not, by path.
+    unusable: BTreeMap<String, String>,
+    /// A file or the environments could not be read this time.
+    incomplete: bool,
 }
 
 /// Per-refresh bookkeeping: failing scopes, the accounts that sit this refresh out and those
