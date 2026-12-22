@@ -129,6 +129,59 @@ fn an_unusable_file_is_not_startable_and_its_reason_is_logged_once_per_change() 
 const ENVIRONMENT_INPUT: &str =
     "on:\n  workflow_dispatch:\n    inputs:\n      target: {type: environment}\n";
 
+/// Starts `v1`, whose `target` takes an environment, with `value`; the repository has only
+/// `staging`, and `main` declares its inputs as in `source`.
+fn start_with_environment(name: &str, source: &'static str, value: &str) -> DispatchOutcome {
+    let mut remote = Remote::new();
+    remote.workflow_source = Some(source);
+    remote.ref_sources.insert("v1".into(), ENVIRONMENT_INPUT);
+    remote.environments = vec!["staging".into()];
+    remote.dispatches.push_back(confirmation(1, 77));
+    let mut h = Harness::new(name, remote, &["github-1"]);
+    h.load(&["github-1:1"]);
+    let mut start = request("start-1", "v1");
+    start.inputs = Inputs::from([("target".into(), InputValue::String(value.into()))]);
+    let outcome = h.live.dispatch(start);
+    let sent = usize::from(outcome.state == DispatchState::Accepted);
+    assert_eq!(h.remote().posts(), sent, "{name}");
+    outcome
+}
+
+#[test]
+fn a_start_takes_only_an_environment_the_repository_lists() {
+    let outcome = start_with_environment("listed", ENVIRONMENT_INPUT, "staging");
+    assert_eq!(outcome.state, DispatchState::Accepted);
+    let outcome = start_with_environment("unlisted", ENVIRONMENT_INPUT, "production");
+    assert_eq!(outcome.state, DispatchState::Rejected);
+    assert_eq!(
+        outcome.message,
+        "Der Wert von „target“ ist keine der erlaubten Optionen."
+    );
+}
+
+#[test]
+fn an_environment_nothing_can_check_or_the_panel_offers_starts_on_another_ref() {
+    for (name, source) in [
+        // The list is read only for an environment input on the default branch.
+        (
+            "never-listed",
+            "on:\n  workflow_dispatch:\n    inputs:\n      target: {type: string}\n",
+        ),
+        (
+            "default-of-main",
+            "on:\n  workflow_dispatch:\n    inputs:\n      target: {type: environment, default: production}\n",
+        ),
+    ] {
+        let outcome = start_with_environment(name, source, "production");
+        assert_eq!(
+            outcome.state,
+            DispatchState::Accepted,
+            "{name}: {}",
+            outcome.message
+        );
+    }
+}
+
 #[test]
 fn a_transient_failure_of_the_files_keeps_the_known_workflow_and_is_retried_soon() {
     for (name, contents, environments) in

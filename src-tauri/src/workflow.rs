@@ -375,9 +375,17 @@ fn validate_value(spec: &InputSpec, value: &InputValue) -> Result<(), WorkflowEr
     let expected = match (spec.r#type, value) {
         (InputType::Boolean, InputValue::Boolean(_))
         | (InputType::Number, InputValue::Number(_))
-        | (InputType::String | InputType::Environment, InputValue::String(_)) => None,
-        (InputType::Choice, InputValue::String(value)) if spec.options.contains(value) => None,
-        (InputType::Choice, InputValue::String(_)) => {
+        | (InputType::String, InputValue::String(_)) => None,
+        (InputType::Choice | InputType::Environment, InputValue::String(text))
+            if spec.options.contains(text) =>
+        {
+            None
+        }
+        // The author's own default counts as offered, also when the repository does not list it.
+        (InputType::Environment, InputValue::String(_)) if spec.default.as_ref() == Some(value) => {
+            None
+        }
+        (InputType::Choice | InputType::Environment, InputValue::String(_)) => {
             return Err(error(trf!(
                 "Der Wert von „{name}“ ist keine der erlaubten Optionen.",
                 "The value of “{name}” is not one of the allowed options."

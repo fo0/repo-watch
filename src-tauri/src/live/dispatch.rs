@@ -135,17 +135,28 @@ impl<T: Transport> LiveStore<T> {
                 )
                 .into());
             }
-            // Environments belong to the repository, not the ref: one the last refresh could
-            // not list completely stays unavailable for every ref's environment inputs.
-            let unavailable = workflow
+            // Environments belong to the repository, not the ref: every ref's environment input
+            // takes those the last refresh listed, or none while it could not list them all.
+            let listed = workflow
                 .inputs
                 .iter()
-                .find(|input| input.r#type == InputType::Environment && input.note.is_some())
-                .and_then(|input| input.note.clone());
+                .find(|input| input.r#type == InputType::Environment);
             for input in &mut actual.inputs {
-                if input.r#type == InputType::Environment && unavailable.is_some() {
-                    input.options.clear();
-                    input.note = unavailable.clone();
+                if input.r#type != InputType::Environment {
+                    continue;
+                }
+                if let Some(listed) = listed {
+                    input.options = listed.options.clone();
+                    input.note = listed.note.clone();
+                }
+                // Never listed without such an input on the default branch: nothing here can
+                // tell that a value is wrong. And the panel offers that branch's own default.
+                let value = request.inputs.get(&input.name);
+                let own = declares(&default, &input.name).and_then(|main| main.default.as_ref());
+                if let Some(InputValue::String(name)) = value {
+                    if listed.is_none() || value == own {
+                        input.options.push(name.clone());
+                    }
                 }
             }
             let mut supplied = request.inputs.clone();

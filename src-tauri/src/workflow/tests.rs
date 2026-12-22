@@ -21,8 +21,10 @@ fn accepts_event_forms_and_yaml_on_semantics() {
 #[test]
 fn parses_all_typed_inputs_and_keeps_false_and_zero() {
     let source = "on:\n  workflow_dispatch:\n    inputs:\n      flag: {type: boolean, default: false, required: true}\n      count: {type: number, default: 0}\n      target: {type: choice, options: [linux, windows], default: linux}\n      env: {type: environment, required: true}\n      label: {type: string, default: hello}\njobs:\n  safe:\n    steps:\n      - run: |\n          echo *not_an_alias\n          echo &not_an_anchor\n";
-    let workflow = parse_workflow_yaml(source).unwrap();
+    let mut workflow = parse_workflow_yaml(source).unwrap();
     assert_eq!(workflow.inputs.len(), 5);
+    // The file names no environments; the repository lists them.
+    workflow.inputs[3].options = vec!["staging".into()];
     let mut values = Inputs::new();
     values.insert("env".into(), InputValue::String("staging".into()));
     let normalized = validate_inputs(&workflow.inputs, &values).unwrap();

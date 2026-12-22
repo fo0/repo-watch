@@ -532,6 +532,34 @@
       }
     },
     {
+      "name": "environment the repository does not list",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": ["staging"]
+      },
+      "supplied": {
+        "x": "production"
+      },
+      "sent": null
+    },
+    {
+      "name": "environment of a repository without any",
+      "input": {
+        "name": "x",
+        "label": "X",
+        "type": "environment",
+        "required": false,
+        "options": []
+      },
+      "supplied": {
+        "x": "production"
+      },
+      "sent": null
+    },
+    {
       "name": "boolean for an environment",
       "input": {
         "name": "x",
