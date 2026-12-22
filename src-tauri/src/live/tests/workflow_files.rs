@@ -230,7 +230,18 @@ const ENVIRONMENT_INPUT: &str =
 /// Starts `v1`, whose `target` takes an environment, with `value`; the repository has only
 /// `staging`, and `main` declares its inputs as in `source`.
 fn start_with_environment(name: &str, source: &'static str, value: &str) -> DispatchOutcome {
+    start_among_environments(name, source, value, false)
+}
+
+/// The same; `cut_off` leaves the list of environments unread to its end.
+fn start_among_environments(
+    name: &str,
+    source: &'static str,
+    value: &str,
+    cut_off: bool,
+) -> DispatchOutcome {
     let mut remote = Remote::new();
+    remote.endless_environments = cut_off;
     remote.workflow_source = Some(source);
     remote.ref_sources.insert("v1".into(), ENVIRONMENT_INPUT);
     remote.environments = vec!["staging".into()];
@@ -277,6 +288,14 @@ fn an_environment_nothing_can_check_or_the_panel_offers_starts_on_another_ref() 
             "{name}: {}",
             outcome.message
         );
+    }
+    let main = "on:\n  workflow_dispatch:\n    inputs:\n      target: {type: environment, default: production}\n";
+    for (value, state) in [
+        ("production", DispatchState::Accepted),
+        ("staging", DispatchState::Rejected),
+    ] {
+        let outcome = start_among_environments(value, main, value, true);
+        assert_eq!(outcome.state, state, "{value}: {}", outcome.message);
     }
 }
 

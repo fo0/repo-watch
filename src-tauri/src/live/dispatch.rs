@@ -207,6 +207,7 @@ impl<T: Transport> LiveStore<T> {
                 if let Some(InputValue::String(name)) = value {
                     if listed.is_none() || value == own {
                         input.options.push(name.clone());
+                        input.note = None;
                     }
                 }
             }
