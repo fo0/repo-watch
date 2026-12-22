@@ -9,7 +9,7 @@ const stop = (page: Page, id: number) =>
   page.locator(`button[data-cancel-run="${id}"]`);
 /** The confirming click, once the armed button takes it (`CONFIRM_GUARD_MS`). */
 async function confirm(page: Page, button: Locator) {
-  await page.clock.runFor(400);
+  await page.clock.runFor(500);
   await button.click();
 }
 const RUN = 'demo-dev/launch-kit-demo · Desktop build #8401';
@@ -67,6 +67,26 @@ test.describe('demo', () => {
     // The ignored click left the 4 s of the first one running.
     await page.clock.runFor(3000);
     await expect(button).toHaveAccessibleName(`${RUN} abbrechen`);
+  });
+
+  test('a slow double-click only arms the stop button; the next click cancels', async ({
+    page,
+  }) => {
+    const button = stop(page, 8401);
+    await button.click();
+    await expect(button).toHaveText('Abbrechen?');
+    // Windows can be set to a double-click time above the guard's 500 ms.
+    await page.clock.runFor(800);
+    await button.dispatchEvent('click', { detail: 2 });
+    await page.clock.runFor(1000);
+    await expect(button).toHaveText('Abbrechen?');
+    await button.click();
+    await page.clock.runFor(1000);
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: 'Abbruch von #8401 angefordert.' }),
+    ).toBeVisible();
   });
 
   for (const view of ['Läuft gerade', 'Verlauf'] as const)

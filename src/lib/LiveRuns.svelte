@@ -33,8 +33,9 @@
 
   /** The stop button asks „Abbrechen?“ first; a second click cancels. */
   const confirm = new ArmedConfirm<number>();
-  function press(run: Run) {
-    if (!isCancelling(run)) confirm.press(run.id, () => onCancel?.(run));
+  function press(run: Run, detail: number) {
+    if (!isCancelling(run))
+      confirm.press(run.id, detail, () => onCancel?.(run));
   }
   onDestroy(confirm.disarm);
 </script>
@@ -89,7 +90,7 @@
             : confirm.is(run.id)
               ? text.confirmTitle
               : text.run}
-          onclick={() => press(run)}
+          onclick={(event) => press(run, event.detail)}
           onblur={() => confirm.is(run.id) && confirm.disarm()}
           onkeydown={(event) => confirm.keydown(event, run.id)}
         >

@@ -165,8 +165,9 @@
             class:armed={confirm.is(true)}
             aria-disabled={cancelling ? 'true' : undefined}
             title={confirm.is(true) ? cancelText.confirmTitle : undefined}
-            onclick={() =>
-              !cancelling && confirm.press(true, () => onCancel?.())}
+            onclick={(event) =>
+              !cancelling &&
+              confirm.press(true, event.detail, () => onCancel?.())}
             onblur={confirm.disarm}
             onkeydown={(event) => confirm.keydown(event, true)}
           >
