@@ -107,7 +107,13 @@
       repoId: group.repo.id,
     }).length}
     {@const status = group.status}
-    {@const read = !group.repo.unread}
+    <!-- An older cache does not say whether a repository without access was
+         ever read, so nothing known of it counts as not read. -->
+    {@const read =
+      !group.repo.unread &&
+      (group.repo.permission !== 'denied' ||
+        group.workflows.length > 0 ||
+        !!group.latest)}
     {@const nothingYet = !read && !group.latest}
     <section
       class="repository-card"

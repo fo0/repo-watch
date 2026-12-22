@@ -20,6 +20,8 @@ async function openUnread(
     runs?: boolean;
     revoked?: boolean;
     denied?: boolean;
+    /** As a cache of an earlier version has it. */
+    unmarked?: boolean;
   },
 ) {
   await page.addInitScript(() =>
@@ -45,7 +47,9 @@ async function openUnread(
         connectivity,
         message: 'Letzter Stand · Mock.',
         repos: fixture.repos.map((repo) =>
-          repo.id === id ? { ...repo, unread: true, permission } : repo,
+          repo.id === id
+            ? { ...repo, unread: !given.unmarked, permission }
+            : repo,
         ),
         workflows: fixture.workflows.filter(
           (workflow) => workflow.repoId !== id || given.workflows,
@@ -102,17 +106,18 @@ test('an account to reconnect loads nothing, so its repository does not say it d
   await expect(row(page)).not.toContainText('Wird geladen …');
 });
 
-test('a repository without access that was never read claims nothing about it', async ({
-  page,
-}) => {
-  await openUnread(page, { denied: true });
-  // Neither „0 Workflows“ nor „Noch keine Runs“: nobody could read them.
-  await expect(meta(page)).toHaveText(/^Push [\d.]+\s*Kein Zugriff$/);
-  await expect(row(page).locator('.run-strip')).toHaveCount(0);
-  await expect(body(page).locator('.repository-info')).toBeVisible();
-  await expect(body(page).locator('.repository-no-actions')).toHaveCount(0);
-  await expect(row(page)).not.toContainText('Wird geladen …');
-});
+for (const unmarked of [false, true])
+  test(`a repository without access that was never read claims nothing about it (${unmarked ? 'older cache' : 'marked'})`, async ({
+    page,
+  }) => {
+    await openUnread(page, { denied: true, unmarked });
+    // Neither „0 Workflows“ nor „Noch keine Runs“: nobody could read them.
+    await expect(meta(page)).toHaveText(/^Push [\d.]+\s*Kein Zugriff$/);
+    await expect(row(page).locator('.run-strip')).toHaveCount(0);
+    await expect(body(page).locator('.repository-info')).toBeVisible();
+    await expect(body(page).locator('.repository-no-actions')).toHaveCount(0);
+    await expect(row(page)).not.toContainText('Wird geladen …');
+  });
 
 test('runs known from a repository without access stay, its workflows are not claimed', async ({
   page,
