@@ -152,6 +152,7 @@ export class Panel {
     if ((value.revision ?? Infinity) < (this.snapshot?.revision ?? 0)) return;
     this.starts.retainAccounts(value);
     this.snapshot = value;
+    this.actions.settle();
     if (!this.native) return;
     if (!this.#accountReady) {
       const restored = restoreActiveAccount(

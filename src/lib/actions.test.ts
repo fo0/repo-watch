@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ARM_MS, ArmedConfirm } from './armedConfirm.svelte';
 import { createDemoBridge, type Bridge } from './demo';
 import { Panel } from './panel.svelte';
-import type { Snapshot } from './types';
+import type { Run, Snapshot } from './types';
 
 function deferred<T>() {
   let resolve!: (value: T) => void;
@@ -66,6 +66,50 @@ describe('Run cancellation', () => {
     });
     expect(panel.actions.isCancelling(run(panel, 8402))).toBe(false);
     expect(texts(panel)).toContain('Abbruch von #8402 angefordert.');
+  });
+
+  it('forgets an accepted cancel once its run closed or left, so a re-run can be cancelled', async () => {
+    let calls = 0;
+    const base = createDemoBridge(undefined, 0);
+    // As natively: accepted, and the run is still open in the answer.
+    const { panel } = await setup({
+      cancelRun: async () => (calls++, base.snapshot()),
+    });
+    const open = run(panel, 8401);
+    const others = panel.snapshot!.runs.filter((item) => item !== open);
+    const show = (...runs: Run[]) =>
+      panel.accept({ ...panel.snapshot!, runs: [...runs, ...others] });
+    await panel.actions.cancelRun(open);
+    // GitHub reports it open for a while; nothing is sent again.
+    show({ ...open, updatedAt: '2026-10-31T10:00:00Z' });
+    expect(panel.actions.isCancelling(run(panel, 8401))).toBe(true);
+    await panel.actions.cancelRun(run(panel, 8401));
+    expect(calls).toBe(1);
+
+    // Closed, no request is left that would hold an automatic update back.
+    show({ ...open, status: 'completed', conclusion: 'cancelled' });
+    expect(panel.actions.cancelling.size).toBe(0);
+    // „Re-run all jobs“ on GitHub opens the same run again.
+    show(open);
+    expect(panel.actions.isCancelling(run(panel, 8401))).toBe(false);
+    await panel.actions.cancelRun(run(panel, 8401));
+    expect(calls).toBe(2);
+    show();
+    expect(panel.actions.cancelling.size).toBe(0);
+  });
+
+  it('forgets a cancel whose run a push closed before the answer came', async () => {
+    const answer = deferred<Snapshot>();
+    const { panel } = await setup({ cancelRun: () => answer.promise });
+    const before = panel.snapshot!;
+    const cancel = panel.actions.cancelRun(run(panel, 8401));
+    panel.accept({ ...before, runs: [], revision: before.revision! + 1 });
+    // Still unanswered: a refusal has to reach the user.
+    expect(panel.actions.cancelling.size).toBe(1);
+    answer.resolve(before);
+    await cancel;
+    expect(texts(panel)).toEqual(['Abbruch von #8401 angefordert.']);
+    expect(panel.actions.cancelling.size).toBe(0);
   });
 
   it('names a refusal and lets the user try again', async () => {

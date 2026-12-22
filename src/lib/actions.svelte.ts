@@ -38,6 +38,7 @@ const rowToggle = (repoId: string | null) =>
 
 /** The panel state these actions read and change. */
 export interface ActionHost {
+  readonly snapshot: Snapshot | null;
   readonly viewEpoch: RequestEpoch;
   readonly expandedRepos: Set<string>;
   refreshing: boolean;
@@ -57,6 +58,8 @@ export interface ActionHost {
 export class Actions {
   /** Runs with an accepted or pending cancel request. */
   cancelling = $state.raw(new Set<number>());
+  /** The accepted ones of these, by run id, until `settle` drops them. */
+  #accepted = new Map<number, Run>();
   /** Repositories whose workflows are loading. */
   opening = $state.raw(new Set<string>());
   /** Repositories whose hide or show request is running. */
@@ -82,6 +85,8 @@ export class Actions {
     try {
       this.#host.accept(await this.#bridge.cancelRun(run.repoId, run.id));
       if (!current()) return;
+      this.#accepted.set(run.id, run);
+      this.settle();
       this.#host.showNotice(m().actions.cancelRequested(run.id));
     } catch (cause) {
       if (!current()) return;
@@ -89,6 +94,22 @@ export class Actions {
       this.#host.showNotice(errorMessage(cause), 'warning');
     }
   };
+
+  /**
+   * Drops accepted cancel requests whose run the panel's snapshot shows closed
+   * or no longer lists; called for every snapshot it takes. A re-run opens the
+   * same run again, and that attempt was never asked to stop.
+   */
+  settle() {
+    for (const [id, { repoId }] of this.#accepted) {
+      const listed = this.#host.snapshot?.runs.find(
+        (run) => run.id === id && run.repoId === repoId,
+      );
+      if (listed && isActive(listed)) continue;
+      this.#accepted.delete(id);
+      this.#drop('cancelling', id);
+    }
+  }
 
   /** Expands the repository at once and loads its workflows into it. */
   openRepository = async (repoId: string) => {
@@ -194,6 +215,7 @@ export class Actions {
   /** A new account's view starts without the previous one's requests. */
   clear() {
     this.cancelling = new Set();
+    this.#accepted.clear();
     this.opening = new Set();
     this.hiding = new Set();
     // „Rückgängig“ belongs to the previous account's view.
