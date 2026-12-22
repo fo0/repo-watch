@@ -288,7 +288,7 @@ impl<T: Transport> LiveStore<T> {
         for (repo, error) in failures {
             // Due until it is read, also if the interval grows or the clock goes back.
             self.poll_at.remove(&repo.id);
-            self.schedule.runs_polled(&repo.id, Some(now));
+            self.schedule.runs_polled(&repo.id, true);
             self.scope_failed(&mut issues, &repo, error, now);
         }
         let active: BTreeSet<_> = self
@@ -305,7 +305,7 @@ impl<T: Transport> LiveStore<T> {
         run_history::follow_dispatched(&self.client, &mut self.tracked, &active, &mut runs, now);
         self.data.runs = runs;
         for (repo_id, polled_at) in polled {
-            self.schedule.runs_polled(&repo_id, None);
+            self.schedule.runs_polled(&repo_id, false);
             self.poll_at.insert(repo_id.clone(), polled_at);
             self.history_since.insert(repo_id, polled_at);
         }

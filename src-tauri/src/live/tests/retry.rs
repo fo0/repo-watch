@@ -140,6 +140,36 @@ fn a_repository_that_answers_again_is_read_although_another_one_never_does() {
 }
 
 #[test]
+fn a_clock_set_back_puts_no_repository_that_never_answers_first() {
+    type Silent = fn(&mut Remote) -> &mut BTreeMap<u64, u16>;
+    let reads: [(&str, Silent); 2] = [
+        ("runs", |remote| &mut remote.runs_status),
+        ("workflows", |remote| &mut remote.workflows_status),
+    ];
+    // Whichever of the two fails first on the new time, the other one is back.
+    for (read, silent) in reads {
+        for back in [1, 2] {
+            let mut h = loaded(&format!("retry-clock-{read}-{back}"), 3);
+            silent(&mut h.remote()).extend([(1, 0), (2, 0)]);
+            for _ in 0..4 {
+                advance(1800);
+                h.live.refresh();
+            }
+            rewind(5 * 1800);
+            h.live.refresh();
+            silent(&mut h.remote()).remove(&back);
+            h.remote().requests.clear();
+            for _ in 0..2 {
+                advance(RETRY_SECONDS);
+                h.live.refresh_now();
+            }
+            let path = format!("/fixture-{back}/actions/{read}");
+            assert!(h.remote().count("github-1", &path) > 0, "{path}");
+        }
+    }
+}
+
+#[test]
 fn runs_that_could_not_be_read_stay_due_when_the_interval_grows() {
     let mut h = loaded("retry-interval", 2);
     h.live.set_refresh_interval(60).unwrap();

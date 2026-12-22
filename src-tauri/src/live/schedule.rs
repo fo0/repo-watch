@@ -24,8 +24,13 @@ pub(super) struct Schedule {
     failed: BTreeMap<String, ScopeError>,
     /// Repositories whose last metadata read brought all but a workflow file.
     partial: BTreeSet<String>,
-    /// When a repository's runs last could not be read, until they are.
+    /// The turn of the last failed metadata read of a repository, until one succeeds.
+    unread: BTreeMap<String, u64>,
+    /// The same for its run polls.
     unpolled: BTreeMap<String, u64>,
+    /// Counts the failures of both. Not the time: that ties within a pass, and a clock set
+    /// back would put the latest failure first.
+    turn: u64,
     held: BTreeMap<String, (u64, ScopeError)>,
     /// Seconds between catalog reads of a healthy account.
     catalog_seconds: u64,
@@ -43,7 +48,9 @@ impl Schedule {
             metadata: BTreeMap::new(),
             failed: BTreeMap::new(),
             partial: BTreeSet::new(),
+            unread: BTreeMap::new(),
             unpolled: BTreeMap::new(),
+            turn: 0,
             held: BTreeMap::new(),
             catalog_seconds: refresh_interval::catalog_seconds(refresh_seconds),
         }
@@ -104,6 +111,7 @@ impl Schedule {
     pub(super) fn metadata_read(&mut self, repo: &str, failure: Option<&ScopeError>, now: u64) {
         self.failed.remove(repo);
         self.partial.remove(repo);
+        self.unread.remove(repo);
         let delay = match failure {
             Some(ScopeError::Denied(_)) => {
                 self.metadata.remove(repo);
@@ -114,6 +122,8 @@ impl Schedule {
         };
         if let Some(error) = failure {
             self.failed.insert(repo.to_owned(), error.clone());
+            self.turn += 1;
+            self.unread.insert(repo.to_owned(), self.turn);
         }
         self.metadata
             .insert(repo.to_owned(), now.saturating_add(delay));
@@ -128,20 +138,20 @@ impl Schedule {
     /// Orders metadata reads: a repository whose last read failed comes after the others, the
     /// latest failure last. One that never answers ends a pass (`RefreshIssues`), so
     /// it must not stand before those it would keep from being read.
-    pub(super) fn metadata_turn(&self, repo: &str) -> (bool, Option<u64>) {
-        let failed = self.failed.contains_key(repo);
-        let at = self.metadata.get(repo).copied();
-        (failed, at.filter(|_| failed))
+    pub(super) fn metadata_turn(&self, repo: &str) -> Option<u64> {
+        self.unread.get(repo).copied()
     }
     /// Orders run polls by the same rule.
     pub(super) fn runs_turn(&self, repo: &str) -> Option<u64> {
         self.unpolled.get(repo).copied()
     }
-    pub(super) fn runs_polled(&mut self, repo: &str, failed_at: Option<u64>) {
-        match failed_at {
-            Some(now) => self.unpolled.insert(repo.to_owned(), now),
-            None => self.unpolled.remove(repo),
-        };
+    pub(super) fn runs_polled(&mut self, repo: &str, failed: bool) {
+        if failed {
+            self.turn += 1;
+            self.unpolled.insert(repo.to_owned(), self.turn);
+        } else {
+            self.unpolled.remove(repo);
+        }
     }
     /// Whether the repository's metadata was read since it was selected.
     pub(super) fn metadata_known(&self, repo: &str) -> bool {
@@ -170,6 +180,7 @@ impl Schedule {
         self.metadata.remove(repo);
         self.failed.remove(repo);
         self.partial.remove(repo);
+        self.unread.remove(repo);
         self.unpolled.remove(repo);
     }
     pub(super) fn hold(&mut self, account: &str, error: ScopeError, now: u64) {
