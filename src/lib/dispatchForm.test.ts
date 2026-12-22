@@ -128,3 +128,43 @@ describe('a favorite saved before its workflow changed', () => {
     }
   });
 });
+
+describe('an uncertain start on a ref the workflow no longer lists', () => {
+  /** The favorite's workflow locked on `feature/gone` and on its listed `main`. */
+  function locked() {
+    const { pin, ...rest } = setup([], {});
+    const { accountId, repoId, workflowId } = pin;
+    const claims = ['feature/gone', 'main'].map((ref) => ({
+      ...{ accountId, repoId, workflowId, ref },
+      claimedAt: '2026-11-01T08:00:00Z',
+    }));
+    const other = { ...claims[0]!, workflowId: 102, ref: 'feature/other' };
+    const show = (uncertainStarts = [...claims, other]) =>
+      (rest.panel.snapshot = { ...rest.snapshot, uncertainStarts });
+    show();
+    return { ...rest, claims, show };
+  }
+  it('offers the ref, but no start on it', () => {
+    const { form } = locked();
+    expect(form.lockedRefs).toEqual(['feature/gone']);
+    form.changeRef('feature/gone');
+    expect(form.validation).toBe('Dieser Branch oder Tag ist nicht verfügbar.');
+  });
+  it('leaves the ref once its lock is released, not before', () => {
+    const { form, claims, show } = locked();
+    form.changeRef('feature/gone');
+    form.leaveReleasedRef();
+    expect(form.ref).toBe('feature/gone');
+    show([claims[1]!]);
+    form.leaveReleasedRef();
+    expect(form.lockedRefs).toEqual([]);
+    expect(form.ref).toBe('main');
+  });
+  it('keeps a listed ref after its release', () => {
+    const { form, show } = locked();
+    form.changeRef('develop');
+    show([]);
+    form.leaveReleasedRef();
+    expect(form.ref).toBe('develop');
+  });
+});

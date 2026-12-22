@@ -16,8 +16,8 @@ const claim = {
   claimedAt: '2026-11-01T08:00:00Z',
 };
 
-/** Native shell after a restart: one persisted claim, account remembered. */
-async function nativeWithClaim(page: Page) {
+/** Native shell after a restart: one persisted claim on `ref`, account remembered. */
+async function nativeWithClaim(page: Page, ref = claim.ref) {
   const mock = await installTauriMock<
     { fixture: typeof fixture; claim: typeof claim },
     ReleaseMock
@@ -52,7 +52,7 @@ async function nativeWithClaim(page: Page) {
       };
     },
     {
-      arg: { fixture, claim },
+      arg: { fixture, claim: { ...claim, ref } },
       state: {
         releaseError: '',
         claimedAt: claim.claimedAt,
@@ -293,4 +293,43 @@ test('Escape cancels only the release question, and a running release keeps focu
     }),
   ).toBeFocused();
   expect(await readCalls(page, 'release_uncertain_start')).toHaveLength(1);
+});
+
+test('a lock on a branch the workflow no longer lists is offered for its release only', async ({
+  page,
+}) => {
+  await nativeWithClaim(page, 'feature/gone');
+  await templateCard(page, 'Windows build').locator('.pin-open').click();
+  const dialog = page.getByRole('dialog', { name: 'Workflow starten' });
+  const ref = dialog.getByLabel('Branch oder Tag');
+  const start = dialog.getByRole('button', { name: 'Workflow starten' });
+  await expect(ref.locator('option')).toHaveText([
+    'main · Standardbranch',
+    'develop',
+    'v0.1.0',
+    'feature/gone · Startstatus ungeklärt',
+  ]);
+  await expect(start).toBeEnabled();
+  await ref.selectOption('feature/gone');
+  await expect(start).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Sperre aufheben…' }).click();
+  await dialog
+    .getByRole('button', {
+      name: 'Ich habe die Runs auf GitHub geprüft – Sperre aufheben',
+    })
+    .click();
+  await expect(
+    dialog.getByRole('status').filter({
+      hasText: 'Sperre aufgehoben. Du kannst den Workflow wieder starten.',
+    }),
+  ).toBeFocused();
+  // The branch leaves the list, and the form is back on one that can start.
+  await expect(ref).toHaveValue('main');
+  await expect(ref.locator('option')).toHaveCount(3);
+  await expect(start).toBeEnabled();
+  expect(
+    (await readCalls(page, 'release_uncertain_start')).map((call) => call.args),
+  ).toEqual([{ start: { ...claim, ref: 'feature/gone' } }]);
+  expect(await readCalls(page, 'dispatch_workflow')).toEqual([]);
 });

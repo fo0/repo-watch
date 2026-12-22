@@ -9,6 +9,7 @@
     repoId,
     workflowId,
     gitRef,
+    lockedRefs,
     defaultBranch,
     disabled,
     accountName,
@@ -23,6 +24,8 @@
     repoId: string;
     workflowId: number;
     gitRef: string;
+    /** Refs the workflow no longer lists whose uncertain start waits for its release. */
+    lockedRefs: string[];
     defaultBranch: string | undefined;
     disabled: boolean;
     accountName: (accountId: string) => string;
@@ -73,6 +76,10 @@
         {branch}{branch === defaultBranch
           ? m().dispatch.target.defaultBranch
           : ''}
+      </option>{/each}{#each lockedRefs as branch (branch)}<option
+        value={branch}
+      >
+        {branch} · {m().dispatch.uncertain.title}
       </option>{/each}
   </select>
 </label>

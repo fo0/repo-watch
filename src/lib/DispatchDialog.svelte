@@ -172,6 +172,7 @@
     const key = targetKey(target);
     await panel.starts.release(held);
     if (!alive || targetKey(target) !== key) return;
+    form.leaveReleasedRef();
     outcome = null;
     watched = null;
     error = '';
@@ -222,6 +223,7 @@
         repoId={form.repoId}
         workflowId={form.workflowId}
         gitRef={form.ref}
+        lockedRefs={form.lockedRefs}
         defaultBranch={form.repo?.defaultBranch}
         disabled={starting}
         accountName={(id) => accountLabel(snapshot, id, panel.native)}

@@ -56,6 +56,15 @@ export class DispatchForm {
     workflowId: this.workflowId,
     ref: this.ref,
   });
+  /**
+   * Refs of the workflow with an uncertain start that it no longer lists.
+   * The form offers them for the release only: `validation` refuses a start.
+   */
+  lockedRefs = $derived.by(() =>
+    this.#panel.starts
+      .uncertainRefs(this.target)
+      .filter((ref) => !this.workflow?.refs.includes(ref)),
+  );
   validation = $derived.by(() =>
     this.#panel.snapshot && this.repo && this.workflow
       ? validateDispatch(this.#panel.snapshot, this.request('validation'))
@@ -100,24 +109,21 @@ export class DispatchForm {
     this.editingPinId = null;
     const workflow = this.workflows.find((item) => item.id === value);
     this.#values = {};
-    // The ref of this workflow's last start here, while the workflow still lists it.
-    const last =
-      workflow &&
-      this.#lastRefs &&
-      lastRef({
-        accountId: this.repo?.accountId ?? '',
-        repoId: this.repoId,
-        workflowId: value,
-      });
-    this.ref =
-      last && workflow.refs.includes(last)
-        ? last
-        : (this.repo?.defaultBranch ?? 'main');
-    if (workflow && !workflow.refs.includes(this.ref))
-      this.ref = workflow.refs[0] ?? '';
+    this.ref = this.#initialRef();
     this.pinLabel = workflow?.name ?? '';
     this.#pinQuickStart = false;
   };
+  /** The ref the form opens the workflow with. */
+  #initialRef() {
+    const { repo, workflow } = this;
+    // The ref of this workflow's last start here, while the workflow still lists it.
+    const last = workflow && this.#lastRefs && lastRef(this.target);
+    if (last && workflow.refs.includes(last)) return last;
+    const main = repo?.defaultBranch ?? 'main';
+    return workflow && !workflow.refs.includes(main)
+      ? (workflow.refs[0] ?? '')
+      : main;
+  }
   selectRepo = (value: string) => {
     this.repoId = value;
     // `workflows` already follows the new repository.
@@ -129,6 +135,14 @@ export class DispatchForm {
     this.#onRetarget();
     this.ref = value;
   };
+  /** After a release: a ref that only its lock kept offered gives way to a listed one. */
+  leaveReleasedRef() {
+    if (
+      !this.workflow?.refs.includes(this.ref) &&
+      !this.lockedRefs.includes(this.ref)
+    )
+      this.changeRef(this.#initialRef());
+  }
   setInput = (name: string, value: InputValue) => {
     this.#values = { ...this.#values, [name]: value };
   };
