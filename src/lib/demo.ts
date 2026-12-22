@@ -28,6 +28,12 @@ const fingerprint = (request: DispatchRequest) =>
     Object.entries(request.inputs).sort(([a], [b]) => a.localeCompare(b)),
   ]);
 
+/** For saving favorites: natively a repository need not be shown for that. */
+const withAllShown = (data: Snapshot): Snapshot => ({
+  ...data,
+  repos: data.repos.map((repo) => ({ ...repo, selected: true })),
+});
+
 /** The fixture under the native rule: each account's newest repositories. */
 function initial(
   pins?: Pin[],
@@ -61,10 +67,7 @@ export function createDemoBridge(
     const stored = JSON.parse(storage?.getItem(PREFERENCE_KEY) ?? 'null');
     if (stored && Array.isArray(stored.pins)) {
       // A saved pin may belong to any fixture repository; it keeps it shown.
-      const validation = copy(data);
-      validation.repos.forEach((r) => {
-        r.selected = true;
-      });
+      const validation = withAllShown(data);
       data = initial(
         stored.pins.flatMap((pin: Pin) => {
           try {
@@ -144,11 +147,13 @@ export function createDemoBridge(
       return snapshot();
     },
     async savePin(pin) {
-      const safe = safePin(data, copy(pin));
+      const safe = safePin(withAllShown(data), copy(pin));
       // An edited favorite keeps its place, as natively.
       data.pins = data.pins.some((p) => p.id === safe.id)
         ? data.pins.map((p) => (p.id === safe.id ? safe : p))
         : [...data.pins, safe];
+      // A favorite selects its repository, also one deselected before an undo.
+      data.repos.find((r) => r.id === safe.repoId)!.selected = true;
       persist();
       return snapshot();
     },

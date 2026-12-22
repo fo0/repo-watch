@@ -459,10 +459,17 @@ impl<T: Transport> LiveStore<T> {
         self.cache
             .save_pin(&pin.account_id, &pin)
             .map_err(pin_save_error)?;
+        let mut repos = self.data.repos.iter();
+        let shown = repos.any(|r| r.id == pin.repo_id && r.selected);
         // An edited favorite keeps its place, as its cache row does.
         match self.data.pins.iter_mut().find(|p| p.id == pin.id) {
             Some(known) => *known = pin,
             None => self.data.pins.push(pin),
+        }
+        // A favorite always shows its repository. One restored by „Rückgängig“ may have lost
+        // it to a listing that came in between: it is selected and loads again at once.
+        if !shown {
+            self.reselect();
         }
         Ok(self.snapshot())
     }
