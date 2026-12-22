@@ -82,6 +82,7 @@ test('the dialog asks and starts the form as it is now without the input', async
   await start.click();
   const outcome = dialog.locator('.outcome');
   await expect(outcome).toBeFocused();
+  await expect(outcome).toContainText('Noch nicht gestartet');
   await expect(outcome).toContainText(
     '„develop“ kennt nicht: dry_run. Es wurde nichts gestartet.',
   );

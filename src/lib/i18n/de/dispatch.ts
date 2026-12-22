@@ -66,6 +66,8 @@ export const dispatch = {
     rejected: 'Start abgelehnt',
     viewRun: (runId: number) => `Run #${runId} auf GitHub ansehen`,
     showInHistory: 'Im Verlauf anzeigen',
+    /** Title above a question whose answer starts the workflow. */
+    notStartedYet: 'Noch nicht gestartet',
     /** Starts without the inputs the message names. */
     startWithout: (count: number): string =>
       count === 1
