@@ -40,9 +40,13 @@ export function startQuestion(
   { label, answer }: StartOptions,
   stands: NonNullable<Notice['stands']>,
 ): Pick<Notice, 'action' | 'stands'> {
-  /** Also why the request itself cannot go out, e.g. its repository left. */
+  /**
+   * As the start button: also off while a favorite is saved, maybe with other
+   * values, and once the request cannot go out, e.g. its repository left.
+   */
   const off = () =>
     panel.starts.gate(payload, 'favorite').reason ??
+    (panel.templateBusy ? m().dispatch.dialog.savingFavorite : null) ??
     (panel.snapshot && validateDispatch(panel.snapshot, payload));
   const run = () => {
     if (off() || !stands(panel.snapshot)) return;

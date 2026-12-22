@@ -211,6 +211,28 @@ describe('A start that asks to leave inputs out', () => {
     expect(question('v0.1.0')).toBeDefined();
   });
 
+  it('waits while its favorite is being saved', async () => {
+    const { panel, bridge, sent, notice } = await setup();
+    const pin = panel.snapshot!.pins[0]!;
+    panel.favorites.launch(pin);
+    await flush();
+    const asked = notice()!;
+    const save = bridge.savePin;
+    let answer = () => {};
+    bridge.savePin = async (saved) => {
+      await new Promise<void>((done) => (answer = done));
+      return save(saved);
+    };
+    const saving = panel.saveTemplate({ ...pin, ref: 'develop' });
+    expect(asked.action!.off!()).toBe('Favorit wird gespeichert …');
+    asked.action!.run();
+    await flush();
+    expect(sent).toHaveLength(1);
+    answer();
+    await saving;
+    expect(notice()).toBeUndefined();
+  });
+
   it('is never asked for a favorite that changed while the answer was read', async () => {
     const { panel, bridge, notice } = await setup();
     const pin = panel.snapshot!.pins[0]!;
