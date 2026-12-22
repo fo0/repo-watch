@@ -350,6 +350,30 @@ fn a_cancelled_reconnect_the_vault_will_not_undo_stays_connected() {
     assert!(!h.vault.holds("github-1"));
 }
 
+#[test]
+fn a_cancelled_connect_still_loads_a_repository_that_moved_up_before_it() {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-1".into(), (1..=11).collect());
+    let mut h = Harness::new("connect-cancelled-wake", remote, &["github-1"]);
+    h.live.refresh();
+    h.live.set_refresh_interval(1800).unwrap();
+    let hidden = h.live.snapshot().repos[0].id.clone();
+    let snapshot = h
+        .live
+        .set_repo_hidden("github-1".into(), hidden, true)
+        .unwrap();
+    let moved_up = unread_ids(&snapshot)[0].to_owned();
+    assert_eq!(h.live.worker_wait(), 0);
+    let current = cancelled_while_loading(&h);
+    h.live
+        .connect_account(account("github-2"), commit("github-2"), current)
+        .unwrap_err();
+    assert_eq!(unread_ids(&h.live.snapshot()), [moved_up]);
+    assert_eq!(h.live.worker_wait(), 0, "not only after a whole interval");
+    assert!(unread_ids(&h.live.refresh()).is_empty());
+    assert_eq!(h.live.worker_wait(), 1800);
+}
+
 /// The panel selects the account a connect returned by reading `accounts.last()`.
 fn last_id(snapshot: &Snapshot) -> &str {
     &snapshot.accounts.last().expect("a connected account").id

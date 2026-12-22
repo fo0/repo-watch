@@ -178,6 +178,8 @@ struct Checkpoint {
     browsed: Browsed,
     tracked: BTreeMap<u64, RunTracker>,
     health: Health,
+    /// A repository that moved up before the connect is unread again after its undo.
+    wake: bool,
 }
 impl<T: Transport> LiveStore<T> {
     /// Adds a verified account. Its cache row is written before `commit` stores the
@@ -242,6 +244,7 @@ impl<T: Transport> LiveStore<T> {
             browsed: self.browsed.clone(),
             tracked: self.tracked.clone(),
             health: self.health.clone(),
+            wake: self.wake,
         }
     }
     fn restore(&mut self, before: Checkpoint) {
@@ -252,6 +255,7 @@ impl<T: Transport> LiveStore<T> {
         self.browsed = before.browsed;
         self.tracked = before.tracked;
         self.health = before.health;
+        self.wake = before.wake;
     }
     /// Gives an account, already restored in memory, its previous cache row and credential
     /// back. It stays connected either way, so a vault that refuses still leaves an account
