@@ -150,7 +150,7 @@ export class Panel {
    */
   accept(value: Snapshot) {
     if ((value.revision ?? Infinity) < (this.snapshot?.revision ?? 0)) return;
-    this.starts.retainAccounts(value);
+    this.starts.retain(value);
     this.snapshot = value;
     this.actions.settle();
     if (!this.native) return;

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createDemoBridge, type Bridge } from './demo';
 import { RESTART_COOLDOWN } from './favorites.svelte';
 import { lastRef } from './lastRefs';
+import { targetKey } from './model';
 import { Panel } from './panel.svelte';
 import { startReasons } from './startReason';
 import type { DispatchOutcome, DispatchRequest, Snapshot } from './types';
@@ -175,6 +176,66 @@ describe('A start that asks to leave inputs out', () => {
     expect(notice()).toBeUndefined();
     expect(await second).toEqual({ outcome: accepted });
     expect(notice()).toBeUndefined();
+  });
+
+  it('goes once its favorite is saved, removed or restored', async () => {
+    const { panel, sent, push } = await setup();
+    const pin = panel.snapshot!.pins[0]!;
+    const edited = { ...pin, inputs: { ...pin.inputs, version: '2.0.0' } };
+    const question = (ref = pin.ref) =>
+      panel.notices.get(targetKey({ ...pin, ref }));
+    const ask = (ref = pin.ref) =>
+      panel.starts.dispatch({ ...pin, ref, requestId: crypto.randomUUID() });
+    const changes: [string, () => unknown][] = [
+      ['saved', () => panel.saveTemplate(edited)],
+      ['removed', () => panel.favorites.remove(pin.id)],
+      ['restored', () => panel.saveTemplate(pin)],
+      ['moved', () => panel.saveTemplate({ ...pin, ref: 'develop' })],
+      ['pushed', () => push({ ...panel.snapshot!, pins: [edited] })],
+    ];
+    // The question of another ref has nothing to do with this favorite.
+    await ask('v0.1.0');
+    for (const [change, apply] of changes) {
+      await ask();
+      const asked = question()!;
+      expect(asked.action!.off!(), change).toBeNull();
+      sent.length = 0;
+      await apply();
+      expect(question(), change).toBeUndefined();
+      // Its request holds the old values: not even a late press sends it.
+      asked.action!.run();
+      await flush();
+      expect(sent, change).toEqual([]);
+    }
+    expect(question('v0.1.0')).toBeDefined();
+  });
+
+  it('is never asked for a favorite that changed while the answer was read', async () => {
+    const { panel, bridge, notice } = await setup();
+    const pin = panel.snapshot!.pins[0]!;
+    const read = bridge.snapshot;
+    bridge.snapshot = async () => ({ ...(await read()), pins: [] });
+    panel.favorites.launch(pin);
+    await flush();
+    expect(panel.starts.settledFor(pin)?.result).toMatchObject({
+      outcome: { leftOut: ['dry_run'] },
+    });
+    expect(notice()).toBeUndefined();
+  });
+
+  it('offers no start once its repository left the tray', async () => {
+    const { panel, sent, push, notice } = await setup();
+    await panel.starts.dispatch(request, { label: 'A' });
+    const { repos } = panel.snapshot!;
+    push({
+      ...panel.snapshot!,
+      repos: repos.map((repo) => ({ ...repo, selected: false })),
+    });
+    expect(notice()!.action!.off!()).toBe('Repository nicht im Tray.');
+    notice()!.action!.run();
+    await flush();
+    expect(sent).toHaveLength(1);
+    expect(panel.notices.items).toHaveLength(1);
   });
 
   it('starts a favorite under its name and lets it cool down again', async () => {

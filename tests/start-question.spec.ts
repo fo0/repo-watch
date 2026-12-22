@@ -1,77 +1,12 @@
 import { expect, test, type Page } from './support/test';
-import fixture from '../fixtures/demo.json' with { type: 'json' };
-import { openPage, templateCard } from './support/demo';
-import {
-  installTauriMock,
-  pushSnapshot,
-  readCalls,
-  type TauriMock,
-} from './support/tauriMock';
+import { templateCard } from './support/demo';
+import { openFavorites, requests, WITHOUT } from './support/startQuestion';
+import { pushSnapshot } from './support/tauriMock';
 
-type State = {
-  /** Inputs `develop` does not declare; the service asks before it drops them. */
-  missing: string[];
-  /** Holds every answer back while set. */
-  hold: boolean;
-  offline: boolean;
-};
-
-/**
- * Labelled IPC mock of the native shell on the Favoriten page: the favorite
- * „Windows build“ starts on `develop`, whose workflow file is older.
- */
-async function openFavorites(page: Page): Promise<TauriMock<State>> {
-  const mock = await installTauriMock<{ fixture: typeof fixture }, State>(
-    page,
-    ({ fixture }, state) => {
-      const snapshot = () => ({
-        ...structuredClone(fixture),
-        mode: 'live',
-        stale: false,
-        connectivity: state.offline ? 'offline' : 'online',
-        message: undefined,
-        pins: fixture.pins.map((pin) => ({ ...pin, ref: 'develop' })),
-      });
-      return async (cmd, args) => {
-        if (cmd === 'snapshot' || cmd === 'refresh_snapshot') return snapshot();
-        if (cmd !== 'dispatch_workflow') return null;
-        while (state.hold) await new Promise((done) => setTimeout(done, 20));
-        const { leaveOut } = args!.request as { leaveOut?: string[] };
-        if (state.missing.every((name) => leaveOut?.includes(name)))
-          return { state: 'accepted', runId: 9001, message: 'Mock-Run #9001.' };
-        const names = state.missing.join(', ');
-        return {
-          state: 'rejected',
-          message: `„develop“ kennt nicht: ${names}. Es wurde nichts gestartet.`,
-          leftOut: state.missing,
-        };
-      };
-    },
-    {
-      arg: { fixture },
-      state: { missing: ['dry_run'], hold: false, offline: false },
-    },
-  );
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      'repowatch.activeAccount.v1',
-      JSON.stringify('demo-personal'),
-    ),
-  );
-  await page.goto('/');
-  await openPage(page, 'favorites');
-  return mock;
-}
 async function openDialog(page: Page) {
   await templateCard(page, 'Windows build').locator('.pin-open').click();
   return page.getByRole('dialog', { name: 'Workflow starten' });
 }
-type Request = { ref: string; inputs: object; leaveOut?: string[] };
-const requests = async (page: Page) =>
-  (await readCalls(page, 'dispatch_workflow')).map(
-    ({ args }) => args!.request as Request,
-  );
-const WITHOUT = 'Ohne diese Eingabe starten';
 
 test('the dialog asks and starts the form as it is now without the input', async ({
   page,

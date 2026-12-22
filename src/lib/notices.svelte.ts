@@ -1,4 +1,5 @@
 import type { NoticeTone } from './StatusBanners.svelte';
+import type { Snapshot } from './types';
 
 /** Key of the one general panel notice (refresh, settings, links). */
 export const PANEL_NOTICE = 'panel';
@@ -24,6 +25,8 @@ export interface Notice {
    * right now.
    */
   action?: { label: string; run: () => void; off?: () => string | null };
+  /** Whether it still holds; a snapshot that ends it takes the notice along. */
+  stands?: (snapshot: Snapshot | null) => boolean;
   /**
    * Closes after this many milliseconds; subtle notices default to
    * `SUCCESS_TIMEOUT`. Only a notice with an action waits while hovered or
