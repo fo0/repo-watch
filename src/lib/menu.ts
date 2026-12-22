@@ -1,3 +1,5 @@
+import { focusLost } from './focus';
+
 /**
  * Keyboard and pointer behaviour of a popup menu (WAI-ARIA menu button
  * pattern): arrow keys, Home and End move focus between the items, Escape
@@ -74,9 +76,9 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     (node.contains(target) || !!current.trigger?.contains(target));
   const close = (refocus: boolean) => {
     if (closed) return;
-    closed = true;
     if (refocus) current.trigger?.focus();
     current.onClose();
+    closed = true;
   };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') {
@@ -104,8 +106,17 @@ export function menu(node: HTMLElement, options: MenuOptions) {
   const onPointer = (event: PointerEvent) => {
     if (!inside(event.target)) close(false);
   };
+  /**
+   * A menu whose row moves in its list loses focus in the middle of the page
+   * update and gets it back at its end, so only then is it known whether
+   * focus really left. Dropped with its item, it goes to the menu button.
+   */
   const onFocusOut = (event: FocusEvent) => {
-    if (!inside(event.relatedTarget)) close(false);
+    if (inside(event.relatedTarget)) return;
+    queueMicrotask(() => {
+      if (!document.hasFocus()) close(false);
+      else if (!inside(document.activeElement)) close(focusLost());
+    });
   };
   node.addEventListener('keydown', onKey);
   node.addEventListener('focusout', onFocusOut);
@@ -117,6 +128,7 @@ export function menu(node: HTMLElement, options: MenuOptions) {
       current = next;
     },
     destroy() {
+      closed = true;
       node.removeEventListener('keydown', onKey);
       node.removeEventListener('focusout', onFocusOut);
       document.removeEventListener('pointerdown', onPointer, true);

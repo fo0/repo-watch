@@ -86,15 +86,18 @@
   }
 
   /**
-   * Places the open menu and keeps it at its button while the body scrolls;
-   * once the button scrolled out of sight the menu closes.
+   * Places the open menu and keeps it at its button while the body scrolls or
+   * a row changes its place; once the button is out of sight the menu closes.
    */
   function place(node: HTMLElement) {
     position(node);
     const body = trigger?.closest('.content');
+    let top = trigger?.getBoundingClientRect().top;
     const follow = () => {
       const view = body?.getBoundingClientRect();
       const button = trigger?.getBoundingClientRect();
+      if (button?.top === top) return;
+      top = button?.top;
       if (
         !view ||
         !button ||
@@ -111,11 +114,17 @@
       position(node);
     };
     body?.addEventListener('scroll', follow);
-    return { destroy: () => body?.removeEventListener('scroll', follow) };
+    const rows = new MutationObserver(follow);
+    if (body) rows.observe(body, { childList: true, subtree: true });
+    return {
+      destroy() {
+        body?.removeEventListener('scroll', follow);
+        rows.disconnect();
+      },
+    };
   }
-  /** Idempotent: a menu removed while focused reports its focusout late. */
   function close() {
-    if (open) open = false;
+    open = false;
   }
 
   // A right click on the repository's row opens the same menu at the pointer.
