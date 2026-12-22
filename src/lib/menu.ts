@@ -109,13 +109,15 @@ export function menu(node: HTMLElement, options: MenuOptions) {
   /**
    * A menu whose row moves in its list loses focus in the middle of the page
    * update and gets it back at its end, so only then is it known whether
-   * focus really left. Dropped with its item, it goes to the menu button.
+   * focus really left. Dropped with its item, it goes to the menu button; on
+   * its way to another element, which gets it after this, it is left alone.
    */
   const onFocusOut = (event: FocusEvent) => {
     if (inside(event.relatedTarget)) return;
     queueMicrotask(() => {
       if (!document.hasFocus()) close(false);
-      else if (!inside(document.activeElement)) close(focusLost());
+      else if (!inside(document.activeElement))
+        close(!event.relatedTarget && focusLost());
     });
   };
   node.addEventListener('keydown', onKey);

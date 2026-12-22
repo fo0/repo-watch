@@ -137,3 +137,20 @@ test('an open menu closes when the window loses focus', async ({ page }) => {
   });
   await expect(menu).toHaveCount(0);
 });
+
+test('an open menu leaves focus to the element that takes it', async ({
+  page,
+}) => {
+  await openNative(page);
+  const { menu } = await openRowMenu(page, 'demo-dev/launch-kit-demo');
+  // Assistive technology moves focus without a key, a click or a script.
+  const browser = await page.context().newCDPSession(page);
+  const { root } = await browser.send('DOM.getDocument');
+  const { nodeId } = await browser.send('DOM.querySelector', {
+    nodeId: root.nodeId,
+    selector: '[aria-keyshortcuts="/ Control+F"]',
+  });
+  await browser.send('DOM.focus', { nodeId });
+  await expect(menu).toHaveCount(0);
+  await expect(page.locator('[aria-keyshortcuts="/ Control+F"]')).toBeFocused();
+});
