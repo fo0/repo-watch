@@ -50,12 +50,16 @@
     <p class="field-help">{note}</p>
   {:else}
     <label class="startup-option">
+      <!-- A running read turns the switch off via aria-disabled, like the
+           repair buttons below: it keeps focus when the panel comes back. -->
       <input
         type="checkbox"
         bind:this={checkbox}
         checked={autostart.checked}
-        disabled={autostart.busy || !autostart.editable}
+        disabled={!autostart.editable}
+        aria-disabled={autostart.busy ? 'true' : undefined}
         aria-describedby={note ? 'startup-status' : undefined}
+        onclick={(event) => autostart.busy && event.preventDefault()}
         onchange={(event) => {
           autostart.stage(event.currentTarget.checked);
           event.currentTarget.checked = autostart.checked;

@@ -246,6 +246,25 @@ test('„Windows-Autostart öffnen“ keeps focus while the return re-reads Wind
   await expect(open).toBeFocused();
 });
 
+test('the switch keeps focus and takes nothing while the return re-reads Windows', async ({
+  page,
+}) => {
+  const mock = await setup(page);
+  const checkbox = page.getByRole('checkbox', { name: 'Mit Windows starten' });
+  await expect(checkbox).toBeEnabled();
+  await mock.configure({ readDelay: 350 });
+  await checkbox.focus();
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Space');
+  await expect(checkbox).not.toBeChecked();
+  await expect(checkbox).toBeEnabled();
+  await expect(checkbox).not.toBeChecked();
+  await expect(checkbox).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(checkbox).toBeChecked();
+});
+
 test('foreign registrations cannot be edited; future Windows formats stay unknown', async ({
   page,
 }) => {
