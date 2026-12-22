@@ -70,16 +70,6 @@
   /** „Run abbrechen“ asks once more before it cancels. */
   const confirm = new ArmedConfirm<true>();
   onDestroy(confirm.disarm);
-  /**
-   * Escape on the armed button disarms it and focus stays, as in „Läuft
-   * gerade“; the prevented key never reaches the panel, which would leave
-   * the Verlauf.
-   */
-  function disarmOnEscape(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || !confirm.is(true)) return;
-    event.preventDefault();
-    confirm.disarm();
-  }
 </script>
 
 <article class="run" class:expanded data-run={`${run.repoId}:${run.id}`}>
@@ -178,7 +168,7 @@
             onclick={() =>
               !cancelling && confirm.press(true, () => onCancel?.())}
             onblur={confirm.disarm}
-            onkeydown={disarmOnEscape}
+            onkeydown={(event) => confirm.keydown(event, true)}
           >
             <Icon name="stop" size={13} />{cancelling
               ? cancelText.pendingTitle

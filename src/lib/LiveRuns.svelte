@@ -36,15 +36,6 @@
   function press(run: Run) {
     if (!isCancelling(run)) confirm.press(run.id, () => onCancel?.(run));
   }
-  /**
-   * Escape on an armed stop button disarms it at once and focus stays; the
-   * prevented key never reaches the panel shortcuts.
-   */
-  function disarmOnEscape(event: KeyboardEvent, run: Run) {
-    if (event.key !== 'Escape' || !confirm.is(run.id)) return;
-    event.preventDefault();
-    confirm.disarm();
-  }
   onDestroy(confirm.disarm);
 </script>
 
@@ -100,7 +91,7 @@
               : text.run}
           onclick={() => press(run)}
           onblur={() => confirm.is(run.id) && confirm.disarm()}
-          onkeydown={(event) => disarmOnEscape(event, run)}
+          onkeydown={(event) => confirm.keydown(event, run.id)}
         >
           {#if stopping}<Icon
               name="spinner"

@@ -1,5 +1,5 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
-import { expect, test, type Page } from './support/test';
+import { expect, test, type Locator, type Page } from './support/test';
 import { expectPage, maximizeButton, openPage } from './support/demo';
 import { installTauriMock, readCalls } from './support/tauriMock';
 
@@ -7,10 +7,16 @@ const liveSection = (page: Page) =>
   page.getByRole('region', { name: 'Läuft gerade', exact: true });
 const stop = (page: Page, id: number) =>
   page.locator(`button[data-cancel-run="${id}"]`);
+/** The confirming click, once the armed button takes it (`CONFIRM_GUARD_MS`). */
+async function confirm(page: Page, button: Locator) {
+  await page.clock.runFor(400);
+  await button.click();
+}
 const RUN = 'demo-dev/launch-kit-demo · Desktop build #8401';
 
 test.describe('demo', () => {
   test.beforeEach(async ({ page }) => {
+    await page.clock.install();
     await page.goto('/');
     await expect(maximizeButton(page, 'runs')).toBeVisible();
   });
@@ -34,7 +40,7 @@ test.describe('demo', () => {
       ),
     ).toBeVisible();
 
-    await button.click();
+    await confirm(page, button);
     await expect(
       page
         .getByRole('status')
@@ -50,6 +56,49 @@ test.describe('demo', () => {
       page.locator('article.run').filter({ hasText: '#8401' }),
     ).toContainText('Abgebrochen');
   });
+
+  test('a double-click only arms the stop button', async ({ page }) => {
+    const button = stop(page, 8401);
+    await button.dblclick();
+    await expect(button).toHaveText('Abbrechen?');
+    // Past the demo's latency: nothing was cancelled.
+    await page.clock.runFor(1000);
+    await expect(button).toHaveText('Abbrechen?');
+    // The ignored click left the 4 s of the first one running.
+    await page.clock.runFor(3000);
+    await expect(button).toHaveAccessibleName(`${RUN} abbrechen`);
+  });
+
+  for (const view of ['Läuft gerade', 'Verlauf'] as const)
+    test(`a held Enter only arms the stop button; the next press cancels (${view})`, async ({
+      page,
+    }) => {
+      if (view === 'Verlauf') {
+        await openPage(page, 'runs');
+        await page
+          .locator('article.run')
+          .filter({ hasText: '#8403' })
+          .locator('.run-button')
+          .click();
+      }
+      const button =
+        view === 'Verlauf' ? page.locator('.run-cancel') : stop(page, 8403);
+      const cancelled = page
+        .getByRole('status')
+        .filter({ hasText: 'Abbruch von #8403 angefordert.' });
+      await button.focus();
+      await page.keyboard.down('Enter');
+      for (let repeat = 0; repeat < 5; repeat++) {
+        await page.clock.runFor(500);
+        await page.keyboard.down('Enter');
+      }
+      await expect(button).toHaveText(/bbrechen\?$/);
+      await expect(cancelled).toHaveCount(0);
+      await page.keyboard.up('Enter');
+      await page.keyboard.press('Enter');
+      await page.clock.runFor(1000);
+      await expect(cancelled).toBeVisible();
+    });
 
   test('leaving an armed stop button disarms it', async ({ page }) => {
     const button = stop(page, 8402);
@@ -87,7 +136,7 @@ test.describe('demo', () => {
     await expect(cancel).toHaveText('Run abbrechen');
     await cancel.click();
     await expect(cancel).toHaveText('Wirklich abbrechen?');
-    await cancel.click();
+    await confirm(page, cancel);
     await expect(row.locator('.run-status')).toHaveText('Abgebrochen');
     // A completed run offers no cancel.
     await expect(row.getByRole('button', { name: /abbrechen/i })).toHaveCount(
@@ -147,10 +196,11 @@ test('natively the stop button sends exactly one cancel_run for the run', async 
     },
     { arg: fixture, state: { cancelled: 0 } },
   );
+  await page.clock.install();
   await page.goto('/');
   const button = stop(page, 8401);
   await button.click();
-  await button.click();
+  await confirm(page, button);
   await expect(
     page
       .getByRole('status')

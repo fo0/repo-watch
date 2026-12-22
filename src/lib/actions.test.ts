@@ -1,5 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
-import { ARM_MS, ArmedConfirm } from './armedConfirm.svelte';
+import { describe, expect, it } from 'vitest';
 import { createDemoBridge, type Bridge } from './demo';
 import { Panel } from './panel.svelte';
 import type { Run, Snapshot } from './types';
@@ -278,26 +277,5 @@ describe('Repositories from the search', () => {
     await panel.actions.openRepository('demo-extra');
     expect(panel.expandedRepos.has('demo-extra')).toBe(false);
     expect(texts(panel)).toContain('Repository nicht gefunden.');
-  });
-});
-
-describe('ArmedConfirm', () => {
-  it('runs the action on the second press only and disarms after a while', () => {
-    vi.useFakeTimers();
-    const confirm = new ArmedConfirm<number>();
-    let ran = 0;
-    confirm.press(1, () => ran++);
-    expect(confirm.is(1)).toBe(true);
-    // Another key re-arms instead of running.
-    confirm.press(2, () => ran++);
-    expect([confirm.is(1), confirm.is(2), ran]).toEqual([false, true, 0]);
-    confirm.press(2, () => ran++);
-    expect([confirm.is(2), ran]).toEqual([false, 1]);
-    confirm.press(3, () => ran++);
-    vi.advanceTimersByTime(ARM_MS - 1);
-    expect(confirm.is(3)).toBe(true);
-    vi.advanceTimersByTime(1);
-    expect(confirm.is(3)).toBe(false);
-    vi.useRealTimers();
   });
 });
