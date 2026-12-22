@@ -339,10 +339,10 @@ impl Transport for Fake {
     }
 }
 
-/// Synthetic vault that only records which accounts hold a credential.
+/// Synthetic vault: which accounts hold which synthetic credential.
 #[derive(Default)]
 pub(super) struct Vault {
-    pub(super) held: Mutex<BTreeSet<String>>,
+    pub(super) held: Mutex<BTreeMap<String, String>>,
     /// Every delete fails, as a vault that refuses to remove an entry.
     pub(super) refuse_delete: AtomicBool,
     /// Every read fails, as a vault that is unavailable.
@@ -350,7 +350,10 @@ pub(super) struct Vault {
 }
 impl Vault {
     pub(super) fn holds(&self, account: &str) -> bool {
-        self.held.lock().unwrap().contains(account)
+        self.held.lock().unwrap().contains_key(account)
+    }
+    pub(super) fn credential(&self, account: &str) -> Option<String> {
+        self.held.lock().unwrap().get(account).cloned()
     }
 }
 impl NativeKeyring for Vault {
@@ -358,12 +361,11 @@ impl NativeKeyring for Vault {
         if self.refuse_read.load(Ordering::SeqCst) {
             return Err(AuthError::KeyringUnavailable);
         }
-        Ok(self
-            .holds(account)
-            .then(|| SecretToken::new("synthetic-credential".into())))
+        Ok(self.credential(account).map(SecretToken::new))
     }
-    fn write_token(&self, account: &str, _: &SecretToken) -> Result<(), AuthError> {
-        self.held.lock().unwrap().insert(account.into());
+    fn write_token(&self, account: &str, token: &SecretToken) -> Result<(), AuthError> {
+        let value = token.with_secret(str::to_owned);
+        self.held.lock().unwrap().insert(account.into(), value);
         Ok(())
     }
     fn delete_token(&self, account: &str) -> Result<(), AuthError> {
@@ -401,7 +403,9 @@ pub(super) fn request(id: &str, git_ref: &str) -> DispatchRequest {
         request_id: id.into(),
     }
 }
-pub(super) fn commit(id: &'static str) -> impl FnOnce(&dyn NativeKeyring) -> Result<(), String> {
+pub(super) fn commit(
+    id: &'static str,
+) -> impl FnOnce(&dyn NativeKeyring) -> Result<Option<SecretToken>, String> {
     move |keyring| {
         browser_auth::commit_credential(
             keyring,

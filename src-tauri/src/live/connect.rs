@@ -1,18 +1,18 @@
 //! Adding and removing accounts: a token, a gh CLI import or a browser sign-in.
 use super::{
-    account_save_failed, empty_snapshot, now, number, text, url, with_notice, HttpTransport,
-    LiveStore,
+    account_save_failed, browse::Browsed, empty_snapshot, health::Health, now, number,
+    schedule::Schedule, text, url, with_notice, HttpTransport, LiveStore,
 };
 use crate::{
     auth::{NativeKeyring, SecretToken},
     browser_auth::{self, BrowserCredential, BrowserTokens, NativeOAuthTransport, OAuthTransport},
-    github::{ApiClient, ApiRequest, Transport},
+    github::{ApiClient, ApiRequest, RunTracker, Transport},
     i18n::tr,
     models::*,
     trf,
 };
 use serde_json::Value;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 fn sign_in_cancelled() -> String {
     tr("Anmeldung wurde abgebrochen.", "Sign-in was cancelled.").into()
@@ -106,9 +106,11 @@ impl LiveStore<HttpTransport> {
             }
             .into(),
         };
-        self.connect_account(account, |keyring| {
-            browser_auth::commit_credential(keyring, &id, &token, &still_current)
-        })
+        self.connect_account(
+            account,
+            |keyring| browser_auth::commit_credential(keyring, &id, &token, &still_current),
+            &still_current,
+        )
     }
     pub fn connect_browser(
         &mut self,
@@ -135,20 +137,36 @@ impl LiveStore<HttpTransport> {
             login,
             label: "GitHub · Browser".into(),
         };
-        self.connect_account(account, |keyring| {
-            browser_auth::commit_credential(keyring, &id, &encoded, &still_current)
-        })
+        self.connect_account(
+            account,
+            |keyring| browser_auth::commit_credential(keyring, &id, &encoded, &still_current),
+            &still_current,
+        )
     }
+}
+
+/// Everything a refresh changes in memory, kept while a connect loads its repositories.
+struct Checkpoint {
+    data: Snapshot,
+    schedule: Schedule,
+    poll_at: BTreeMap<String, u64>,
+    history_since: BTreeMap<String, u64>,
+    browsed: Browsed,
+    tracked: BTreeMap<u64, RunTracker>,
+    health: Health,
 }
 impl<T: Transport> LiveStore<T> {
     /// Adds a verified account. Its cache row is written before `commit` stores the
     /// credential, so a connected account always survives a restart and stays removable from
     /// the panel even when a later full snapshot write fails. A failed row write leaves the
     /// vault untouched; a failed commit never leaves a vault entry that no account can remove.
+    /// `commit` returns the credential it replaced: a connect cancelled while its repositories
+    /// load is taken back completely, and a reconnect returns to that credential.
     pub(super) fn connect_account(
         &mut self,
         account: Account,
-        commit: impl FnOnce(&dyn NativeKeyring) -> Result<(), String>,
+        commit: impl FnOnce(&dyn NativeKeyring) -> Result<Option<SecretToken>, String>,
+        still_current: impl Fn() -> bool,
     ) -> Result<Snapshot, String> {
         let id = account.id.clone();
         let stored = self
@@ -164,20 +182,57 @@ impl<T: Transport> LiveStore<T> {
                 .save_snapshot(&id, &minimal)
                 .map_err(|_| account_save_failed())?;
         }
-        if let Err(error) = commit(self.keyring.as_ref()) {
-            return Err(if stored {
-                error
-            } else {
-                self.abandon_new_account(account, error)
-            });
-        }
+        let replaced = match commit(self.keyring.as_ref()) {
+            Ok(replaced) => replaced,
+            Err(error) if stored => return Err(error),
+            Err(error) => return Err(self.abandon_new_account(account, error)),
+        };
+        let before = self.checkpoint();
         self.schedule.forget_account(&id, &self.data.repos);
         self.data.accounts.retain(|a| a.id != id);
-        self.data.accounts.push(account);
-        self.refresh();
-        Ok(self.snapshot())
+        self.data.accounts.push(account.clone());
+        let snapshot = self.refresh();
+        // The last step before the answer: the panel drops the answer of a cancelled connect.
+        if still_current() {
+            return Ok(snapshot);
+        }
+        self.restore(before);
+        Err(if stored {
+            self.undo_reconnect(&id, replaced)
+        } else {
+            self.abandon_new_account(account, sign_in_cancelled())
+        })
     }
-    /// Cleans up after a new account whose credential commit failed. Its row goes (best
+    fn checkpoint(&self) -> Checkpoint {
+        Checkpoint {
+            data: self.data.clone(),
+            schedule: self.schedule.clone(),
+            poll_at: self.poll_at.clone(),
+            history_since: self.history_since.clone(),
+            browsed: self.browsed.clone(),
+            tracked: self.tracked.clone(),
+            health: self.health.clone(),
+        }
+    }
+    fn restore(&mut self, before: Checkpoint) {
+        self.data = before.data;
+        self.schedule = before.schedule;
+        self.poll_at = before.poll_at;
+        self.history_since = before.history_since;
+        self.browsed = before.browsed;
+        self.tracked = before.tracked;
+        self.health = before.health;
+    }
+    /// Gives an account, already restored in memory, its previous cache row and credential
+    /// back. It stays connected either way, so a vault that refuses still leaves an account
+    /// the panel can reconnect or disconnect.
+    fn undo_reconnect(&mut self, id: &str, replaced: Option<SecretToken>) -> String {
+        self.persist();
+        browser_auth::restore_credential(self.keyring.as_ref(), id, replaced.as_ref())
+            .err()
+            .unwrap_or_else(sign_in_cancelled)
+    }
+    /// Cleans up after a new account whose connect failed or was cancelled. Its row goes (best
     /// effort; never pins, settings or claims) unless the credential may still be in the vault,
     /// as after a cancel whose rollback failed, or when the vault cannot even be read: then the
     /// entry is deleted once more, and if that fails too the row and the account stay, so the

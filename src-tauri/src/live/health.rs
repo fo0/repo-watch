@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// What the last refresh left for each account. Session-only like the timers: after a
 /// restart every account is stale until its first refresh, which lists its catalog again.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Health {
     /// Accounts showing their last known data, with what keeps them from refreshing.
     failing: BTreeMap<String, Connectivity>,

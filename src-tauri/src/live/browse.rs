@@ -11,7 +11,7 @@ pub(super) const BROWSED_REPOS: usize = 5;
 /// persisted: after a restart only the automatic selection and favorites remain. A dropped
 /// repository just loses this protection; the next catalog listing deselects it unless it is
 /// auto-selected or pinned.
-#[derive(Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub(super) struct Browsed(VecDeque<String>);
 impl Browsed {
     /// Moves the repository to the newest place, adding it if needed.

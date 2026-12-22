@@ -13,7 +13,7 @@ pub(super) const RETRY_SECONDS: u64 = 60;
 /// so a failing scope never makes the healthy ones refetch early. An unauthorized account
 /// sits out every request for the full interval, until it reconnects, or until the explicit
 /// repository-access refresh.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 pub(super) struct Schedule {
     catalog: BTreeMap<String, u64>,
     metadata: BTreeMap<String, u64>,

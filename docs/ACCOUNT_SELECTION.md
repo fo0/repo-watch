@@ -40,6 +40,6 @@ Public app update checks do not require an active account or token. Changing or 
 
 ## Local sign-in option
 
-**Bestehende Anmeldung auf diesem PC verwenden** is the first choice of **Anmeldeart wählen**. Only its **Lokale Anmeldung prüfen** starts discovery. Results appear as a compact list with one consent line naming the account and **Übernehmen** as the primary action; nothing is imported without that click ([local sign-in](LOCAL_AUTH.md)). **Zurück** or closing the dialog cancels a running check and discards its late result.
+**Bestehende Anmeldung auf diesem PC verwenden** is the first choice of **Anmeldeart wählen**. Only its **Lokale Anmeldung prüfen** starts discovery. Results appear as a compact list with one consent line naming the account and **Übernehmen** as the primary action; nothing is imported without that click ([local sign-in](LOCAL_AUTH.md)). **Zurück** or closing the dialog cancels a running check and discards its late result. A connection cancelled before it answers leaves nothing behind: no account and no credential, and an account that was connected before keeps its previous access.
 
 Account selection involves no GitHub App, consent, grant, secret, hosting, release, credential export or GitHub account switch. The publisher-dependent browser setup remains described in [browser authentication](BROWSER_AUTH.md).
