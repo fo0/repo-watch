@@ -17,6 +17,8 @@ pub(super) use crate::refresh_interval::RETRY_SECONDS;
 #[derive(Clone, Debug)]
 pub(super) struct Schedule {
     catalog: BTreeMap<String, u64>,
+    /// Why the last listing of an account failed for now, until one succeeds.
+    unlisted: BTreeMap<String, ScopeError>,
     metadata: BTreeMap<String, u64>,
     /// Why the last metadata read of a repository failed, until one succeeds.
     failed: BTreeMap<String, ScopeError>,
@@ -33,6 +35,7 @@ impl Schedule {
     pub(super) fn new(refresh_seconds: u64) -> Self {
         Self {
             catalog: BTreeMap::new(),
+            unlisted: BTreeMap::new(),
             metadata: BTreeMap::new(),
             failed: BTreeMap::new(),
             held: BTreeMap::new(),
@@ -66,17 +69,25 @@ impl Schedule {
     }
     /// A successful listing proves the account authorized again, so any hold left on it goes.
     pub(super) fn catalog_read(&mut self, account: &str, failure: Option<&ScopeError>, now: u64) {
+        self.unlisted.remove(account);
         let delay = match failure {
             None => {
                 self.held.remove(account);
                 self.catalog_seconds
             }
-            Some(ScopeError::Transient(_)) => RETRY_SECONDS,
+            Some(error @ ScopeError::Transient(_)) => {
+                self.unlisted.insert(account.to_owned(), error.clone());
+                RETRY_SECONDS
+            }
             // An unauthorized account waits as long as its hold.
             _ => METADATA_SECONDS,
         };
         self.catalog
             .insert(account.to_owned(), now.saturating_add(delay));
+    }
+    /// What keeps the account's repositories from being current while the next listing waits.
+    pub(super) fn catalog_failed(&self, account: &str) -> Option<&ScopeError> {
+        self.unlisted.get(account)
     }
     /// A denied repository is skipped until a catalog listing grants access again and then
     /// reads its metadata at once.
@@ -107,8 +118,11 @@ impl Schedule {
     pub(super) fn metadata_known(&self, repo: &str) -> bool {
         self.metadata.contains_key(repo) && !self.failed.contains_key(repo)
     }
-    /// Failed metadata reads are due again now.
+    /// Failed listings and metadata reads are due again now.
     pub(super) fn retry_failed(&mut self) {
+        for account in self.unlisted.keys() {
+            self.catalog.remove(account);
+        }
         for repo in self.failed.keys() {
             self.metadata.remove(repo);
         }
@@ -143,6 +157,7 @@ impl Schedule {
     /// A new, reconnected or removed account starts its timers over.
     pub(super) fn forget_account(&mut self, account: &str, repos: &[Repo]) {
         self.catalog.remove(account);
+        self.unlisted.remove(account);
         self.held.remove(account);
         for repo in repos.iter().filter(|repo| repo.account_id == account) {
             self.metadata_now(&repo.id);

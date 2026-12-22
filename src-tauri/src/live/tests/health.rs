@@ -251,7 +251,7 @@ fn an_account_a_refresh_sends_nothing_for_keeps_its_time() {
 }
 
 #[test]
-fn an_offline_account_stays_offline_until_a_request_of_it_succeeds() {
+fn an_offline_account_stays_offline_until_its_listing_succeeds() {
     let mut h = one_busy_one_idle("health-offline");
     // F5 polls both; then GitHub fails for github-2 once its catalog is due.
     advance(1790);
@@ -280,9 +280,17 @@ fn an_offline_account_stays_offline_until_a_request_of_it_succeeds() {
         assert_eq!(snapshot.message, failed.message);
     }
     assert!(silent > 0, "some refreshes send nothing for it");
-    // An unchanged answer (304) or any other success ends it.
+    // Runs GitHub answers before the listing is tried again do not end it.
     h.remote().account_status.clear();
-    advance(60);
+    h.remote().requests.clear();
+    h.live.poll_at.remove("github-2:2");
+    advance(15);
+    let snapshot = h.live.refresh();
+    assert!(h.remote().count("github-2", "/actions/runs") > 0);
+    assert_eq!(h.remote().count("github-2", "/user/repos"), 0);
+    assert!(state(&snapshot, "github-2").stale);
+    assert_eq!(snapshot.message, failed.message);
+    advance(45);
     let snapshot = h.live.refresh();
     assert!(!snapshot.stale, "{:?}", snapshot.message);
     assert_eq!(snapshot.message, None);

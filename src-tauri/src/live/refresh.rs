@@ -26,14 +26,21 @@ pub(super) fn more_count(count: usize) -> String {
 
 impl<T: Transport> LiveStore<T> {
     /// Lists every account whose catalog is due, each on its own timer. A failing account
-    /// keeps its last known repositories: a transient failure retries after a minute, an
-    /// unauthorized account waits out its hold. Healthy accounts are not refetched early.
-    /// A listed account selects its repositories automatically (`merge_catalog`).
+    /// keeps its last known repositories: a transient failure retries after a minute and is
+    /// reported until then, an unauthorized account waits out its hold. A listing that fails
+    /// alone takes no other read of its account along. Healthy accounts are not refetched
+    /// early. A listed account selects its repositories automatically (`merge_catalog`).
     fn catalog(&mut self, issues: &mut RefreshIssues, now: u64) {
         let mut listings = BTreeMap::new();
         for account in &self.data.accounts {
-            if issues.blocked.contains(&account.id) || !self.schedule.catalog_due(&account.id, now)
-            {
+            if issues.blocked.contains(&account.id) {
+                continue;
+            }
+            if !self.schedule.catalog_due(&account.id, now) {
+                // Runs GitHub answers meanwhile do not make up for a listing not read yet.
+                if let Some(error) = self.schedule.catalog_failed(&account.id) {
+                    issues.report(account, error.clone());
+                }
                 continue;
             }
             match account_repos(&self.client, account, now) {
@@ -48,7 +55,11 @@ impl<T: Transport> LiveStore<T> {
                     if matches!(error, ScopeError::Unauthorized(_)) {
                         self.schedule.hold(&account.id, error.clone(), now);
                     }
-                    issues.block(account, error);
+                    if error.account_wide() {
+                        issues.block(account, error);
+                    } else {
+                        issues.report(account, error);
+                    }
                 }
             }
         }
@@ -323,6 +334,15 @@ impl<T: Transport> LiveStore<T> {
             issues.blocked.insert(repo.account_id.clone());
             self.schedule.hold(&repo.account_id, error.clone(), now);
         }
+        // A repository that fails just as the listing of its account did, e.g. while GitHub is
+        // down, adds nothing: the account is named once.
+        if issues.failures.iter().any(|failure| {
+            failure.account_id == repo.account_id
+                && failure.repo.is_none()
+                && failure.error == error
+        }) {
+            return;
+        }
         let name = Some(format!("{}/{}", repo.owner, repo.name));
         // Metadata and runs may fail alike in one refresh: the repository is named once, by the
         // failure that may pass, so the other never keeps it from being tried again soon.
@@ -386,8 +406,8 @@ impl<T: Transport> LiveStore<T> {
         self.persist();
     }
     /// The explicit refresh (F5, the refresh button): every repository polls its runs now,
-    /// also an idle one inside its refresh interval, and metadata that could not be read is
-    /// read again. Catalog and other metadata keep their timers.
+    /// also an idle one inside its refresh interval, and a repository listing or metadata that
+    /// could not be read is read again. Everything else keeps its timers.
     pub fn refresh_now(&mut self) -> Snapshot {
         self.poll_at.clear();
         self.schedule.retry_failed();
@@ -422,6 +442,10 @@ impl RefreshIssues {
     /// The account sits out the rest of this refresh.
     fn block(&mut self, account: &Account, error: ScopeError) {
         self.blocked.insert(account.id.clone());
+        self.report(account, error);
+    }
+    /// The account's own failure; its repositories are still read.
+    fn report(&mut self, account: &Account, error: ScopeError) {
         self.failures.push(Failure {
             account_id: account.id.clone(),
             login: account.login.clone(),

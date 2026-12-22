@@ -35,6 +35,8 @@ mod refresh_scope;
 mod reruns;
 /// Startup with an unreadable cache row: what stays, what is skipped and what is refused.
 mod restore;
+/// What failed is read again soon and reported until then, and nothing else is.
+mod retry;
 /// The order of the snapshots handed out (`Snapshot.revision`).
 mod revision;
 mod store;

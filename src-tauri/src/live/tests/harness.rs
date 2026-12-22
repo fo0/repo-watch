@@ -66,6 +66,8 @@ pub(super) struct Remote {
     pub(super) repos: BTreeMap<String, Vec<u64>>,
     /// Accounts whose repository listing paginates without end, past the page budget.
     pub(super) endless_repos: BTreeSet<String>,
+    /// Status the repository listing of an account answers with.
+    pub(super) listing_status: BTreeMap<String, u16>,
     /// `pushed_at` of a listed repository; unlisted ones carry none.
     pub(super) pushed: BTreeMap<u64, String>,
     /// Owner login of a listed repository; unlisted ones belong to `fixture-owner`.
@@ -345,6 +347,9 @@ impl Transport for Fake {
         let query: BTreeMap<String, String> = uri.query_pairs().into_owned().collect();
         let segments: Vec<&str> = uri.path_segments().unwrap().collect();
         match segments.as_slice() {
+            ["user", "repos"] if remote.listing_status.contains_key(&account) => {
+                json(remote.listing_status[&account], serde_json::json!({}))
+            }
             ["user", "repos"] => {
                 let listed: Vec<_> = remote
                     .repos

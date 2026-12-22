@@ -79,6 +79,18 @@ impl ScopeError {
         }
     }
 
+    /// Whether every other request of the account fails alike, whichever scope met it: an
+    /// access that cannot be used, a throttled account or no network.
+    pub(crate) fn account_wide(&self) -> bool {
+        matches!(
+            self,
+            Self::Unauthorized(_)
+                | Self::Transient(
+                    Cause::RateLimited { .. } | Cause::Http(429) | Cause::Unreachable
+                )
+        )
+    }
+
     /// The sentence the panel shows, in the app's language. `login` names the account; `repo` is
     /// `owner/name` when the failing scope is a repository.
     pub(crate) fn describe(&self, login: &str, repo: Option<&str>) -> String {
