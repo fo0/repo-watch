@@ -17,7 +17,7 @@ const request: DispatchRequest = {
   requestId: 'request-a',
 };
 const message =
-  '„develop“ kennt diese Eingabe nicht: dry_run. Es wurde nichts gestartet.';
+  '„develop“ kennt diese Eingabe nicht: Dry run. Es wurde nichts gestartet.';
 const accepted: DispatchOutcome = {
   state: 'accepted',
   runId: 9001,

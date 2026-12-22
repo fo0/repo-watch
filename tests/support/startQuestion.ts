@@ -70,10 +70,12 @@ export async function openFavorites(
         const { leaveOut } = args!.request as { leaveOut?: string[] };
         if (state.missing.every((name) => leaveOut?.includes(name)))
           return { state: 'accepted', runId: 9001, message: 'Mock-Run #9001.' };
-        const names = state.missing.join(', ');
+        const labels = fixture.workflows[0]!.inputs.filter((input) =>
+          state.missing.includes(input.name),
+        ).map((input) => input.label);
         return {
           state: 'rejected',
-          message: `„develop“ kennt nicht: ${names}. Es wurde nichts gestartet.`,
+          message: `„develop“ kennt nicht: ${labels.join(', ')}. Es wurde nichts gestartet.`,
           leftOut: state.missing,
         };
       };

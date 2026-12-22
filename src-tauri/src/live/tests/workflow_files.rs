@@ -154,6 +154,37 @@ fn the_question_names_a_single_input_in_both_languages() {
 }
 
 #[test]
+fn a_message_names_an_input_with_the_label_its_field_shows() {
+    let mut h = with_an_older_ref("older-ref-label");
+    let long = "x".repeat(80);
+    let source = format!(
+        "on:\n  workflow_dispatch:\n    inputs:\n      dry_run: {{type: boolean, default: true, description: Only simulate}}\n      level: {{type: number, default: 2, description: '{long}'}}\n      plain: {{type: string, default: x, description: ' '}}\n"
+    );
+    h.remote().workflow_source = Some(source.leak());
+    let inputs = [
+        ("dry_run", true.into()),
+        ("level", 2.into()),
+        // A blank description labels nothing: its name does.
+        ("plain", "x".into()),
+    ];
+    let asked = start_older(&mut h, "start-1", &inputs, &[]);
+    assert_eq!(asked.left_out, ["dry_run", "level", "plain"]);
+    assert_eq!(
+        asked.message,
+        format!(
+            "„v1“ kennt diese Eingaben nicht: Only simulate, {}…, plain. Es wurde nichts gestartet.",
+            "x".repeat(64)
+        )
+    );
+    let refused = start_older(&mut h, "start-2", &[("dry_run", false.into())], &[]);
+    assert_eq!(
+        refused.message,
+        "Der Workflow auf „v1“ kennt die Eingabe „Only simulate“ nicht."
+    );
+    assert_nothing_started(&h);
+}
+
+#[test]
 fn a_ref_that_lost_another_input_since_the_question_asks_again() {
     let mut h = with_an_older_ref("older-ref-moved");
     let inputs = [("version", "1".into()), ("publish", true.into())];

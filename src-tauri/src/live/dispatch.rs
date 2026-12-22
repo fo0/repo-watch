@@ -28,7 +28,17 @@ fn untouched(input: &InputSpec, value: &InputValue) -> bool {
     }
 }
 
-/// What a start on a ref sends, and the names it leaves out that say something. The panel
+/// An input as messages name it: with the label its field shows, the description if there is
+/// one.
+fn labelled(input: &InputSpec) -> String {
+    let label = shown(&input.label);
+    if label.trim().is_empty() {
+        return shown(&input.name);
+    }
+    label
+}
+
+/// What a start on a ref sends, and the inputs it leaves out that say something. The panel
 /// knows only the default branch's inputs: one the ref does not declare is left out while
 /// untouched, but a value the user set is refused. An input neither file declares stays, for
 /// `validate_inputs` to name.
@@ -36,7 +46,7 @@ fn for_ref(
     request: &DispatchRequest,
     default: &ParsedWorkflow,
     actual: &ParsedWorkflow,
-) -> Result<(Inputs, Vec<String>), String> {
+) -> Result<(Inputs, Vec<InputSpec>), String> {
     let mut supplied = request.inputs.clone();
     let mut left_out = Vec::new();
     for (name, value) in &request.inputs {
@@ -45,7 +55,7 @@ fn for_ref(
             _ => continue,
         };
         if !untouched(input, value) {
-            let (name, git_ref) = (shown(name), &request.git_ref);
+            let (name, git_ref) = (labelled(input), &request.git_ref);
             return Err(trf!(
                 "Der Workflow auf „{git_ref}“ kennt die Eingabe „{name}“ nicht.",
                 "The workflow on “{git_ref}” does not know the input “{name}”."
@@ -54,7 +64,7 @@ fn for_ref(
         supplied.remove(name);
         // A blank or unticked field tells the workflow nothing it would miss.
         if !value.is_empty() && *value != InputValue::Boolean(false) {
-            left_out.push(name.clone());
+            left_out.push(input.clone());
         }
     }
     Ok((supplied, left_out))
@@ -62,10 +72,10 @@ fn for_ref(
 
 /// The question whether to start without these inputs: a start cannot be taken back, and the
 /// older workflow may do what e.g. a ticked `dry_run` would have prevented.
-fn ask_to_leave_out(git_ref: &str, names: Vec<String>) -> DispatchOutcome {
-    let list = names.iter().map(|name| shown(name)).collect::<Vec<_>>();
+fn ask_to_leave_out(git_ref: &str, inputs: Vec<InputSpec>) -> DispatchOutcome {
+    let list = inputs.iter().map(labelled).collect::<Vec<_>>();
     let list = list.join(", ");
-    let message = if names.len() == 1 {
+    let message = if inputs.len() == 1 {
         trf!(
             "„{git_ref}“ kennt diese Eingabe nicht: {list}. Es wurde nichts gestartet.",
             "“{git_ref}” does not know this input: {list}. Nothing was started."
@@ -77,7 +87,7 @@ fn ask_to_leave_out(git_ref: &str, names: Vec<String>) -> DispatchOutcome {
         )
     };
     DispatchOutcome {
-        left_out: names,
+        left_out: inputs.into_iter().map(|input| input.name).collect(),
         ..DispatchOutcome::rejected(message)
     }
 }
@@ -130,7 +140,7 @@ impl<T: Transport> LiveStore<T> {
                 ))
             };
         }
-        let checked = (|| -> Result<(Repo, ApiRequest, Vec<String>), String> {
+        let checked = (|| -> Result<(Repo, ApiRequest, Vec<InputSpec>), String> {
             // Only this account's freshness counts: another account's failure blocks nothing.
             if self.health.stale(&request.account_id) {
                 return Err(tr("Klicke zuerst auf Aktualisieren.", "Click Refresh first.").into());
@@ -227,8 +237,12 @@ impl<T: Transport> LiveStore<T> {
         let outcome = match checked {
             Err(error) => DispatchOutcome::rejected(error),
             // Every one of them again, so one answer covers them all.
-            Ok((_, _, names)) if names.iter().any(|name| !request.leave_out.contains(name)) => {
-                ask_to_leave_out(&request.git_ref, names)
+            Ok((_, _, inputs))
+                if inputs
+                    .iter()
+                    .any(|input| !request.leave_out.contains(&input.name)) =>
+            {
+                ask_to_leave_out(&request.git_ref, inputs)
             }
             Ok((repo, api, _)) => self.send_claimed(&request, repo, api),
         };
