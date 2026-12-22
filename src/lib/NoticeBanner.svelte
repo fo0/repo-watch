@@ -105,6 +105,11 @@
     }
     onDismiss();
   }
+  /** A held key that closed another notice neither runs nor closes this one. */
+  function ignoreHeld(event: KeyboardEvent) {
+    if (event.repeat && (event.key === 'Enter' || event.key === ' '))
+      event.preventDefault();
+  }
   function act(event: MouseEvent) {
     // The second click of a double-click never runs what moved under it.
     if (actionOff || event.detail > 1) return;
@@ -129,11 +134,7 @@
   </span>{#if actionLabel && onAction}<button
       class="text-button"
       onclick={act}
-      onkeydown={(event) => {
-        // A held key that closed another notice never runs this one's action.
-        if (event.repeat && (event.key === 'Enter' || event.key === ' '))
-          event.preventDefault();
-      }}
+      onkeydown={ignoreHeld}
       aria-disabled={actionOff ? 'true' : undefined}
       title={actionOff ?? undefined}
     >
@@ -142,6 +143,7 @@
     class="icon-button small"
     aria-label={m().shell.closeNotice}
     onclick={close}
+    onkeydown={ignoreHeld}
   >
     <Icon name="close" size={13} />
   </button>

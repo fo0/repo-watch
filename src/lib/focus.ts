@@ -22,11 +22,14 @@ export function landing() {
   return document.querySelector<HTMLElement>('[data-focus-landing]');
 }
 
-/** The first control of the notice next to this one, after it first. */
+/**
+ * The close button of the notice next to this one, after it first: never its
+ * action, which a press meant for closing would run.
+ */
 export function neighbourNotice(node: HTMLElement) {
   for (const sibling of [node.nextElementSibling, node.previousElementSibling])
     if (sibling?.matches('.notice-banner'))
-      return sibling.querySelector<HTMLElement>('button');
+      return sibling.querySelector<HTMLElement>('.icon-button');
   return null;
 }
 

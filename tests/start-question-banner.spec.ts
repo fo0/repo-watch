@@ -94,3 +94,30 @@ test('a question offers its start only while its account is shown', async ({
   await expect(without).toBeVisible();
   expect(await requests(page)).toHaveLength(1);
 });
+
+test('closing a notice by key never starts what the next one asks about', async ({
+  page,
+}) => {
+  const mock = await openFavorites(page);
+  await mock.configure({ pins: [favorite, siteFavorite] });
+  await pushSnapshot(page);
+  const starts = page.locator('.pin-row .pin-start');
+  await starts.nth(0).click();
+  await expect(questions(page)).toHaveCount(1);
+  await starts.nth(1).click();
+  await expect(questions(page)).toHaveCount(2);
+  const close = questions(page).getByRole('button', {
+    name: 'Meldung schließen',
+  });
+
+  // One held press closes one notice; focus moves to the next one's close.
+  await close.first().focus();
+  for (let press = 0; press < 4; press++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(questions(page)).toHaveCount(1);
+  await expect(close).toBeFocused();
+  // The next press closes that one, too.
+  await page.keyboard.press('Enter');
+  await expect(questions(page)).toHaveCount(0);
+  expect(await requests(page)).toHaveLength(2);
+});
