@@ -53,9 +53,11 @@
     validity.badInput ? NaN : value === '' ? '' : Number(value);
   function typeNumber(name: string, field: HTMLInputElement) {
     const value = parseNumber(field);
-    if (Number.isInteger(value) && !Number.isSafeInteger(value))
+    if (Number.isInteger(value) && !Number.isSafeInteger(value)) {
       delete typed[name];
-    else typed[name] = { text: field.value, value };
+      // Typed again it stands for the same value, which Svelte does not rewrite.
+      field.value = String(value);
+    } else typed[name] = { text: field.value, value };
     onChange(name, value);
   }
 </script>

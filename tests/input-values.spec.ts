@@ -125,8 +125,11 @@ test('a number too long to be sent exactly shows what is sent', async ({
   const field = dialog.getByRole('spinbutton', { name: 'Kennung' });
   await field.pressSequentially('9007199254740991');
   await expect(field).toHaveValue('9007199254740991');
-  await field.fill('9007199254740993');
-  await expect(field).toHaveValue('9007199254740992');
+  // Also when it is typed once more: what is sent stays the same then.
+  for (let again = 0; again < 2; again++) {
+    await field.fill('9007199254740993');
+    await expect(field).toHaveValue('9007199254740992');
+  }
   await field.fill('12');
   await expect(field).toHaveValue('12');
 });
