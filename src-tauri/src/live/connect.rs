@@ -280,6 +280,8 @@ impl<T: Transport> LiveStore<T> {
     fn left_over(&mut self, account: Account, leftover: Leftover) {
         self.health.left_over(&account.id, leftover);
         if !self.data.accounts.iter().any(|a| a.id == account.id) {
+            // Whatever its cancelled connect read is gone again.
+            self.health.unchecked(&account.id);
             self.data.accounts.push(account);
         }
         self.wake = true;

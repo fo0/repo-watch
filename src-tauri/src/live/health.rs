@@ -71,7 +71,8 @@ impl Health {
                 .insert(account.to_owned(), updated_at.to_owned());
         }
     }
-    /// An account nothing is known of yet, as its cached snapshot does not read.
+    /// An account nothing is known of yet: its cached snapshot does not read, or its cancelled
+    /// sign-in left only its access.
     pub(super) fn unchecked(&mut self, account: &str) {
         self.failing.insert(account.to_owned(), vec![]);
     }

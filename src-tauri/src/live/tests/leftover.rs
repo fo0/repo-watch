@@ -42,6 +42,35 @@ fn a_new_access_left_after_a_cancel_is_named_until_its_account_is_disconnected()
 }
 
 #[test]
+fn an_account_only_its_left_access_keeps_listed_is_not_online_before_it_was_read() {
+    let mut h = Harness::new("connect-left-unread", Remote::new(), &[]);
+    h.live
+        .connect_account(account("github-2"), commit("github-2"), || true)
+        .unwrap();
+    h.vault.refuse_delete.store(true, Ordering::SeqCst);
+    // The cancel wins while the repositories load, or already during the vault write.
+    let current = cancelled_while_loading(&h);
+    h.live
+        .connect_account(account("github-1"), commit("github-1"), current)
+        .unwrap_err();
+    h.live
+        .connect_account(account("github-3"), stranded("github-3"), || true)
+        .unwrap_err();
+    let states = |snapshot: Snapshot| -> Vec<_> {
+        let states = snapshot.account_states.into_iter();
+        states
+            .map(|state| (state.stale, state.connectivity, state.updated_at.is_some()))
+            .collect()
+    };
+    let (read, unread) = (
+        (false, Connectivity::Online, true),
+        (true, Connectivity::Offline, false),
+    );
+    assert_eq!(states(h.live.snapshot()), [read, unread, unread]);
+    assert_eq!(states(h.live.refresh()), [read, read, read]);
+}
+
+#[test]
 fn a_cancelled_access_that_replaced_the_earlier_one_is_named_until_the_next_connect() {
     // The cancel wins while the repositories load, or already during the vault write.
     for loading in [true, false] {
