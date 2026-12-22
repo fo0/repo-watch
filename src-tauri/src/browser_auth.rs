@@ -104,6 +104,7 @@ impl NativeOAuthTransport {
             client: reqwest::blocking::Client::builder()
                 .timeout(Duration::from_secs(20))
                 .redirect(reqwest::redirect::Policy::none())
+                .no_gzip()
                 .user_agent(concat!("RepoWatch/", env!("CARGO_PKG_VERSION")))
                 .build()
                 .map_err(|_| text::service_unavailable())?,

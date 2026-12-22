@@ -224,6 +224,7 @@ pub fn fetch_latest_release(current: &str) -> Result<Option<Release>, String> {
         .connect_timeout(Duration::from_secs(10))
         .timeout(Duration::from_secs(20))
         .redirect(reqwest::redirect::Policy::none())
+        .no_gzip()
         .user_agent(concat!("RepoWatch/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|_| check_failed())?;
