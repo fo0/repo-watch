@@ -75,6 +75,8 @@ pub(super) struct Remote {
     /// Accounts whose vault entry is gone: the transport fails before sending, as
     /// `HttpTransport` does.
     pub(super) missing: BTreeSet<String>,
+    /// Status the workflow listing of a repository answers with.
+    pub(super) workflows_status: BTreeMap<u64, u16>,
     /// Status the Actions run endpoints of a repository answer with.
     pub(super) runs_status: BTreeMap<u64, u16>,
     pub(super) runs: BTreeMap<u64, Vec<Value>>,
@@ -151,6 +153,9 @@ impl Remote {
                     headers: BTreeMap::from([("Link".to_string(), next)]),
                     body: serde_json::to_vec(&names(&listed)).unwrap(),
                 })
+            }
+            ["actions", "workflows"] if self.workflows_status.contains_key(&repo) => {
+                json(self.workflows_status[&repo], serde_json::json!({}))
             }
             ["actions", "workflows"] if self.endless_workflows => {
                 let page: u32 = query.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);

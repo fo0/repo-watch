@@ -78,6 +78,106 @@ fn a_failing_repository_marks_only_its_account_stale_and_refuses_its_starts() {
     assert!(snapshot.account_states.iter().all(|state| !state.stale));
 }
 
+/// github-1 lists three repositories, idle within a 30-minute interval once loaded; the runs
+/// of the first `failing` ones answer 502.
+fn failing_repositories(name: &str, failing: u64) -> Harness {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-1".into(), vec![1, 2, 3]);
+    for number in 1..=failing {
+        remote.runs_status.insert(number, 502);
+    }
+    let mut h = Harness::new(name, remote, &["github-1"]);
+    h.live.set_refresh_interval(1800).unwrap();
+    h.load(&["github-1:1", "github-1:2", "github-1:3"]);
+    h.remote().requests.clear();
+    h
+}
+fn hide(h: &mut Harness, number: u64) -> Snapshot {
+    let repo = format!("github-1:{number}");
+    h.live
+        .set_repo_hidden("github-1".into(), repo, true)
+        .unwrap()
+}
+
+#[test]
+fn a_failing_repository_that_is_hidden_no_longer_keeps_its_account_stale() {
+    let mut h = failing_repositories("health-hidden", 2);
+    let failing = h.live.snapshot();
+    assert!(state(&failing, "github-1").stale);
+    assert_eq!(state(&failing, "github-1").updated_at, None);
+    // The other failing one still does.
+    let snapshot = hide(&mut h, 1);
+    assert!(state(&snapshot, "github-1").stale);
+    assert_eq!(
+        snapshot.message.as_deref(),
+        Some("Letzter Stand · GitHub-Fehler 502 bei fixture-owner/fixture-2.")
+    );
+    let snapshot = hide(&mut h, 2);
+    assert!(h.remote().requests.is_empty(), "no refresh needed");
+    assert!(!snapshot.stale);
+    assert_eq!(snapshot.connectivity, Connectivity::Online);
+    assert_eq!(snapshot.message, None);
+    // Current as of the refresh that read the others.
+    assert!(state(&snapshot, "github-1").updated_at.is_some());
+    assert_eq!(h.live.worker_wait(), 1800);
+    h.remote().dispatches.push_back(confirmation(3, 77));
+    let start = DispatchRequest {
+        repo_id: "github-1:3".into(),
+        ..request("start-1", "main")
+    };
+    let outcome = h.live.dispatch(start);
+    assert_eq!(
+        outcome.state,
+        DispatchState::Accepted,
+        "{}",
+        outcome.message
+    );
+}
+
+#[test]
+fn hiding_a_repository_never_makes_an_unchecked_or_revoked_account_current() {
+    let mut h = failing_repositories("health-hidden-revoked", 0);
+    let mut restarted = h.restart();
+    let snapshot = restarted
+        .set_repo_hidden("github-1".into(), "github-1:1".into(), true)
+        .unwrap();
+    assert!(state(&snapshot, "github-1").stale, "not checked yet");
+    assert_eq!(snapshot.message.as_deref(), Some(unchecked_notice()));
+    // Refused on the runs of one repository, which concerns the whole account.
+    h.remote().account_status.insert("github-1".into(), 401);
+    h.live.refresh_now();
+    let snapshot = hide(&mut h, 1);
+    assert_eq!(
+        state(&snapshot, "github-1").connectivity,
+        Connectivity::Forbidden
+    );
+}
+
+#[test]
+fn a_failing_repository_github_then_denies_no_longer_keeps_its_account_stale() {
+    // Denied on a later refresh, or on the runs right after its workflows failed.
+    for later in [true, false] {
+        let mut h = failing_repositories("health-denied", u64::from(later));
+        if later {
+            advance(60);
+        } else {
+            h.remote().workflows_status.insert(1, 502);
+            advance(600);
+        }
+        h.remote().runs_status.insert(1, 404);
+        h.live.poll_at.remove("github-1:1");
+        let snapshot = h.live.refresh();
+        assert_eq!(snapshot.repos[0].permission, Permission::Denied);
+        assert!(!snapshot.stale, "{:?}", snapshot.message);
+        assert_eq!(snapshot.connectivity, Connectivity::Online);
+        assert!(state(&snapshot, "github-1").updated_at.is_some());
+        assert!(snapshot
+            .message
+            .is_some_and(|message| message.starts_with("Kein Zugriff auf Workflows")));
+        assert_eq!(h.live.worker_wait(), 1800);
+    }
+}
+
 /// github-1 has an open run, so it is polled every 15 seconds; github-2 is idle within a
 /// 30-minute interval.
 fn one_busy_one_idle(name: &str) -> Harness {

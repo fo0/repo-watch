@@ -7,7 +7,7 @@ use super::{
 use crate::{
     browser_auth,
     github::Transport,
-    models::{Account, AccountState, Connectivity},
+    models::{Account, AccountState, Connectivity, Repo},
     run_history::{Cause, ScopeError},
     trf,
 };
@@ -29,6 +29,13 @@ impl Failure {
     fn unauthorized(&self) -> bool {
         matches!(self.error, ScopeError::Unauthorized(_))
     }
+    /// Whether only this repository fails; an unauthorized answer concerns its whole account.
+    pub(super) fn only_of(&self, repo: &Repo) -> bool {
+        !self.unauthorized()
+            && self.account_id == repo.account_id
+            && self.repo.as_deref().and_then(|name| name.split_once('/'))
+                == Some((&repo.owner, &repo.name))
+    }
     /// Whether the same request may succeed a minute later; a listing past the page budget
     /// stays too long. A throttled account counts: until its backoff ends the request queue
     /// sends nothing for it.
@@ -48,6 +55,8 @@ pub(super) struct Health {
     truncated: BTreeSet<String>,
     /// When each account last refreshed without a failure (RFC 3339, UTC).
     updated: BTreeMap<String, String>,
+    /// When GitHub last answered each account, whatever else failed (RFC 3339, UTC).
+    answered: BTreeMap<String, String>,
     /// Accounts with an access a cancelled sign-in left in the vault.
     leftovers: BTreeMap<String, Leftover>,
 }
@@ -62,9 +71,9 @@ impl Health {
     pub(super) fn unchecked(&mut self, account: &str) {
         self.failing.insert(account.to_owned(), vec![]);
     }
-    /// Settles a refresh per account: a failing scope makes it stale; otherwise a successful
-    /// answer (`answered`) makes it current as of `at`. An account the refresh sent nothing
-    /// for keeps its state and its time.
+    /// Settles a refresh per account: a failing scope makes it stale; otherwise an answer
+    /// (`answered`: a success, or a repository denied for good) makes it current as of `at`.
+    /// An account the refresh sent nothing for keeps its state and its time.
     pub(super) fn settle(
         &mut self,
         accounts: &[Account],
@@ -78,6 +87,9 @@ impl Health {
             failing.entry(account).or_default().push(failure);
         }
         for account in accounts {
+            if answered.contains(&account.id) {
+                self.answered.insert(account.id.clone(), at.to_owned());
+            }
             if let Some(failures) = failing.remove(&account.id) {
                 self.failing.insert(account.id.clone(), failures);
             } else if answered.contains(&account.id) {
@@ -85,6 +97,27 @@ impl Health {
                 self.updated.insert(account.id.clone(), at.to_owned());
             }
         }
+    }
+    /// Settles a changed selection: a repository that left it keeps its account stale no
+    /// longer. Without another failure the account is current as of GitHub's last answer; one
+    /// not checked yet stays so.
+    pub(super) fn selection_changed(&mut self, repos: &[Repo]) {
+        let (answered, updated) = (&self.answered, &mut self.updated);
+        self.failing.retain(|account, failures| {
+            if failures.is_empty() {
+                return true;
+            }
+            failures.retain(|failure| {
+                !repos
+                    .iter()
+                    .any(|repo| !repo.selected && failure.only_of(repo))
+            });
+            let at = answered.get(account).filter(|_| failures.is_empty());
+            if let Some(at) = at {
+                updated.insert(account.clone(), at.clone());
+            }
+            at.is_none()
+        });
     }
     /// What keeps the given accounts from being current, in account order.
     pub(super) fn failures<'a>(
@@ -137,6 +170,7 @@ impl Health {
         self.failing.remove(account);
         self.truncated.remove(account);
         self.updated.remove(account);
+        self.answered.remove(account);
     }
     pub(super) fn stale(&self, account: &str) -> bool {
         self.failing.contains_key(account)

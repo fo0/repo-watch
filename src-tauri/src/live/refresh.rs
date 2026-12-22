@@ -274,8 +274,9 @@ impl<T: Transport> LiveStore<T> {
     }
     /// A repository-level denial marks only that repository (shown as having no access),
     /// which also blocks dispatch to it; the next catalog listing re-reads its permission
-    /// and retries it. An unauthorized answer holds the whole account. Every other failure
-    /// is reported for the repository's account.
+    /// and retries it. It is GitHub's answer for the account, and what failed for the
+    /// repository before no longer matters. An unauthorized answer holds the whole account.
+    /// Every other failure is reported for the repository's account.
     fn scope_failed(
         &mut self,
         issues: &mut RefreshIssues,
@@ -288,6 +289,8 @@ impl<T: Transport> LiveStore<T> {
                 known.permission = Permission::Denied;
                 known.unread = false;
             });
+            issues.failures.retain(|failure| !failure.only_of(repo));
+            issues.answered.insert(repo.account_id.clone());
             return;
         }
         if let ScopeError::Unauthorized(_) = error {
@@ -328,7 +331,8 @@ impl<T: Transport> LiveStore<T> {
         ))
     }
     fn settle(&mut self, issues: RefreshIssues) {
-        let answered = self.client.take_answered();
+        let mut answered = self.client.take_answered();
+        answered.extend(issues.answered);
         self.health.settle(
             &self.data.accounts,
             issues.failures,
@@ -364,11 +368,13 @@ impl<T: Transport> LiveStore<T> {
     }
 }
 
-/// Per-refresh bookkeeping: failing scopes and the accounts that sit this refresh out.
+/// Per-refresh bookkeeping: failing scopes, the accounts that sit this refresh out and those
+/// GitHub answered with a definite denial of one repository.
 #[derive(Default)]
 struct RefreshIssues {
     blocked: BTreeSet<String>,
     failures: Vec<Failure>,
+    answered: BTreeSet<String>,
 }
 impl RefreshIssues {
     /// The account sits out the rest of this refresh.

@@ -149,7 +149,7 @@ impl<T: Transport> LiveStore<T> {
     /// (hidden repositories and owner filters included), keeping the repositories opened from
     /// the search. A newly selected repository wakes the desktop worker, whose refresh loads
     /// it (`selection_changed`); a deselected one's runs leave the snapshot, as a refresh
-    /// would drop them.
+    /// would drop them, and so do its failures.
     pub(super) fn reselect(&mut self) {
         let before = self.selection();
         auto_select(
@@ -164,6 +164,8 @@ impl<T: Transport> LiveStore<T> {
         self.data
             .runs
             .retain(|run| selected.contains_key(&run.repo_id));
+        self.health.selection_changed(&self.data.repos);
+        self.summarize();
         self.persist();
     }
 }
