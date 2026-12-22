@@ -81,12 +81,14 @@
   );
   if (untrack(() => seed.favorite === 'add'))
     notice = m().dispatch.dialog.completeFavorite;
-  // Its values are not sent any more; this is also why a direct start opened.
-  const dropped = untrack(() => form.dropped);
-  if (dropped.length) {
+  // Their values are not sent any more; this is also why a direct start opened.
+  // A refresh can take an input away while the dialog is open.
+  const dropped = $derived(form.dropped.join(', '));
+  $effect.pre(() => {
+    if (!dropped) return;
     noticeTone = 'warning';
-    notice = m().dispatch.dialog.droppedInputs(dropped.join(', '));
-  }
+    notice = m().dispatch.dialog.droppedInputs(dropped);
+  });
 
   const target = $derived(form.target);
   /** The target account's connection: only its own failure turns starts off. */

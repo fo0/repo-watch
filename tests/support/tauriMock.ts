@@ -19,7 +19,12 @@ export type IpcHandler = (cmd: string, args: IpcArgs) => unknown;
  */
 export type IpcFactory<A, S extends object> = (arg: A, state: S) => IpcHandler;
 
-type MockRuntime = { calls: IpcCall[]; state: Record<string, unknown> };
+type MockRuntime = {
+  calls: IpcCall[];
+  state: Record<string, unknown>;
+  /** Hands one event to the panel, as the shell's worker does. */
+  emit(event: string, payload: unknown): void;
+};
 
 declare global {
   interface Window {
@@ -36,18 +41,28 @@ function shell(
 ) {
   const calls: IpcCall[] = [];
   const handle = factory(arg, state);
-  let callback = 0;
+  const callbacks: ((message: object) => void)[] = [];
+  const listeners: { event: unknown; handler: number }[] = [];
+  const emit = (event: string, payload: unknown) => {
+    for (const { handler } of listeners.filter((item) => item.event === event))
+      callbacks[handler - 1]?.({ event, id: handler, payload });
+  };
   Object.assign(window, {
     isTauri: true,
-    __repoWatchIpcMock: { calls, state },
+    __repoWatchIpcMock: { calls, state, emit },
     __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
     __TAURI_INTERNALS__: {
       invoke: async (cmd: string, args?: Record<string, unknown>) => {
         calls.push({ cmd, args });
-        if (cmd === 'plugin:event|listen') return ++callback;
+        if (cmd === 'plugin:event|listen') {
+          const handler = Number(args?.handler);
+          listeners.push({ event: args?.event, handler });
+          return handler;
+        }
         return (await handle(cmd, args)) ?? null;
       },
-      transformCallback: () => ++callback,
+      transformCallback: (callback: (message: object) => void) =>
+        callbacks.push(callback),
       unregisterCallback() {},
       metadata: {
         currentWindow: { label: 'main' },
@@ -93,6 +108,18 @@ export async function installTauriMock<A, S extends object>(
       return value as S[K];
     },
   };
+}
+
+/** Answers `cmd` as a call would and hands the snapshot to the panel unasked. */
+export async function pushSnapshot(page: Page, cmd = 'snapshot') {
+  await page.evaluate(async (cmd) => {
+    const { __TAURI_INTERNALS__: shell, __repoWatchIpcMock: mock } = window as {
+      __TAURI_INTERNALS__?: { invoke(cmd: string): Promise<unknown> };
+    } & Window;
+    if (!shell || !mock)
+      throw new Error('The labelled IPC mock is not installed.');
+    mock.emit('repowatch:snapshot', await shell.invoke(cmd));
+  }, cmd);
 }
 
 /** Recorded calls, optionally only one command; filtered in the page. */

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './support/test';
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { openPage, templateCard } from './support/demo';
-import { installTauriMock, readCalls } from './support/tauriMock';
+import { installTauriMock, pushSnapshot, readCalls } from './support/tauriMock';
 
 /**
  * Opens the favorite „Windows build“, whose workflow declares `inputs`, with `stored` values:
@@ -13,12 +13,13 @@ async function openFavorite(
   stored: Record<string, string | number>,
   opener = '.pin-open',
 ) {
-  await installTauriMock<
+  /** `inputs` in the state replaces what the workflow declares. */
+  const mock = await installTauriMock<
     { fixture: typeof fixture; inputs: object[]; stored: object },
-    object
+    { inputs: object[] | null }
   >(
     page,
-    ({ fixture, inputs, stored }) => {
+    ({ fixture, inputs, stored }, state) => {
       const snapshot = {
         ...structuredClone(fixture),
         mode: 'live',
@@ -33,13 +34,19 @@ async function openFavorite(
       };
       return (cmd) => {
         if (['snapshot', 'refresh_snapshot', 'save_pin'].includes(cmd))
-          return snapshot;
+          return {
+            ...snapshot,
+            workflows: snapshot.workflows.map((workflow) => ({
+              ...workflow,
+              inputs: state.inputs ?? workflow.inputs,
+            })),
+          };
         if (cmd === 'dispatch_workflow')
           return { state: 'accepted', runId: 9001, message: 'Mock-Run #9001.' };
         return null;
       };
     },
-    { arg: { fixture, inputs, stored }, state: {} },
+    { arg: { fixture, inputs, stored }, state: { inputs: null } },
   );
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -50,7 +57,8 @@ async function openFavorite(
   await page.goto('/');
   await openPage(page, 'favorites');
   await templateCard(page, 'Windows build').locator(opener).click();
-  return page.getByRole('dialog', { name: 'Workflow starten' });
+  const dialog = page.getByRole('dialog', { name: 'Workflow starten' });
+  return Object.assign(dialog, { mock });
 }
 
 test('a half-typed number blocks the start and marks its field', async ({
@@ -157,6 +165,25 @@ test('a favorite with an input its workflow dropped starts and saves again', asy
       ),
     )
     .toEqual([{ version: '1' }]);
+});
+
+test('an input the workflow drops while the dialog is open is named', async ({
+  page,
+}) => {
+  const version = { name: 'version', label: 'Version', type: 'string' };
+  const target = { name: 'target', label: 'Ziel', type: 'string' };
+  const dialog = await openFavorite(
+    page,
+    [version, target].map((input) => ({ ...input, options: [] })),
+    { version: '1', target: '' },
+  );
+  await dialog.getByRole('textbox', { name: 'Ziel' }).fill('production');
+  await dialog.mock.configure({ inputs: [{ ...version, options: [] }] });
+  await pushSnapshot(page);
+  await expect(dialog.getByRole('textbox', { name: 'Ziel' })).toHaveCount(0);
+  await expect(
+    dialog.getByText('Nicht mehr im Workflow: target', { exact: true }),
+  ).toBeVisible();
 });
 
 test('a stored option the workflow dropped leaves its field to choose again', async ({
