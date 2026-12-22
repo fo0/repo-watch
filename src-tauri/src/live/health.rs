@@ -8,7 +8,7 @@ use crate::{
     browser_auth,
     github::Transport,
     models::{Account, AccountState, Connectivity},
-    run_history::ScopeError,
+    run_history::{Cause, ScopeError},
     trf,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -28,6 +28,12 @@ impl Failure {
     }
     fn unauthorized(&self) -> bool {
         matches!(self.error, ScopeError::Unauthorized(_))
+    }
+    /// Whether the same request may succeed a minute later; a listing past the page budget
+    /// stays too long. A throttled account counts: until its backoff ends the request queue
+    /// sends nothing for it.
+    fn may_pass(&self) -> bool {
+        matches!(&self.error, ScopeError::Transient(cause) if *cause != Cause::Truncated)
     }
 }
 
@@ -83,6 +89,13 @@ impl Health {
             .iter()
             .filter_map(|account| self.failing.get(&account.id))
             .flatten()
+    }
+    /// Whether trying again soon may make an account current; an unauthorized one waits out
+    /// its hold.
+    pub(super) fn retry(&self) -> bool {
+        self.failing.values().any(|failures| {
+            failures.iter().any(Failure::may_pass) && !failures.iter().any(Failure::unauthorized)
+        })
     }
     /// When the account last refreshed without a failure.
     pub(super) fn updated_at(&self, account: &str) -> Option<&str> {

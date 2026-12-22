@@ -33,6 +33,7 @@ mod health;
 mod hidden;
 mod last_run;
 mod owners;
+mod pace;
 mod refresh;
 mod schedule;
 mod transport;
@@ -347,27 +348,6 @@ impl<T: Transport> LiveStore<T> {
         crate::app_log::set_level(level);
         crate::app_log::info(&format!("settings: log level={}", level.label()));
         Ok(level)
-    }
-    /// Whether the panel shows an open run (queued, running, waiting; not stuck), or a started run is still
-    /// being followed, so a refresh is due every 15 seconds
-    /// (`refresh_interval::OPEN_RUN_SECONDS`). Matches `snapshot`: a denied repository's
-    /// frozen open runs do not count.
-    pub fn has_open_run(&self) -> bool {
-        let open = self.data.runs.iter().any(|run| {
-            run.status.is_open()
-                && !self
-                    .data
-                    .repos
-                    .iter()
-                    .any(|repo| repo.id == run.repo_id && repo.permission == Permission::Denied)
-        });
-        // A started run the history does not list yet, e.g. after its first follow-up read
-        // failed, is followed at the open-run pace too, as long as a refresh still reads it.
-        open || self.tracked.values().any(|tracker| {
-            self.data.repos.iter().any(|repo| {
-                repo.id == tracker.repo_id && repo.selected && repo.permission != Permission::Denied
-            })
-        })
     }
     fn pages(
         &self,

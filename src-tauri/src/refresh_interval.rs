@@ -41,7 +41,11 @@ pub fn catalog_seconds(refresh: u64) -> u64 {
     refresh.max(CATALOG_FLOOR_SECONDS)
 }
 
-/// How long a repository or the desktop worker waits before its next poll.
+/// A failure that may pass by itself (no network, a server error) is tried again after this
+/// time, or at the refresh interval when that is shorter.
+pub const RETRY_SECONDS: u64 = 60;
+
+/// How long a repository waits before its next poll.
 pub fn poll_seconds(open_run: bool, refresh: u64) -> u64 {
     if open_run {
         OPEN_RUN_SECONDS
@@ -50,8 +54,20 @@ pub fn poll_seconds(open_run: bool, refresh: u64) -> u64 {
     }
 }
 
-/// The longest the desktop worker sleeps before it reads the interval and the open-run state
-/// again, so a saved interval or a run started from the panel applies within this time.
+/// How long the desktop worker waits before its next refresh: like an idle repository, or
+/// like one with an open run; `retry` (an account failed in a way that may pass by itself)
+/// never waits out a longer interval.
+pub fn worker_seconds(open_run: bool, retry: bool, refresh: u64) -> u64 {
+    let wait = poll_seconds(open_run, refresh);
+    if retry {
+        wait.min(RETRY_SECONDS)
+    } else {
+        wait
+    }
+}
+
+/// The longest the desktop worker sleeps before it reads its wait again, so a saved interval
+/// or a run started from the panel applies within this time.
 pub const WAIT_TICK_SECONDS: u64 = 5;
 
 /// The longest the desktop worker waits after start before its first refresh.
@@ -64,11 +80,11 @@ pub fn startup_wait(refresh: u64) -> Duration {
     Duration::from_secs(refresh.min(STARTUP_WAIT_SECONDS))
 }
 
-/// How long the desktop worker still sleeps after `waited` seconds of its current wait, at
-/// most one tick; `None` once its next refresh is due. `open_run` and `refresh` are read
-/// again before every tick, so a run started elsewhere shortens a wait already under way.
-pub fn next_sleep(waited: Duration, open_run: bool, refresh: u64) -> Option<Duration> {
-    Duration::from_secs(poll_seconds(open_run, refresh))
+/// How long the desktop worker still sleeps after `waited` of its current wait, at most one
+/// tick; `None` once its next refresh is due. `wait` (`worker_seconds`) is read again before
+/// every tick, so a run started elsewhere shortens a wait already under way.
+pub fn next_sleep(waited: Duration, wait: u64) -> Option<Duration> {
+    Duration::from_secs(wait)
         .checked_sub(waited)
         .filter(|left| !left.is_zero())
         .map(|left| left.min(Duration::from_secs(WAIT_TICK_SECONDS)))
@@ -120,16 +136,30 @@ mod tests {
     #[test]
     fn the_worker_wait_ends_on_time_and_an_open_run_cuts_it_short() {
         let secs = Duration::from_secs;
+        let idle = worker_seconds(false, false, 1800);
+        let open_run = worker_seconds(true, false, 1800);
         // Idle: tick by tick up to the chosen interval.
-        assert_eq!(next_sleep(secs(0), false, 1800), Some(secs(5)));
-        assert_eq!(next_sleep(secs(1797), false, 1800), Some(secs(3)));
-        assert_eq!(next_sleep(secs(1800), false, 1800), None);
+        assert_eq!(next_sleep(secs(0), idle), Some(secs(5)));
+        assert_eq!(next_sleep(secs(1797), idle), Some(secs(3)));
+        assert_eq!(next_sleep(secs(1800), idle), None);
         // A run started from the panel 20 minutes into a 30-minute wait: refresh now.
-        assert_eq!(next_sleep(secs(1200), true, 1800), None);
-        assert_eq!(next_sleep(secs(10), true, 1800), Some(secs(5)));
-        assert_eq!(next_sleep(secs(12), true, 1800), Some(secs(3)));
-        assert_eq!(next_sleep(secs(15), true, 1800), None);
+        assert_eq!(next_sleep(secs(1200), open_run), None);
+        assert_eq!(next_sleep(secs(10), open_run), Some(secs(5)));
+        assert_eq!(next_sleep(secs(12), open_run), Some(secs(3)));
+        assert_eq!(next_sleep(secs(15), open_run), None);
         // A shorter saved interval ends a long wait at the next tick.
-        assert_eq!(next_sleep(secs(400), false, 300), None);
+        assert_eq!(
+            next_sleep(secs(400), worker_seconds(false, false, 300)),
+            None
+        );
+    }
+
+    #[test]
+    fn a_retry_never_waits_out_a_long_interval_nor_slows_a_short_one() {
+        assert_eq!(worker_seconds(false, true, 1800), RETRY_SECONDS);
+        assert_eq!(worker_seconds(false, true, 3600), RETRY_SECONDS);
+        assert_eq!(worker_seconds(false, true, 30), 30);
+        assert_eq!(worker_seconds(true, true, 1800), OPEN_RUN_SECONDS);
+        assert_eq!(worker_seconds(false, false, 1800), 1800);
     }
 }

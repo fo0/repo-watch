@@ -1,5 +1,5 @@
 use super::harness::*;
-use crate::live::schedule::{Schedule, METADATA_SECONDS};
+use crate::live::schedule::{Schedule, METADATA_SECONDS, RETRY_SECONDS};
 use crate::live::*;
 use crate::run_history::{Cause, ScopeError};
 
@@ -127,6 +127,83 @@ fn a_started_run_whose_first_read_failed_still_counts_as_open() {
     advance(15);
     h.live.refresh_now();
     assert!(!h.live.has_open_run());
+}
+
+/// Refreshes as the desktop worker does, for `seconds`; returns how often.
+fn work(h: &mut Harness, seconds: u64) -> u64 {
+    let (until, mut passes) = (clock() + seconds, 0);
+    while clock() < until {
+        advance(h.live.worker_wait());
+        h.live.refresh();
+        passes += 1;
+    }
+    passes
+}
+
+#[test]
+fn a_failed_refresh_is_tried_again_within_a_minute_until_it_succeeds() {
+    let mut remote = Remote::new();
+    remote.account_status.insert("github-1".into(), 502);
+    let mut h = Harness::new("retry", remote, &["github-1"]);
+    h.live.set_refresh_interval(1800).unwrap();
+    // The first refresh after a login start fails: no network yet.
+    assert!(h.live.refresh().stale);
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    // Hours without an answer: one request a minute, no more.
+    h.remote().requests.clear();
+    assert_eq!(work(&mut h, 3 * 3600), 180);
+    assert_eq!(h.remote().requests.len(), 180);
+    // The first good answer brings the user's interval back.
+    h.remote().account_status.clear();
+    assert_eq!(work(&mut h, 60), 1);
+    assert!(!h.live.snapshot().stale);
+    assert_eq!(h.live.worker_wait(), 1800);
+    // One failing repository is enough; an interval below a minute is never slowed down.
+    h.remote().runs_status.insert(1, 502);
+    h.live.refresh_now();
+    assert_eq!(h.live.worker_wait(), RETRY_SECONDS);
+    h.live.set_refresh_interval(30).unwrap();
+    assert_eq!(h.live.worker_wait(), 30);
+}
+
+#[test]
+fn a_held_or_throttled_account_is_not_asked_more_often() {
+    let mut h = Harness::new("retry-held", Remote::new(), &["github-1"]);
+    h.live.set_refresh_interval(1800).unwrap();
+    h.load(&["github-1:1"]);
+    // Revoked: the hold and the user's interval stay.
+    h.remote().account_status.insert("github-1".into(), 401);
+    advance(1800);
+    assert!(h.live.refresh().stale);
+    assert_eq!(h.live.worker_wait(), 1800);
+    // Throttled: the worker looks every minute, but nothing leaves before the backoff ends,
+    // which doubles from one minute to 16.
+    h.remote().account_status.insert("github-1".into(), 429);
+    advance(1800);
+    assert!(h.live.refresh().stale);
+    h.remote().requests.clear();
+    work(&mut h, 3600);
+    let sent = h.remote().requests.len();
+    assert!((4..=6).contains(&sent), "{sent} requests in an hour");
+    // It recovers within a minute after its backoff ended.
+    h.remote().account_status.clear();
+    let mut waited = 0;
+    while h.live.snapshot().stale {
+        waited += h.live.worker_wait();
+        work(&mut h, 1);
+    }
+    assert!(waited <= 16 * 60 + RETRY_SECONDS, "{waited} s");
+    assert_eq!(h.live.worker_wait(), 1800);
+}
+
+#[test]
+fn a_listing_past_the_page_budget_is_not_retried_every_minute() {
+    let mut remote = Remote::new();
+    remote.endless_workflows = true;
+    let mut h = Harness::new("retry-cut", remote, &["github-1"]);
+    h.live.set_refresh_interval(1800).unwrap();
+    assert!(h.live.refresh().stale);
+    assert_eq!(h.live.worker_wait(), 1800);
 }
 
 #[test]

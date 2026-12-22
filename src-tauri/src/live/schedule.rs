@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 /// How often each repository's metadata is read again, and how long an unauthorized account
 /// is held. The account catalog follows the user's refresh interval (`refresh_interval`).
 pub(super) const METADATA_SECONDS: u64 = 600;
-/// A transiently failed catalog or metadata read retries after this delay.
-pub(super) const RETRY_SECONDS: u64 = 60;
+/// A transiently failed catalog or metadata read retries after this delay, when the desktop
+/// worker comes back as well (`refresh_interval::worker_seconds`).
+pub(super) use crate::refresh_interval::RETRY_SECONDS;
 
 /// When each scope next reads its metadata (UNIX seconds; a missing entry means now). Every
 /// account catalog and every repository's branches, tags and workflows keep their own timer,
