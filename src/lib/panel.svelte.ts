@@ -143,7 +143,9 @@ export class Panel {
     this.notices.show({ key: PANEL_NOTICE, text, tone });
   }
 
+  /** Takes a snapshot, unless the panel already shows a newer one. */
   accept(value: Snapshot) {
+    if ((value.revision ?? Infinity) < (this.snapshot?.revision ?? 0)) return;
     this.starts.retainAccounts(value);
     this.snapshot = value;
     if (!this.native) return;

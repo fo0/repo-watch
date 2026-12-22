@@ -61,7 +61,7 @@ The module-level diagram is [ARCHITECTURE.mmd](ARCHITECTURE.mmd) (Mermaid).
 
 `live.rs` and its submodules own authenticated GitHub access, accounts, repository discovery and the automatic repository set, workflow definitions, refs, dispatch and polling. Frontend state never owns a persisted token. Tokens remain in the native OS credential store; SQLite and browser preferences contain only nonsecret data.
 
-`src/lib/types.ts` and Rust models define the snapshot/command contract with camelCase JSON. The browser demo uses the same shapes with `fixtures/demo.json`. Its fictional identities and repositories are local examples, not discovered accounts. The sign-in preview is explicitly simulated. A real token entered into the native connection form is verified before native storage; unavailable secure storage has no plaintext fallback.
+`src/lib/types.ts` and Rust models define the snapshot/command contract with camelCase JSON. `Snapshot.revision` orders the snapshots of one session: `LiveStore::snapshot` raises it for each one it hands out, under the engine lock, and the panel ignores a snapshot older than the one it shows, so a push the worker read before a change never undoes that change on screen. It is not cached; a restart starts over. The browser demo uses the same shapes with `fixtures/demo.json`. Its fictional identities and repositories are local examples, not discovered accounts. The sign-in preview is explicitly simulated. A real token entered into the native connection form is verified before native storage; unavailable secure storage has no plaintext fallback.
 
 ## Native sign-in, account selection and popup
 

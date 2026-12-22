@@ -168,8 +168,8 @@ describe('Starts local guard', () => {
         message: 'Unterbrochen.',
       }),
     });
-    const connected = panel.snapshot!;
     await panel.starts.dispatch(request, { label: 'A' });
+    const connected = panel.snapshot!;
     expect(panel.starts.isQuarantined(request)).toBe(true);
     // Another account leaving keeps the lock.
     push({

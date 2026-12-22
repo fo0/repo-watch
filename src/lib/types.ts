@@ -102,6 +102,11 @@ export interface Snapshot {
    * and apply to an account without an entry; read them through `accountState`.
    */
   accountStates?: AccountState[];
+  /**
+   * Order of this session's snapshots: a higher one never shows older state.
+   * Absent in labelled mocks, which are taken as they come.
+   */
+  revision?: number;
 }
 /**
  * Mirrors `AccountState` in src-tauri/src/models.rs: a failing or held

@@ -56,6 +56,7 @@ export function createDemoBridge(
   let scenario: DemoScenario = 'normal';
   let nextRun = 9000;
   let generation = 0;
+  let revision = 0;
   const pending = new Set<string>();
   const uncertain = new Map<string, UncertainStart>();
   const claims = new Map<string, string>();
@@ -131,6 +132,7 @@ export function createDemoBridge(
           : scenario === 'forbidden'
             ? m().demo.forbidden
             : undefined,
+      revision: ++revision,
     });
   };
   const reject = (message: string): DispatchOutcome => ({

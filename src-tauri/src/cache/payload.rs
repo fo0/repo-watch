@@ -34,6 +34,7 @@ pub(super) fn public_snapshot(
     scoped.hidden_repos.clear();
     scoped.owner_filters.clear();
     scoped.account_states.clear();
+    scoped.revision = None;
     for input in scoped
         .workflows
         .iter_mut()

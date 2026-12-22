@@ -19,6 +19,7 @@ use crate::{
 };
 use serde_json::Value;
 use std::{
+    cell::Cell,
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
 };
@@ -101,6 +102,7 @@ pub fn empty_snapshot() -> Snapshot {
         hidden_repos: vec![],
         owner_filters: vec![],
         account_states: vec![],
+        revision: None,
     }
 }
 /// Every account shows its cached data until its first refresh.
@@ -214,6 +216,8 @@ pub struct LiveStore<T: Transport = HttpTransport> {
     file_log: FileLog,
     /// Freshness and catalog completeness per account; `data.stale` sums it up.
     health: Health,
+    /// `Snapshot::revision` of the last snapshot handed out.
+    revision: Cell<u64>,
 }
 impl LiveStore<HttpTransport> {
     pub fn new(cache: Cache, keyring: Arc<dyn NativeKeyring>) -> Result<Self, String> {
@@ -260,14 +264,18 @@ impl<T: Transport> LiveStore<T> {
             failure_log: crate::app_log::FailureLog::default(),
             file_log: FileLog::default(),
             health,
+            revision: Cell::new(0),
         };
         store.summarize();
         Ok(store)
     }
     /// A denied repository's open runs are frozen at their last known state; they leave the
-    /// panel instead of looking current. Completed runs stay as history.
+    /// panel instead of looking current. Completed runs stay as history. Every caller holds
+    /// the engine, so the raised `revision` orders the snapshots by the state they show.
     pub fn snapshot(&self) -> Snapshot {
         let mut snapshot = self.data.clone();
+        self.revision.set(self.revision.get() + 1);
+        snapshot.revision = Some(self.revision.get());
         snapshot.uncertain_starts = self.claims.clone();
         snapshot.hidden_repos = self.hidden_of_accounts();
         snapshot.owner_filters = self.owner_filters_of_accounts();

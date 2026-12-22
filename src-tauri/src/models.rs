@@ -206,6 +206,10 @@ pub struct Snapshot {
     /// stay the summary over all accounts, and a complete repository list.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub account_states: Vec<AccountState>,
+    /// The order in which this session's service handed its snapshots out: a higher one never
+    /// shows older state. It means nothing beyond the session, so no cached row carries it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
 }
 
 /// One account's freshness: a failing or held account no longer makes the others stale.
