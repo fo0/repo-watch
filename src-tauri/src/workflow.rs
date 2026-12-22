@@ -192,7 +192,7 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
                 )))
             }
         };
-        let required = match field(settings, "required") {
+        let mut required = match field(settings, "required") {
             None => false,
             Some(Value::Bool(required)) => *required,
             _ => {
@@ -261,10 +261,13 @@ fn parse_specs(inputs: &Mapping) -> Result<Vec<InputSpec>, WorkflowError> {
             .filter(|default: &InputValue| {
                 !default.is_empty() || (input_type == InputType::String && !required)
             })
-            // Nothing is preselected that the list does not offer.
+            // Nothing is preselected that the list does not offer. GitHub may still fill it in
+            // for an input left out, so the user has to choose.
             .filter(|default| match default {
                 InputValue::String(text) if input_type == InputType::Choice => {
-                    options.contains(text)
+                    let listed = options.contains(text);
+                    required |= !listed;
+                    listed
                 }
                 _ => true,
             });

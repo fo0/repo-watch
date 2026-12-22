@@ -182,6 +182,28 @@ fn an_anchor_alias_or_tag_after_a_finished_text_is_still_refused() {
 }
 
 #[test]
+fn a_choice_whose_default_is_not_listed_has_to_be_made() {
+    for (default, required) in [("c", true), ("a", false), ("''", false)] {
+        let source = format!(
+            "on:\n  workflow_dispatch:\n    inputs:\n      x: {{type: choice, options: [a, b], default: {default}}}\n"
+        );
+        let inputs = parse_workflow_yaml(&source).unwrap().inputs;
+        assert_eq!(inputs[0].required, required, "{default}");
+        let empty = Inputs::from([("x".into(), InputValue::String("".into()))]);
+        assert_eq!(
+            validate_inputs(&inputs, &empty).is_ok(),
+            default == "''",
+            "{default}"
+        );
+        assert_eq!(
+            validate_inputs(&inputs, &Inputs::new()).is_err(),
+            required,
+            "{default}"
+        );
+    }
+}
+
+#[test]
 fn inputs_github_accepts_are_startable() {
     let text = |value: &str| Some(InputValue::String(value.into()));
     fn number(value: impl Into<serde_json::Value>) -> Option<InputValue> {
