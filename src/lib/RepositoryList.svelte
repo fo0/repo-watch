@@ -5,7 +5,7 @@
   import RunStrip from './RunStrip.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
   import { minuteClock } from './clock';
-  import { focusLost } from './focus';
+  import { holdFocus } from './focus';
   import { dateTime, lastRunMoment, relativeTime } from './format';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
@@ -57,23 +57,17 @@
     onHide: (repo: Repo, hidden: boolean) => void;
   } = $props();
 
-  /*
-   * A row that changes its place, e.g. one the search found and that now
-   * loaded, leaves the page for a moment: focus in it comes back instead of
-   * dropping to the page.
-   */
-  let focused: HTMLElement | null = null;
+  // A row can change its place, e.g. one the search found and that now loaded.
+  let restoreFocus = () => {};
   $effect.pre(() => {
     void groups;
-    const active = document.activeElement;
-    focused =
-      active instanceof HTMLElement && active.closest('.repository-list')
-        ? active
-        : null;
+    restoreFocus = holdFocus((active) =>
+      active.closest('.repository-list') ? () => active : undefined,
+    );
   });
   $effect(() => {
     void groups;
-    if (focused?.isConnected && focusLost()) focused.focus();
+    restoreFocus();
   });
 </script>
 

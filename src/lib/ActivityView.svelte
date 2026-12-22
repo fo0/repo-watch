@@ -15,7 +15,7 @@
   import Icon from './Icon.svelte';
   import RunRow from './RunRow.svelte';
   import { minuteClock } from './clock';
-  import { focusLost, hasDom } from './focus';
+  import { holdFocus } from './focus';
   import { m } from './i18n/index.svelte';
   import { HISTORY_LIMIT, isActive } from './runs';
   import type { NoticeTone } from './StatusBanners.svelte';
@@ -96,24 +96,23 @@
    * anew in the other one, and so is the hint when its group goes: focus
    * moves to the new run toggle or hint instead of dropping to the page.
    */
-  let focusedKey: string | undefined;
+  let restoreFocus = () => {};
   $effect.pre(() => {
     void groups;
-    const active = hasDom() ? document.activeElement : null;
-    focusedKey = active?.matches('.info-button')
-      ? 'info'
-      : active?.closest<HTMLElement>('.run')?.dataset.run;
+    restoreFocus = holdFocus((active) => {
+      if (active.matches('.info-button'))
+        return () => document.querySelector<HTMLElement>('.info-button');
+      const key = active.closest<HTMLElement>('.run')?.dataset.run;
+      if (!key) return undefined;
+      return () =>
+        [...document.querySelectorAll<HTMLElement>('.run')]
+          .find((node) => node.dataset.run === key)
+          ?.querySelector<HTMLElement>('.run-button');
+    });
   });
   $effect(() => {
     void groups;
-    if (!focusedKey || !focusLost()) return;
-    const target =
-      focusedKey === 'info'
-        ? document.querySelector<HTMLElement>('.info-button')
-        : [...document.querySelectorAll<HTMLElement>('.run')]
-            .find((node) => node.dataset.run === focusedKey)
-            ?.querySelector<HTMLElement>('.run-button');
-    target?.focus();
+    restoreFocus();
   });
 </script>
 

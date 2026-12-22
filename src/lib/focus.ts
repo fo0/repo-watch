@@ -49,6 +49,34 @@ export function usable(target: HTMLElement | null | undefined) {
   );
 }
 
+/** Whether any part of a control shows in the scrolling page body. */
+function inView(node: HTMLElement) {
+  const view = node.closest('.content')?.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
+  return !view || (box.bottom > view.top && box.top < view.bottom);
+}
+
+/**
+ * Keeps focus in a list whose rows change their place: a row that moves
+ * leaves the page for a moment, which drops focus to the page. Called before
+ * the update; the result runs after it and focuses what `find` answered with
+ * for the focused control. The list scrolls along only if that control was
+ * in view: a row the user scrolled away from never pulls the list to it.
+ */
+export function holdFocus(
+  find: (
+    active: HTMLElement,
+  ) => (() => HTMLElement | null | undefined) | undefined,
+): () => void {
+  const active = hasDom() ? document.activeElement : null;
+  const target = active instanceof HTMLElement ? find(active) : undefined;
+  if (!target) return () => {};
+  const follow = inView(active as HTMLElement);
+  return () => {
+    if (focusLost()) target()?.focus({ preventScroll: !follow });
+  };
+}
+
 /**
  * Restores focus once the page behind the dialog is interactive again: the
  * dialog's `destroy()` runs while the background is still `inert`, where
