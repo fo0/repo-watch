@@ -161,6 +161,7 @@ impl DemoStore {
             git_ref: pin.git_ref.clone(),
             inputs: pin.inputs.clone(),
             request_id: "pin-validation".into(),
+            leave_out: Vec::new(),
         };
         pin.inputs = self.validate_request(&request)?;
         // Defaults can introduce secret fields too, so validate the final persisted inputs.
@@ -315,6 +316,7 @@ impl DemoStore {
             run_id: Some(run_id),
             html_url: None,
             message: "Demo workflow queued locally. No real workflow was started.".into(),
+            left_out: Vec::new(),
         }
     }
 

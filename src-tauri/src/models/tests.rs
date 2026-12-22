@@ -229,3 +229,27 @@ fn a_repo_omits_its_unread_mark_once_read_and_reads_an_older_one() {
     repo.unread = true;
     assert_eq!(serde_json::to_value(&repo).unwrap()["unread"], true);
 }
+
+#[test]
+fn a_start_and_its_outcome_omit_left_out_inputs_when_none_and_read_an_older_one() {
+    let older = serde_json::json!({
+        "accountId": "github-1", "repoId": "github-1:1", "workflowId": 9, "ref": "v1",
+        "inputs": {}, "requestId": "start-1"
+    });
+    let mut request: DispatchRequest = serde_json::from_value(older.clone()).unwrap();
+    assert!(request.leave_out.is_empty());
+    assert_eq!(serde_json::to_value(&request).unwrap(), older);
+    request.leave_out = vec!["dry_run".into()];
+    let value = serde_json::to_value(&request).unwrap();
+    assert_eq!(value["leaveOut"], serde_json::json!(["dry_run"]));
+
+    let mut outcome = DispatchOutcome::rejected("Nein.");
+    let value = serde_json::to_value(&outcome).unwrap();
+    assert_eq!(
+        value,
+        serde_json::json!({"state": "rejected", "message": "Nein."})
+    );
+    outcome.left_out = vec!["dry_run".into()];
+    let value = serde_json::to_value(&outcome).unwrap();
+    assert_eq!(value["leftOut"], serde_json::json!(["dry_run"]));
+}

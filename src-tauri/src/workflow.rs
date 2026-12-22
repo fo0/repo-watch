@@ -41,7 +41,7 @@ fn error(message: impl Into<String>) -> WorkflowError {
 }
 
 /// An input name as messages show it: no control characters, at most 64 characters.
-fn shown(name: &str) -> String {
+pub(crate) fn shown(name: &str) -> String {
     let mut shown: String = name.chars().filter(|c| !c.is_control()).take(64).collect();
     if name.chars().count() > 64 {
         shown.push('…');

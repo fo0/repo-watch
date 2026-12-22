@@ -57,6 +57,7 @@
   let notice = $state('');
   let noticeTone = $state<'subtle' | 'warning'>('subtle');
   let result = $state<ReturnType<typeof DispatchOutcome>>();
+  let actions = $state<ReturnType<typeof DispatchActions>>();
   /** The start this dialog watches: its own or one running for its target. */
   let watched = $state<number | null>(null);
   /** Bumped whenever the target changes; a stale ticket hands results to the banner. */
@@ -135,12 +136,13 @@
           : form.validation),
   );
 
-  async function start() {
+  /** `leaveOut`: inputs the last start asked about, to go without them. */
+  async function start(leaveOut?: string[]) {
     if (starting || panel.templateBusy) return;
     const ticket = epoch.next();
     clearMessages();
     const answer = await panel.starts.dispatch(
-      form.request(crypto.randomUUID()),
+      { ...form.request(crypto.randomUUID()), ...(leaveOut && { leaveOut }) },
       // Closing, replacing or retargeting the dialog hands the result to the banner.
       { owner: () => alive && epoch.current(ticket) },
     );
@@ -286,6 +288,12 @@
         {claim}
         {openRun}
         releasing={panel.starts.isReleasing(target)}
+        startOff={reason}
+        onStartWithout={(leaveOut) => {
+          // Its button closes with the question; the start button keeps focus.
+          actions?.focus();
+          void start(leaveOut);
+        }}
         onCheckStatus={checkStatus}
         onRelease={release}
         {onShowRun}
@@ -293,6 +301,7 @@
       />
     </div>
     <DispatchActions
+      bind:this={actions}
       {demo}
       {starting}
       finished={!!shownOutcome}

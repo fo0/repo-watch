@@ -66,6 +66,11 @@ export const dispatch = {
     rejected: 'Start abgelehnt',
     viewRun: (runId: number) => `Run #${runId} auf GitHub ansehen`,
     showInHistory: 'Im Verlauf anzeigen',
+    /** Starts without the inputs the message names. */
+    startWithout: (count: number): string =>
+      count === 1
+        ? 'Ohne diese Eingabe starten'
+        : 'Ohne diese Eingaben starten',
     /** Banner text of a rejected start the dialog no longer shows. */
     rejectedNotice: (name: string, message: string) =>
       `${name}: Start abgelehnt. ${message}`,

@@ -91,6 +91,7 @@
       (runId ? m().common.showInHistory : undefined)}
     onAction={notice.action?.run ??
       (runId ? () => onShowRun(runId) : undefined)}
+    actionOff={notice.action?.off?.()}
     navigates={!notice.action}
     timeout={notice.timeout}
     {paused}

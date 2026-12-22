@@ -256,6 +256,7 @@ impl<T: Transport> ApiClient<T> {
                         "GitHub accepted the start (run #{}). This does not mean the build succeeded.",
                         confirmation.workflow_run_id
                     ),
+                    left_out: Vec::new(),
                 },
                 Err(_) if matches!(response.status, 400 | 401 | 403 | 404 | 422 | 429) => {
                     DispatchOutcome::rejected(trf!(

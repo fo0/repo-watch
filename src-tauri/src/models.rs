@@ -324,6 +324,9 @@ pub struct DispatchRequest {
     pub git_ref: String,
     pub inputs: Inputs,
     pub request_id: String,
+    /// Untouched inputs the user agreed to start without where the ref does not declare them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub leave_out: Vec<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -343,6 +346,9 @@ pub struct DispatchOutcome {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub html_url: Option<String>,
     pub message: String,
+    /// Only on a rejected start that asks: the inputs it would leave out. Nothing was sent.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub left_out: Vec<String>,
 }
 
 impl DispatchOutcome {
@@ -352,6 +358,7 @@ impl DispatchOutcome {
             run_id: None,
             html_url: None,
             message: message.into(),
+            left_out: Vec::new(),
         }
     }
 
@@ -361,6 +368,7 @@ impl DispatchOutcome {
             run_id: None,
             html_url: None,
             message: message.into(),
+            left_out: Vec::new(),
         }
     }
 }

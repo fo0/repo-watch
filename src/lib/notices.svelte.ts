@@ -19,8 +19,11 @@ export interface Notice {
   runId?: number | undefined;
   /** Account of that run; the activity action only fits while it is shown. */
   accountId?: string;
-  /** One follow-up action, e.g. „Rückgängig“. */
-  action?: { label: string; run: () => void };
+  /**
+   * One follow-up action, e.g. „Rückgängig“; `off` names why it cannot run
+   * right now.
+   */
+  action?: { label: string; run: () => void; off?: () => string | null };
   /**
    * Closes after this many milliseconds; subtle notices default to
    * `SUCCESS_TIMEOUT`. Only a notice with an action waits while hovered or

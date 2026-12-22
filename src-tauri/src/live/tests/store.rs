@@ -93,6 +93,7 @@ fn invalid_input_is_refused_and_the_outcome_ledger_is_bounded() {
         git_ref: "main".into(),
         inputs: Inputs::new(),
         request_id: "x".repeat(MAX_REQUEST_ID_CHARS + 1),
+        leave_out: Vec::new(),
     };
     assert_eq!(
         live.dispatch(request.clone()).state,

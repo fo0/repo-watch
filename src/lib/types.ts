@@ -163,12 +163,19 @@ export interface DispatchRequest {
   ref: string;
   inputs: Record<string, InputValue>;
   requestId: string;
+  /** Untouched inputs the user agreed to start without where the ref lacks them. */
+  leaveOut?: string[];
 }
 export interface DispatchOutcome {
   state: 'accepted' | 'uncertain' | 'rejected';
   runId?: number;
   htmlUrl?: string;
   message: string;
+  /**
+   * Only on a rejected start that asks: the inputs the ref does not declare.
+   * Nothing was sent; a start with them as `leaveOut` goes without them.
+   */
+  leftOut?: string[];
 }
 /** The local log's level (`Level` in src-tauri/src/app_log.rs); info is the default. */
 export type LogLevel = 'info' | 'debug';

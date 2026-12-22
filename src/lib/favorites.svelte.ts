@@ -6,7 +6,7 @@ import { m } from './i18n/index.svelte';
 import { validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import { favoriteDraft, findFavorite, pinRequest } from './pins';
-import type { Pin, Snapshot, Workflow } from './types';
+import type { DispatchRequest, Pin, Snapshot, Workflow } from './types';
 
 /** How long „Rückgängig“ stays offered after a favorite was removed. */
 export const UNDO_TIMEOUT = 8000;
@@ -157,12 +157,20 @@ export class Favorites {
     if (this.#cooldown.has(pin.id)) return;
     const request = pinRequest(pin);
     if (validateDispatch(panel.snapshot, request)) return 'incomplete';
-    void panel.starts
-      .dispatch(request, { label: pin.label })
+    this.#start(pin, request);
+  };
+
+  /** Sends one direct start, or the one that answers its question. */
+  #start(pin: Pin, request: DispatchRequest) {
+    void this.#panel.starts
+      .dispatch(request, {
+        label: pin.label,
+        answer: (next) => this.#start(pin, next),
+      })
       .finally(() =>
         this.#cooldown.set(pin.id, performance.now() + RESTART_COOLDOWN),
       );
-  };
+  }
 
   /** A favorite was saved: an undo offer for the same favorite is moot. */
   saved(pin: Pin) {

@@ -6,7 +6,8 @@ use crate::{
     github::{ApiRequest, ApiUrl, Transport},
     i18n::tr,
     models::*,
-    workflow::{validate_inputs, ParsedWorkflow},
+    trf,
+    workflow::{shown, validate_inputs, ParsedWorkflow},
 };
 
 fn declares<'a>(workflow: &'a ParsedWorkflow, name: &str) -> Option<&'a InputSpec> {
@@ -14,13 +15,8 @@ fn declares<'a>(workflow: &'a ParsedWorkflow, name: &str) -> Option<&'a InputSpe
 }
 
 /// Whether an input is as the panel first showed it: with the default its file on the default
-/// branch declares, else blank or unticked. The panel knows only that file's inputs: one the
-/// chosen ref does not declare is then left out of its start, while a value the user set stays
-/// refused. JSON from the panel has no `3.0`.
-fn untouched(workflow: &ParsedWorkflow, name: &str, value: &InputValue) -> bool {
-    let Some(input) = declares(workflow, name) else {
-        return false;
-    };
+/// branch declares, else blank or unticked. JSON from the panel has no `3.0`.
+fn untouched(input: &InputSpec, value: &InputValue) -> bool {
     match (&input.default, value) {
         (Some(InputValue::Number(default)), InputValue::Number(value)) => {
             default.as_f64() == value.as_f64()
@@ -29,6 +25,60 @@ fn untouched(workflow: &ParsedWorkflow, name: &str, value: &InputValue) -> bool 
         (None, InputValue::Boolean(ticked)) => input.r#type == InputType::Boolean && !ticked,
         (None, InputValue::String(text)) => text.is_empty(),
         (None, InputValue::Number(_)) => false,
+    }
+}
+
+/// What a start on a ref sends, and the names it leaves out that say something. The panel
+/// knows only the default branch's inputs: one the ref does not declare is left out while
+/// untouched, but a value the user set is refused. An input neither file declares stays, for
+/// `validate_inputs` to name.
+fn for_ref(
+    request: &DispatchRequest,
+    default: &ParsedWorkflow,
+    actual: &ParsedWorkflow,
+) -> Result<(Inputs, Vec<String>), String> {
+    let mut supplied = request.inputs.clone();
+    let mut left_out = Vec::new();
+    for (name, value) in &request.inputs {
+        let input = match declares(default, name) {
+            Some(input) if declares(actual, name).is_none() => input,
+            _ => continue,
+        };
+        if !untouched(input, value) {
+            let (name, git_ref) = (shown(name), &request.git_ref);
+            return Err(trf!(
+                "Der Workflow auf „{git_ref}“ kennt die Eingabe „{name}“ nicht.",
+                "The workflow on “{git_ref}” does not know the input “{name}”."
+            ));
+        }
+        supplied.remove(name);
+        // A blank or unticked field tells the workflow nothing it would miss.
+        if !value.is_empty() && *value != InputValue::Boolean(false) {
+            left_out.push(name.clone());
+        }
+    }
+    Ok((supplied, left_out))
+}
+
+/// The question whether to start without these inputs: a start cannot be taken back, and the
+/// older workflow may do what e.g. a ticked `dry_run` would have prevented.
+fn ask_to_leave_out(git_ref: &str, names: Vec<String>) -> DispatchOutcome {
+    let list = names.iter().map(|name| shown(name)).collect::<Vec<_>>();
+    let list = list.join(", ");
+    let message = if names.len() == 1 {
+        trf!(
+            "„{git_ref}“ kennt diese Eingabe nicht: {list}. Es wurde nichts gestartet.",
+            "“{git_ref}” does not know this input: {list}. Nothing was started."
+        )
+    } else {
+        trf!(
+            "„{git_ref}“ kennt diese Eingaben nicht: {list}. Es wurde nichts gestartet.",
+            "“{git_ref}” does not know these inputs: {list}. Nothing was started."
+        )
+    };
+    DispatchOutcome {
+        left_out: names,
+        ..DispatchOutcome::rejected(message)
     }
 }
 
@@ -58,7 +108,8 @@ impl<T: Transport> LiveStore<T> {
         Ok(self.snapshot())
     }
     /// Validates against the last refresh, reads the workflow at the requested ref (a ref
-    /// GitHub no longer knows is rejected here, before any claim), then sends exactly once.
+    /// GitHub no longer knows is rejected here, before any claim), asks before it leaves out
+    /// an input that says something, then sends exactly once.
     pub fn dispatch(&mut self, request: DispatchRequest) -> DispatchOutcome {
         if let Err(error) = validate_request_id(&request.request_id) {
             return DispatchOutcome::rejected(error);
@@ -79,7 +130,7 @@ impl<T: Transport> LiveStore<T> {
                 ))
             };
         }
-        let checked = (|| -> Result<(Repo, crate::github::ApiRequest), String> {
+        let checked = (|| -> Result<(Repo, ApiRequest, Vec<String>), String> {
             // Only this account's freshness counts: another account's failure blocks nothing.
             if self.health.stale(&request.account_id) {
                 return Err(tr("Klicke zuerst auf Aktualisieren.", "Click Refresh first.").into());
@@ -159,10 +210,7 @@ impl<T: Transport> LiveStore<T> {
                     }
                 }
             }
-            let mut supplied = request.inputs.clone();
-            supplied.retain(|name, value| {
-                declares(&actual, name).is_some() || !untouched(&default, name, value)
-            });
+            let (supplied, left_out) = for_ref(&request, &default, &actual)?;
             let inputs = validate_inputs(&actual.inputs, &supplied).map_err(|e| e.to_string())?;
             let api = ApiRequest::workflow_dispatch(
                 &repo.account_id,
@@ -173,11 +221,15 @@ impl<T: Transport> LiveStore<T> {
                 &inputs,
             )
             .map_err(|e| e.to_string())?;
-            Ok((repo, api))
+            Ok((repo, api, left_out))
         })();
         let outcome = match checked {
             Err(error) => DispatchOutcome::rejected(error),
-            Ok((repo, api)) => self.send_claimed(&request, repo, api),
+            // Every one of them again, so one answer covers them all.
+            Ok((_, _, names)) if names.iter().any(|name| !request.leave_out.contains(name)) => {
+                ask_to_leave_out(&request.git_ref, names)
+            }
+            Ok((repo, api, _)) => self.send_claimed(&request, repo, api),
         };
         let repo = self.data.repos.iter().find(|r| r.id == request.repo_id);
         crate::app_log::info(&format!(

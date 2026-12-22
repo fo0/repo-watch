@@ -10,6 +10,7 @@
     tone,
     actionLabel,
     onAction,
+    actionOff,
     navigates = true,
     timeout,
     paused = false,
@@ -22,6 +23,8 @@
     /** Optional follow-up action, e.g. „Im Verlauf anzeigen“. */
     actionLabel?: string | undefined;
     onAction?: (() => void) | undefined;
+    /** Why the action cannot run right now, as its tooltip. */
+    actionOff?: string | null | undefined;
     /** The action leads elsewhere (arrow icon) rather than acting in place. */
     navigates?: boolean;
     /**
@@ -102,7 +105,9 @@
     }
     onDismiss();
   }
-  function act() {
+  function act(event: MouseEvent) {
+    // The second click of a double-click never runs what moved under it.
+    if (actionOff || event.detail > 1) return;
     actionOwnsFocus = true;
     // The action closes the notice within this task, if at all.
     setTimeout(() => (actionOwnsFocus = false));
@@ -121,7 +126,17 @@
 >
   <Icon name={tone === 'subtle' ? 'check' : 'warning'} size={16} /><span>
     {text}
-  </span>{#if actionLabel && onAction}<button class="text-button" onclick={act}>
+  </span>{#if actionLabel && onAction}<button
+      class="text-button"
+      onclick={act}
+      onkeydown={(event) => {
+        // A held key that closed another notice never runs this one's action.
+        if (event.repeat && (event.key === 'Enter' || event.key === ' '))
+          event.preventDefault();
+      }}
+      aria-disabled={actionOff ? 'true' : undefined}
+      title={actionOff ?? undefined}
+    >
       {actionLabel}{#if navigates}<Icon name="arrow" size={13} />{/if}
     </button>{/if}<button
     class="icon-button small"

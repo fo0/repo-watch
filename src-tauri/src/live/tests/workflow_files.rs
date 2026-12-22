@@ -28,10 +28,10 @@ fn a_start_leaves_unset_optional_inputs_out() {
 }
 
 /// The panel sends the default branch's inputs for every ref; `v1` declares only `version`.
-fn start_on_an_older_ref(name: &str, inputs: &[(&str, Value)]) -> (Harness, DispatchOutcome) {
+fn with_an_older_ref(name: &str) -> Harness {
     let mut remote = Remote::new();
     remote.workflow_source = Some(
-        "on:\n  workflow_dispatch:\n    inputs:\n      version: {type: string, default: '1'}\n      publish: {type: boolean, default: true}\n      retries: {type: number, default: 3.0}\n      note: {type: string}\n      force: {type: boolean}\n",
+        "on:\n  workflow_dispatch:\n    inputs:\n      version: {type: string, default: '1'}\n      publish: {type: boolean, default: true}\n      retries: {type: number, default: 3.0}\n      channel: {type: choice, options: [beta, stable], default: beta}\n      note: {type: string}\n      force: {type: boolean}\n      quiet: {type: boolean, default: false}\n      suffix: {type: string, default: ''}\n",
     );
     remote.ref_sources.insert(
         "v1".into(),
@@ -40,7 +40,17 @@ fn start_on_an_older_ref(name: &str, inputs: &[(&str, Value)]) -> (Harness, Disp
     remote.dispatches.push_back(confirmation(1, 77));
     let mut h = Harness::new(name, remote, &["github-1"]);
     h.load(&["github-1:1"]);
-    let mut start = request("start-1", "v1");
+    h
+}
+
+/// Starts `v1` with these values, the names in `leave_out` confirmed.
+fn start_older(
+    h: &mut Harness,
+    id: &str,
+    inputs: &[(&str, Value)],
+    leave_out: &[&str],
+) -> DispatchOutcome {
+    let mut start = request(id, "v1");
     start.inputs = inputs
         .iter()
         .map(|(name, value)| {
@@ -50,34 +60,112 @@ fn start_on_an_older_ref(name: &str, inputs: &[(&str, Value)]) -> (Harness, Disp
             )
         })
         .collect();
-    let outcome = h.live.dispatch(start);
-    (h, outcome)
+    start.leave_out = leave_out.iter().map(|name| name.to_string()).collect();
+    h.live.dispatch(start)
+}
+fn assert_nothing_started(h: &Harness) {
+    assert_eq!(h.remote().posts(), 0);
+    assert!(h.live.snapshot().uncertain_starts.is_empty());
 }
 
 #[test]
-fn an_input_an_older_ref_does_not_declare_is_left_out_while_untouched() {
-    let (h, outcome) = start_on_an_older_ref(
-        "older-ref",
-        &[
-            ("version", "1".into()),
-            ("publish", true.into()),
-            ("retries", 3.into()),
-            // Without a declared default the panel shows a blank or an unticked field.
-            ("note", "".into()),
-            ("force", false.into()),
-        ],
-    );
+fn a_blank_or_unticked_input_an_older_ref_does_not_declare_is_left_out_silently() {
+    let mut h = with_an_older_ref("older-ref-blank");
+    let inputs = [
+        ("version", "1".into()),
+        // Without a declared default the panel shows a blank or an unticked field.
+        ("note", "".into()),
+        ("force", false.into()),
+        ("quiet", false.into()),
+        ("suffix", "".into()),
+    ];
+    let outcome = start_older(&mut h, "start-1", &inputs, &[]);
     assert_eq!(
         outcome.state,
         DispatchState::Accepted,
         "{}",
         outcome.message
     );
+    assert!(outcome.left_out.is_empty());
     // The ref's own input is sent as chosen, also when the default branch declares its value.
     assert_eq!(
         h.remote().bodies[0]["inputs"],
         serde_json::json!({"version": "1"})
     );
+}
+
+#[test]
+fn a_start_asks_before_it_leaves_out_a_default_an_older_ref_does_not_declare() {
+    let mut h = with_an_older_ref("older-ref-asks");
+    let inputs = [
+        ("version", "1".into()),
+        ("retries", 3.into()),
+        ("publish", true.into()),
+        ("channel", "beta".into()),
+        ("note", "".into()),
+    ];
+    let asked = start_older(&mut h, "start-1", &inputs, &[]);
+    assert_eq!(asked.state, DispatchState::Rejected);
+    assert_eq!(asked.left_out, ["channel", "publish", "retries"]);
+    assert_eq!(
+        asked.message,
+        "„v1“ kennt diese Eingaben nicht: channel, publish, retries. Es wurde nichts gestartet."
+    );
+    assert_nothing_started(&h);
+    // Without all of them confirmed it asks again, naming every one.
+    let again = start_older(&mut h, "start-2", &inputs, &["publish"]);
+    assert_eq!(again, asked);
+    assert_nothing_started(&h);
+
+    // The confirmed start sends once. `version` is declared, so it is sent although named.
+    let names = ["channel", "publish", "retries", "version", "unsent"];
+    let outcome = start_older(&mut h, "start-3", &inputs, &names);
+    assert_eq!(
+        outcome.state,
+        DispatchState::Accepted,
+        "{}",
+        outcome.message
+    );
+    assert!(outcome.left_out.is_empty());
+    assert_eq!(start_older(&mut h, "start-3", &inputs, &names), outcome);
+    assert_eq!(h.remote().posts(), 1);
+    assert_eq!(
+        h.remote().bodies[0]["inputs"],
+        serde_json::json!({"version": "1"})
+    );
+}
+
+#[test]
+fn the_question_names_a_single_input_in_both_languages() {
+    let mut h = with_an_older_ref("older-ref-one");
+    let inputs = [("publish", true.into())];
+    let asked = start_older(&mut h, "start-1", &inputs, &[]);
+    assert_eq!(
+        asked.message,
+        "„v1“ kennt diese Eingabe nicht: publish. Es wurde nichts gestartet."
+    );
+    let english = crate::i18n::with_locale(crate::i18n::Locale::En, || {
+        start_older(&mut h, "start-2", &inputs, &[]).message
+    });
+    assert_eq!(
+        english,
+        "“v1” does not know this input: publish. Nothing was started."
+    );
+}
+
+#[test]
+fn a_ref_that_lost_another_input_since_the_question_asks_again() {
+    let mut h = with_an_older_ref("older-ref-moved");
+    let inputs = [("version", "1".into()), ("publish", true.into())];
+    let asked = start_older(&mut h, "start-1", &inputs, &[]);
+    assert_eq!(asked.left_out, ["publish"]);
+    h.remote()
+        .ref_sources
+        .insert("v1".into(), "on: workflow_dispatch\n");
+    let asked = start_older(&mut h, "start-2", &inputs, &["publish"]);
+    assert_eq!(asked.state, DispatchState::Rejected);
+    assert_eq!(asked.left_out, ["publish", "version"]);
+    assert_nothing_started(&h);
 }
 
 #[test]
@@ -88,18 +176,28 @@ fn a_changed_input_an_older_ref_does_not_declare_still_rejects_the_start() {
         ("retries", 4.into()),
         ("note", "text".into()),
         ("force", true.into()),
-        // The default branch does not declare it either.
-        ("gone", "".into()),
     ] {
-        let (h, outcome) = start_on_an_older_ref("older-ref-changed", &[(name, value)]);
+        let mut h = with_an_older_ref("older-ref-changed");
+        // Confirming it changes nothing, and the others are not asked about first.
+        let inputs = [("channel", "beta".into()), (name, value)];
+        let outcome = start_older(&mut h, "start-1", &inputs, &[name]);
         assert_eq!(outcome.state, DispatchState::Rejected, "{name}");
         assert_eq!(
             outcome.message,
-            format!("Der Workflow kennt die Eingabe „{name}“ nicht (mehr).")
+            format!("Der Workflow auf „v1“ kennt die Eingabe „{name}“ nicht.")
         );
-        assert_eq!(h.remote().posts(), 0);
-        assert!(h.live.snapshot().uncertain_starts.is_empty());
+        assert!(outcome.left_out.is_empty());
+        assert_nothing_started(&h);
     }
+    // The default branch does not declare it either.
+    let mut h = with_an_older_ref("older-ref-gone");
+    let outcome = start_older(&mut h, "start-1", &[("gone", "".into())], &["gone"]);
+    assert_eq!(outcome.state, DispatchState::Rejected);
+    assert_eq!(
+        outcome.message,
+        "Der Workflow kennt die Eingabe „gone“ nicht (mehr)."
+    );
+    assert_nothing_started(&h);
 }
 
 #[test]

@@ -62,6 +62,8 @@ export const dispatch: typeof German = {
     rejected: 'Start rejected',
     viewRun: (runId: number) => `View run #${runId} on GitHub`,
     showInHistory: 'Show in history',
+    startWithout: (count: number) =>
+      count === 1 ? 'Start without this input' : 'Start without these inputs',
     rejectedNotice: (name: string, message: string) =>
       `${name}: Start rejected. ${message}`,
   },

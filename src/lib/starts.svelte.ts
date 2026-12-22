@@ -1,9 +1,13 @@
+import { tick } from 'svelte';
 import type { Bridge } from './demo';
+import { focusLost, hasDom, landing } from './focus';
 import { errorMessage } from './format';
 import { m } from './i18n/index.svelte';
 import { rememberRef } from './lastRefs';
 import { targetKey, validateDispatch } from './model';
+import type { Notice } from './notices.svelte';
 import type { Panel } from './panel.svelte';
+import { startNotice } from './startNotice';
 import {
   startReasons,
   startGate,
@@ -31,6 +35,8 @@ export interface StartOptions {
   label?: string;
   /** Whether the starting dialog still wants the result; if not, the banner shows it. */
   owner?: () => boolean;
+  /** Sends the start that answers this one's question; by default the banner does. */
+  answer?: (request: DispatchRequest) => void;
 }
 
 /**
@@ -127,9 +133,10 @@ export class Starts {
   }
 
   /**
-   * Drops session locks of accounts a snapshot no longer lists, as the
-   * service deletes a disconnected account's claims (its confirmation warns);
-   * a reconnect must not bring back a lock nothing can release.
+   * Drops session locks and open questions of accounts a snapshot no longer
+   * lists, as the service deletes a disconnected account's claims (its
+   * confirmation warns); a reconnect must not bring back a lock nothing can
+   * release.
    */
   retainAccounts(snapshot: Snapshot) {
     const ids = new Set(snapshot.accounts.map((account) => account.id));
@@ -137,6 +144,9 @@ export class Starts {
       ids.has(target.accountId),
     );
     if (kept.length !== this.#session.size) this.#session = new Map(kept);
+    for (const { key, accountId, action } of this.#panel.notices.items)
+      if (action && accountId && !ids.has(accountId))
+        this.#panel.notices.clear(key);
   }
 
   /**
@@ -223,14 +233,20 @@ export class Starts {
     // The snapshot then shows the new run or the persisted claim; even a
     // rejected or failed start can leave a claim the service could not remove.
     if (!this.any) await this.#catchUp();
+    // Started again or its account removed meanwhile: nothing left to ask.
+    const asks = 'outcome' in result && !!result.outcome.leftOut?.length;
+    const last = this.settled.get(key)?.seq === seq && !this.running.has(key);
+    if (asks && !(last && this.#connected(payload.accountId))) return null;
     return this.#settle(result, payload, options);
   }
+
+  #connected = (accountId: string) =>
+    !!this.#panel.snapshot?.accounts.some((item) => item.id === accountId);
 
   /** Quarantines a target whose start has an unknown outcome. */
   #lock({ accountId, repoId, workflowId, ref }: DispatchTarget) {
     // An account removed meanwhile took its claims along (see retainAccounts).
-    if (!this.#panel.snapshot?.accounts.some((item) => item.id === accountId))
-      return;
+    if (!this.#connected(accountId)) return;
     this.#session = new Map(this.#session).set(
       targetKey({ accountId, repoId, workflowId, ref }),
       { accountId, repoId, workflowId, ref },
@@ -268,32 +284,36 @@ export class Starts {
           item.id === payload.workflowId && item.repoId === payload.repoId,
       )?.name ??
       'Workflow';
-    if ('error' in result) {
-      panel.notices.show({
-        key,
-        text: `${name}: ${result.error}`,
-        tone: 'danger',
-      });
-      return null;
-    }
-    const { state, message, runId } = result.outcome;
-    const text =
-      state === 'rejected'
-        ? m().dispatch.outcome.rejectedNotice(name, message)
-        : `${name}: ${message}`;
-    const tone =
-      state === 'accepted'
-        ? 'subtle'
-        : state === 'uncertain'
-          ? 'warning'
-          : 'danger';
+    const asks = 'outcome' in result && result.outcome.leftOut;
     panel.notices.show({
       key,
-      text,
-      tone,
-      runId,
-      accountId: payload.accountId,
+      ...startNotice(name, payload.accountId, result),
+      ...(asks && asks.length && { action: this.#ask(asks, payload, options) }),
     });
     return null;
+  }
+
+  /**
+   * The banner's answer to a start that asks: one press sends it again as a
+   * new start without those inputs, and the service checks everything anew.
+   */
+  #ask(
+    leaveOut: string[],
+    payload: DispatchRequest,
+    { label, answer }: StartOptions,
+  ): NonNullable<Notice['action']> {
+    const off = () => this.gate(payload, 'favorite').reason;
+    return {
+      label: m().dispatch.outcome.startWithout(leaveOut.length),
+      off,
+      run: () => {
+        if (off()) return;
+        const next = { ...payload, leaveOut, requestId: crypto.randomUUID() };
+        // Either way the start closes this notice first, so it is sent once.
+        if (answer) answer(next);
+        else void this.dispatch(next, label ? { label } : {});
+        if (hasDom()) void tick().then(() => focusLost() && landing()?.focus());
+      },
+    };
   }
 }

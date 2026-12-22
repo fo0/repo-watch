@@ -442,6 +442,7 @@ pub(super) fn request(id: &str, git_ref: &str) -> DispatchRequest {
         git_ref: git_ref.into(),
         inputs: Inputs::new(),
         request_id: id.into(),
+        leave_out: Vec::new(),
     }
 }
 pub(super) fn commit(
