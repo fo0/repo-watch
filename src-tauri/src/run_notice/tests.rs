@@ -267,7 +267,9 @@ fn the_tray_shows_an_error_only_while_a_workflows_last_run_failed() {
     let old = done("a:1", 30, Failure, -90_000);
     assert!(failed(std::slice::from_ref(&old)));
     assert!(!failed(&[done("a:1", 31, Success, 0), old.clone()]));
-    assert!(!failed(&[old.clone(), done("a:1", 31, Cancelled, 0)]));
+    // A skipped or cancelled run has no result that could settle a failure.
+    assert!(failed(&[old.clone(), done("a:1", 31, Cancelled, 0)]));
+    assert!(!failed(&[done("a:1", 31, Cancelled, 0)]));
     // An open run settles nothing yet.
     assert!(failed(&[open("a:1", 31, 0), old.clone()]));
     // A re-run of an older run that fails is the latest result.
@@ -308,6 +310,45 @@ fn a_long_gap_reports_only_what_was_known_open() {
         reported_at(&mut notices, &shared(&runs), weekend),
         [30, 200]
     );
+}
+
+#[test]
+fn a_long_time_offline_is_a_gap_although_the_worker_goes_on() {
+    use Conclusion::Success;
+    let mut notices = RunNotices::new(&shared(&[]));
+    reported(&mut notices, &[]);
+    let offline = Snapshot {
+        stale: true,
+        ..shared(&[])
+    };
+    let weekend = 60 * 60 * 60;
+    for now in (60..weekend).step_by(3_000) {
+        assert!(reported_at(&mut notices, &offline, now).is_empty());
+    }
+    let runs = [
+        done("a:1", 100, Success, 30_000),
+        done("a:1", 200, Success, weekend - 300),
+    ];
+    assert_eq!(reported_at(&mut notices, &shared(&runs), weekend), [200]);
+}
+
+#[test]
+fn a_clock_far_ahead_of_github_misses_no_run() {
+    use Conclusion::Success;
+    let ahead = 6 * 60 * 60;
+    let mut notices = RunNotices::new(&shared(&[]));
+    // GitHub's times lie hours before the device's; the first minutes cannot be told apart
+    // from history, every later end can.
+    reported_at(&mut notices, &shared(&[]), ahead);
+    let mut runs = vec![];
+    for read in 1..=20 {
+        let now = ahead + read * 3_600;
+        runs.push(done("a:1", 100 + read as u64, Success, now - ahead - 30));
+        let news = reported_at(&mut notices, &shared(&runs), now);
+        if now - ahead > ahead {
+            assert_eq!(news, [100 + read as u64], "read {read}");
+        }
+    }
 }
 
 #[test]

@@ -9,9 +9,9 @@ use std::collections::{HashMap, HashSet};
 /// its repository came into view counts as older history.
 const CLOCK_SKEW_SECONDS: i64 = 120;
 
-/// How long ago a run no snapshot showed open may have ended to be reported: the longest
-/// refresh interval and some time to retry. After a longer gap (sleep, no network) only runs
-/// known open are, as after an app start; the panel lists the rest.
+/// The longest time between two reads of a repository that is no gap: the longest refresh
+/// interval and some time to retry. After a longer one (sleep, no network) a run no snapshot
+/// showed open is reported only if it ended this recently; the panel lists the rest.
 const NEWS_SECONDS: i64 = MAX_SECONDS as i64 + 600;
 
 /// What one worker cycle changes outside the panel.
@@ -35,10 +35,30 @@ pub struct RunNotices {
     /// The latest end seen of every completed run. Kept for the session, a few bytes per run,
     /// so a run that leaves the history and returns is not new.
     ended: HashMap<u64, End>,
-    /// Since when (UNIX seconds) each GitHub repository (`owner/name`) is watched without a
-    /// break by any account. The time counts, not the previous cycle: an idle repository is
-    /// read less often than the worker runs.
-    watched: HashMap<String, i64>,
+    /// The GitHub repositories (`owner/name`) any account watches without a break.
+    watched: HashMap<String, Watch>,
+}
+
+/// Times of the device's clock in UNIX seconds.
+#[derive(Clone, Copy, Debug)]
+struct Watch {
+    /// The start of the watch, not the previous cycle: an idle repository is read less often
+    /// than the worker runs.
+    since: i64,
+    /// The last cycle in which an account that sees it was current.
+    current: i64,
+}
+impl Watch {
+    /// From when on an end counts as new. The clock may run ahead of GitHub's by any amount,
+    /// so it decides about single runs only after a gap.
+    fn news_from(self, now: i64) -> i64 {
+        let start = self.since - CLOCK_SKEW_SECONDS;
+        if now - self.current > NEWS_SECONDS {
+            start.max(now - NEWS_SECONDS)
+        } else {
+            start
+        }
+    }
 }
 
 /// A completed run as last seen: when it ended (UNIX seconds), its result and the start of the
@@ -92,7 +112,7 @@ impl RunNotices {
             let since = names
                 .get(run.repo_id.as_str())
                 .and_then(|name| self.watched.get(name))
-                .map(|since| (since - CLOCK_SKEW_SECONDS).max(now - NEWS_SECONDS));
+                .map(|watch| watch.news_from(now));
             if self.is_new_end(run, since) && ended.iter().all(|known| known.id != run.id) {
                 ended.push(run);
             }
@@ -105,14 +125,7 @@ impl RunNotices {
                 *known = end;
             }
         }
-        self.watched = watched_repos(snapshot)
-            .map(|repo| {
-                // A clock set back moves the start along, so it never lies in the future.
-                let name = full_name(repo);
-                let since = self.watched.get(&name).map_or(now, |since| now.min(*since));
-                (name, since)
-            })
-            .collect();
+        self.watched = self.watched_from(snapshot, now);
         let open: Vec<_> = open
             .into_iter()
             .filter(|run| {
@@ -127,6 +140,25 @@ impl RunNotices {
             active: open.iter().any(|run| run.status.is_open()),
             failed: a_workflow_fails(&names, &completed),
         }
+    }
+
+    fn watched_from(&self, snapshot: &Snapshot, now: i64) -> HashMap<String, Watch> {
+        let mut watched: HashMap<String, Watch> = HashMap::new();
+        for repo in watched_repos(snapshot) {
+            let name = full_name(repo);
+            let known = self.watched.get(&name).copied();
+            let known = known.unwrap_or(Watch {
+                since: now,
+                current: now,
+            });
+            let watch = watched.entry(name).or_insert(known);
+            // A clock set back moves the start along, so it never lies in the future.
+            watch.since = watch.since.min(now);
+            if is_current(snapshot, &repo.account_id) {
+                watch.current = now;
+            }
+        }
+        watched
     }
 
     /// Whether a completed run ended since it was last seen: it was open, or it started and
@@ -149,11 +181,15 @@ impl RunNotices {
     }
 }
 
-/// Whether any workflow's last ended run failed; an older failure is settled by it. Accounts
-/// that see the same repository count together, so one that cannot refresh keeps no old failure.
+/// Whether any workflow's last ended run failed; an older failure is settled by it, but not by
+/// a run that was skipped or cancelled and so has no result. Accounts that see the same
+/// repository count together, so one that cannot refresh keeps no old failure.
 fn a_workflow_fails(names: &HashMap<&str, String>, completed: &[&Run]) -> bool {
     let mut latest: HashMap<_, &Run> = HashMap::new();
-    for &run in completed {
+    let results = completed
+        .iter()
+        .filter(|run| run.conclusion != Some(Conclusion::Cancelled));
+    for &run in results {
         let newest = latest
             .entry((names.get(run.repo_id.as_str()), run.workflow_id))
             .or_insert(run);
@@ -180,6 +216,16 @@ fn watched_repos(snapshot: &Snapshot) -> impl Iterator<Item = &Repo> {
             && repo.permission != Permission::Denied
             && !forbidden.contains(repo.account_id.as_str())
     })
+}
+
+/// Whether an account's data comes from its last refresh. One without a state of its own
+/// follows the snapshot's summary.
+fn is_current(snapshot: &Snapshot, account_id: &str) -> bool {
+    let state = snapshot
+        .account_states
+        .iter()
+        .find(|state| state.account_id == account_id);
+    state.map_or(!snapshot.stale, |state| !state.stale)
 }
 
 fn full_name(repo: &Repo) -> String {
