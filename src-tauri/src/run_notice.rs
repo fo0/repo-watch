@@ -27,12 +27,30 @@ pub struct RunNotices {
     /// Runs the last snapshot showed open. A copy older than the run's known end does not
     /// count: an account that cannot refresh keeps showing its last known, open state.
     open: HashSet<u64>,
-    /// The latest end (UNIX seconds) and result seen of every completed run. Kept for the
-    /// session, a few bytes per run, so a run that leaves the history and returns is not new.
-    ended: HashMap<u64, (i64, Option<Conclusion>)>,
+    /// The latest end seen of every completed run. Kept for the session, a few bytes per run,
+    /// so a run that leaves the history and returns is not new.
+    ended: HashMap<u64, End>,
     /// Since when (UNIX seconds) each repository is watched without a break. The time counts,
     /// not the previous cycle: an idle repository is read less often than the worker runs.
     watched: HashMap<String, i64>,
+}
+
+/// A completed run as last seen: when it ended (UNIX seconds), its result and the start of the
+/// attempt that ended.
+#[derive(Debug)]
+struct End {
+    at: i64,
+    conclusion: Option<Conclusion>,
+    started: i64,
+}
+impl End {
+    fn of(run: &Run) -> Self {
+        Self {
+            at: changed_at(run),
+            conclusion: run.conclusion,
+            started: seconds(run.started()),
+        }
+    }
 }
 
 impl RunNotices {
@@ -65,10 +83,9 @@ impl RunNotices {
             }
         }
         for run in &completed {
-            let at = changed_at(run);
-            let known = self.ended.entry(run.id).or_insert((at, run.conclusion));
-            if at > known.0 {
-                *known = (at, run.conclusion);
+            let known = self.ended.entry(run.id).or_insert_with(|| End::of(run));
+            if changed_at(run) > known.at {
+                *known = End::of(run);
             }
         }
         self.watched = watched_repos(snapshot)
@@ -86,7 +103,7 @@ impl RunNotices {
             .filter(|run| {
                 self.ended
                     .get(&run.id)
-                    .is_none_or(|(end, _)| changed_at(run) > *end)
+                    .is_none_or(|end| changed_at(run) > end.at)
             })
             .map(|run| run.id)
             .collect();
@@ -99,19 +116,20 @@ impl RunNotices {
 
     /// Whether a completed run ended since it was last seen: it was open, or it started and
     /// ended between two reads of a repository that was watched already. A completed run that
-    /// only got a later change time is not a new end; a re-run with another result is.
+    /// only got a later change time is not a new end; a later attempt or another result is.
     fn is_new_end(&self, run: &Run) -> bool {
         let at = changed_at(run);
         let known = self.ended.get(&run.id);
-        if known.is_some_and(|(end, _)| at <= *end) {
+        if known.is_some_and(|end| at <= end.at) {
             return false;
         }
         self.open.contains(&run.id)
-            || known.is_none_or(|(_, conclusion)| *conclusion != run.conclusion)
-                && self
-                    .watched
-                    .get(&run.repo_id)
-                    .is_some_and(|since| at >= since - CLOCK_SKEW_SECONDS)
+            || known.is_none_or(|end| {
+                end.conclusion != run.conclusion || end.started < seconds(run.started())
+            }) && self
+                .watched
+                .get(&run.repo_id)
+                .is_some_and(|since| at >= since - CLOCK_SKEW_SECONDS)
     }
 }
 
@@ -155,7 +173,11 @@ fn watched_repos(snapshot: &Snapshot) -> impl Iterator<Item = &Repo> {
 
 /// GitHub's last change of a run (UNIX seconds); for a completed run its end.
 fn changed_at(run: &Run) -> i64 {
-    chrono::DateTime::parse_from_rfc3339(&run.updated_at).map_or(i64::MIN, |at| at.timestamp())
+    seconds(&run.updated_at)
+}
+
+fn seconds(at: &str) -> i64 {
+    chrono::DateTime::parse_from_rfc3339(at).map_or(i64::MIN, |at| at.timestamp())
 }
 
 /// Title and body for a completed `run`: the title names the repository as `owner/name`,
@@ -393,7 +415,7 @@ mod tests {
     }
 
     #[test]
-    fn a_rerun_that_ends_between_two_reads_is_reported_for_its_new_result() {
+    fn a_rerun_that_ends_between_two_reads_is_reported_once() {
         use Conclusion::{Failure, Success};
         let mut notices = RunNotices::new(&shared(&[]));
         let first = [
@@ -411,6 +433,12 @@ mod tests {
         let both = shared(&[done("b:1", 30, Success, 90), green]);
         assert!(reported_at(&mut notices, &both, 180).is_empty());
         assert!(reported_at(&mut notices, &half, 240).is_empty());
+        // The next attempt ends with the same result: its start tells it from a mere touch.
+        let again = Run {
+            started_at: Some(time(300)),
+            ..done("a:1", 30, Success, 330)
+        };
+        assert_eq!(reported_at(&mut notices, &shared(&[again]), 360), [30]);
     }
 
     #[test]
