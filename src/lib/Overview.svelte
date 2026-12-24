@@ -16,6 +16,7 @@
   import LiveRuns from './LiveRuns.svelte';
   import RepositoryList from './RepositoryList.svelte';
   import SectionHeader from './SectionHeader.svelte';
+  import { holdFocus, landing } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
@@ -59,8 +60,29 @@
   const shownLive = $derived(capped(live, 'runs'));
   const shownPins = $derived(capped(pins, 'favorites'));
   const shownGroups = $derived(capped(groups, 'repos'));
+  /** A search lists only the sections with a match. */
+  const showsRuns = $derived(!searching || live.length > 0);
+  const showsFavorites = $derived(!searching || pins.length > 0);
+  const showsRepos = $derived(!searching || groups.length > 0);
   const pinRun = (pin: Pin) =>
     panel.snapshot ? lastRun(panel.snapshot, pin.repoId, pin.workflowId) : null;
+
+  // A section goes with its last match, e.g. a run that ends during a search:
+  // focus inside it moves to the search field instead of dropping to the page.
+  let restoreFocus = () => {};
+  $effect.pre(() => {
+    void [showsRuns, showsFavorites, showsRepos];
+    restoreFocus = holdFocus((active) => {
+      const section = active.closest('.overview-section');
+      return section
+        ? () => (section.isConnected ? null : landing())
+        : undefined;
+    });
+  });
+  $effect(() => {
+    void [showsRuns, showsFavorites, showsRepos];
+    restoreFocus();
+  });
 </script>
 
 {#snippet more(page: SectionPage, hidden: number)}
@@ -88,88 +110,91 @@
     }}
   />
 {:else}
-  <section class="overview-section" aria-labelledby="section-runs">
-    <SectionHeader
-      page="runs"
-      id="section-runs"
-      title={m().shell.sections.runs}
-      count={live.length}
-      live={live.length > 0}
-      onMaximize={() => void view.open('runs')}
-    />
-    {#if live.length}<LiveRuns
-        runs={shownLive}
-        demo={panel.demo}
-        {repoName}
-        canCancel={panel.canCancel}
-        isCancelling={panel.actions.isCancelling}
-        onCancel={(run) => void panel.actions.cancelRun(run)}
-        onShow={(id) => void view.showRun(id)}
-      />{:else}<p class="section-empty">
-        {searching
-          ? m().shell.overview.noLiveMatches
-          : m().shell.overview.nothingRunning}
-      </p>{/if}
-    {@render more('runs', live.length - shownLive.length)}
-  </section>
+  {#if showsRuns}<section
+      class="overview-section"
+      aria-labelledby="section-runs"
+    >
+      <SectionHeader
+        page="runs"
+        id="section-runs"
+        title={m().shell.sections.runs}
+        count={live.length}
+        live={live.length > 0}
+        onMaximize={() => void view.open('runs')}
+      />
+      {#if live.length}<LiveRuns
+          runs={shownLive}
+          demo={panel.demo}
+          {repoName}
+          canCancel={panel.canCancel}
+          isCancelling={panel.actions.isCancelling}
+          onCancel={(run) => void panel.actions.cancelRun(run)}
+          onShow={(id) => void view.showRun(id)}
+        />{:else}<p class="section-empty">
+          {m().shell.overview.nothingRunning}
+        </p>{/if}
+      {@render more('runs', live.length - shownLive.length)}
+    </section>{/if}
 
-  <section class="overview-section" aria-labelledby="section-favorites">
-    <SectionHeader
-      page="favorites"
-      id="section-favorites"
-      title={m().shell.pages.favorites}
-      count={pins.length}
-      icon="heart"
-      onMaximize={() => void view.open('favorites')}
-    />
-    {#if pins.length}<FavoriteTiles
-        pins={shownPins}
-        isUncertain={panel.starts.isQuarantined}
-        {repoName}
-        {accountName}
-        gate={panel.starts.favoriteGate}
-        onConfigure={(pin) => modals.openDispatch(pin)}
-        onEdit={modals.editPin}
-        onRemove={panel.favorites.remove}
-        onLaunch={modals.launchPin}
-        lastRun={pinRun}
-        demo={panel.demo}
-      />{:else}<p class="section-empty">
-        {searching
-          ? m().shell.overview.noFavoriteMatches
-          : m().shell.overview.noFavorites}
-      </p>{/if}
-    {@render more('favorites', pins.length - shownPins.length)}
-  </section>
+  {#if showsFavorites}<section
+      class="overview-section"
+      aria-labelledby="section-favorites"
+    >
+      <SectionHeader
+        page="favorites"
+        id="section-favorites"
+        title={m().shell.pages.favorites}
+        count={pins.length}
+        icon="heart"
+        onMaximize={() => void view.open('favorites')}
+      />
+      {#if pins.length}<FavoriteTiles
+          pins={shownPins}
+          isUncertain={panel.starts.isQuarantined}
+          {repoName}
+          {accountName}
+          gate={panel.starts.favoriteGate}
+          onConfigure={(pin) => modals.openDispatch(pin)}
+          onEdit={modals.editPin}
+          onRemove={panel.favorites.remove}
+          onLaunch={modals.launchPin}
+          lastRun={pinRun}
+          demo={panel.demo}
+        />{:else}<p class="section-empty">
+          {m().shell.overview.noFavorites}
+        </p>{/if}
+      {@render more('favorites', pins.length - shownPins.length)}
+    </section>{/if}
 
-  <section class="overview-section" aria-labelledby="section-repos">
-    <SectionHeader
-      page="repos"
-      id="section-repos"
-      title={m().shell.pages.repos}
-      count={groups.length}
-      onMaximize={() => void view.open('repos')}
-    />
-    {#if groups.length}<RepositoryList
-        groups={shownGroups}
-        onopen={(workflow) => modals.openDispatch(undefined, workflow)}
-        onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
-        favorite={panel.favorites.find}
-        gate={panel.starts.gate}
-        uncertainRefs={panel.starts.uncertainRefs}
-        expanded={panel.expandedRepos}
-        onToggle={panel.toggleRepo}
-        onOpen={(repoId) => void panel.actions.openRepository(repoId)}
-        opening={panel.actions.opening}
-        native={panel.native}
-        demo={panel.demo}
-        onNotice={(text, tone) => panel.showNotice(text, tone)}
-        onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
-      />{:else}<p class="section-empty">
-        {searching
-          ? m().shell.overview.noRepoMatches
-          : m().shell.overview.noRepos}
-      </p>{/if}
-    {@render more('repos', groups.length - shownGroups.length)}
-  </section>
+  {#if showsRepos}<section
+      class="overview-section"
+      aria-labelledby="section-repos"
+    >
+      <SectionHeader
+        page="repos"
+        id="section-repos"
+        title={m().shell.pages.repos}
+        count={groups.length}
+        onMaximize={() => void view.open('repos')}
+      />
+      {#if groups.length}<RepositoryList
+          groups={shownGroups}
+          onopen={(workflow) => modals.openDispatch(undefined, workflow)}
+          onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
+          favorite={panel.favorites.find}
+          gate={panel.starts.gate}
+          uncertainRefs={panel.starts.uncertainRefs}
+          expanded={panel.expandedRepos}
+          onToggle={panel.toggleRepo}
+          onOpen={(repoId) => void panel.actions.openRepository(repoId)}
+          opening={panel.actions.opening}
+          native={panel.native}
+          demo={panel.demo}
+          onNotice={(text, tone) => panel.showNotice(text, tone)}
+          onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
+        />{:else}<p class="section-empty">
+          {m().shell.overview.noRepos}
+        </p>{/if}
+      {@render more('repos', groups.length - shownGroups.length)}
+    </section>{/if}
 {/if}

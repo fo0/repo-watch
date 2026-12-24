@@ -63,11 +63,8 @@ export const shell = {
   },
   overview: {
     noMatches: 'Keine Treffer',
-    noLiveMatches: 'Keine passenden laufenden Runs.',
     nothingRunning: 'Gerade läuft nichts.',
-    noFavoriteMatches: 'Keine passenden Favoriten.',
     noFavorites: 'Noch keine Favoriten.',
-    noRepoMatches: 'Keine passenden Repositories.',
     noRepos: 'Keine Repositories gefunden.',
     startWorkflow: 'Workflow starten …',
     /** Tooltip while „Workflow starten …“ is off. */
@@ -110,7 +107,7 @@ export const shell = {
   /** The „Tastenkürzel“ tooltip, one shortcut per line. */
   shortcuts: [
     'Tastenkürzel',
-    '/ oder Strg+F – Suche',
+    'Tippen, / oder Strg+F – Suche',
     '↓ / ↑ – nächster / vorheriger Treffer',
     'F5 oder Strg+R – Aktualisieren',
     'Strg+1, 2, 3 – Repositories, Verlauf, Favoriten maximieren; nochmal zurück',

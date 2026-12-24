@@ -127,9 +127,12 @@
   }
   const shortcuts = createShortcuts({
     blocked: () => modals.kind !== null,
+    // Each menu keeps its own state; it is in the page only while open.
+    menuOpen: () => !!document.querySelector('[role="menu"]'),
     refresh: () => void (canRefresh && refreshPanel()),
     toggleSection: view.toggle,
     focusSearch: (select) => searchField?.focus(select),
+    typeInSearch: () => searchField?.focusEnd(),
     // Like the settings button: only once a snapshot is loaded.
     openSettings: () => void (snapshot && openSettings()),
     // Search first, then the open page; menus handle their own Escape.

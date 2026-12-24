@@ -293,13 +293,10 @@
   height: 36px;
   color: var(--text-3);
 }
-.search-field:focus-within {
-  border-color: var(--accent-line);
-}
-/* The input itself draws no ring; the whole field shows the focus outline. */
+/* The input itself draws no ring; the whole field shows one, over its border. */
 .search-field:has(input:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 .search-field input {
   border: 0;

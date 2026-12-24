@@ -66,11 +66,8 @@ export const shell: typeof German = {
   },
   overview: {
     noMatches: 'No matches',
-    noLiveMatches: 'No matching running runs.',
     nothingRunning: 'Nothing running.',
-    noFavoriteMatches: 'No matching favorites.',
     noFavorites: 'No favorites yet.',
-    noRepoMatches: 'No matching repositories.',
     noRepos: 'No repositories found.',
     startWorkflow: 'Start workflow…',
     /** Tooltip while „Start workflow…“ is off. */
@@ -108,7 +105,7 @@ export const shell: typeof German = {
     n === 0 ? 'No results' : n === 1 ? '1 result' : `${n} results`,
   shortcuts: [
     'Keyboard shortcuts',
-    '/ or Ctrl+F – Search',
+    'Type, / or Ctrl+F – Search',
     '↓ / ↑ – Next / previous result',
     'F5 or Ctrl+R – Refresh',
     'Ctrl+1, 2, 3 – Maximize Repositories, History, Favorites; again to go back',

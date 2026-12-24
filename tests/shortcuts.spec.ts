@@ -5,6 +5,7 @@ import {
   accountMenuButton,
   maximizeButton,
   openConnection,
+  openPage,
 } from './support/demo';
 
 /** The title of a maximized page; the overview has none. */
@@ -94,6 +95,140 @@ test('/ focuses the search; typing keeps plain keys, Escape clears then leaves',
   await expect(search).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(search).not.toBeFocused();
+});
+
+test('typing anywhere on the overview searches, each character once', async ({
+  page,
+}) => {
+  const search = page.getByLabel('Übersicht durchsuchen');
+  // From the page itself: nothing has the focus.
+  await page.keyboard.press('s');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('s');
+  await page.keyboard.type('andbox');
+  await expect(search).toHaveValue('sandbox');
+  // From a result row it goes on at the end of the query, wherever the
+  // caret was before.
+  await search.press('Home');
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('.repository-toggle')).toBeFocused();
+  await page.keyboard.press('-');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Shift+D');
+  await expect(search).toHaveValue('sandbox-D');
+  // Escape keeps its chain: clear, then leave.
+  await page.keyboard.press('Escape');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(search).not.toBeFocused();
+  // From a button, too; a held key repeats into the field.
+  await page.getByRole('button', { name: 'Einstellungen' }).focus();
+  await page.keyboard.down('x');
+  await page.keyboard.down('x');
+  await page.keyboard.up('x');
+  await expect(search).toHaveValue('xx');
+  expect(await prevented(page)).toEqual(['ArrowDown', 'Escape', 'Escape']);
+});
+
+test('an umlaut key starts the search', async ({ page }) => {
+  // Playwright knows the US layout only; the browser gets the key of a
+  // German one.
+  const browser = await page.context().newCDPSession(page);
+  const key = { key: 'ü', code: 'BracketLeft', windowsVirtualKeyCode: 186 };
+  await browser.send('Input.dispatchKeyEvent', {
+    ...key,
+    type: 'keyDown',
+    text: 'ü',
+  });
+  await browser.send('Input.dispatchKeyEvent', { ...key, type: 'keyUp' });
+  const search = page.getByLabel('Übersicht durchsuchen');
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue('ü');
+});
+
+test('the focused search field shows one ring on its own edge', async ({
+  page,
+}) => {
+  const field = page.locator('.search-field');
+  const border = await field.evaluate(
+    (node) => getComputedStyle(node).borderColor,
+  );
+  await page.keyboard.press('/');
+  await expect(field).toHaveCSS('outline', /^2px solid /);
+  await expect(field).toHaveCSS('outline-offset', '-2px');
+  await expect(field).toHaveCSS('border-color', border);
+  await expect(field.locator('input')).toHaveCSS('outline-style', 'none');
+});
+
+test('Space presses the focused button instead of searching', async ({
+  page,
+}) => {
+  const toggle = page.locator('.repository-toggle').first();
+  await toggle.focus();
+  await page.keyboard.press('Space');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(toggle).toBeFocused();
+  await expect(page.getByLabel('Übersicht durchsuchen')).toHaveValue('');
+});
+
+for (const [name, label, row] of [
+  ['repos', 'Repositories durchsuchen', '.repository-toggle'],
+  ['runs', 'Verlauf durchsuchen', '.run-button'],
+  ['favorites', 'Favoriten durchsuchen', '.pin-open'],
+] as const)
+  test(`typing searches on the maximized page (${name})`, async ({ page }) => {
+    await openPage(page, name);
+    await expect(heading(page, name)).toBeFocused();
+    const search = page.getByLabel(label);
+    await page.keyboard.type('ki');
+    await expect(search).toHaveValue('ki');
+    await page.keyboard.press('Enter');
+    await expect(page.locator(row).first()).toBeFocused();
+    await page.keyboard.press('t');
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('kit');
+    // Clear the query, leave the field, leave the page.
+    await page.keyboard.press('Escape');
+    await expect(search).toHaveValue('');
+    await page.keyboard.press('Escape');
+    await expect(search).not.toBeFocused();
+    await expect(heading(page, name)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(pageTitle(page)).toHaveCount(0);
+  });
+
+test('typing in an open dialog or menu does not search', async ({ page }) => {
+  const search = page.locator('.search-field input');
+  const settings = page.getByRole('button', {
+    name: 'Einstellungen',
+    exact: true,
+  });
+  await settings.click();
+  const dialog = page.getByRole('dialog', { name: 'Einstellungen' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('a');
+  await expect(search).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeFocused();
+  for (const trigger of [
+    accountMenuButton(page),
+    page.getByRole('button', { name: /^Aktionen für / }).first(),
+  ]) {
+    await trigger.click();
+    const menu = page.getByRole('menu');
+    await expect(menu.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('a');
+    // Also while the focus rests on the button of the open menu.
+    await trigger.focus();
+    await page.keyboard.press('a');
+    await expect(menu).toBeVisible();
+    await expect(search).toHaveValue('');
+    await trigger.click();
+    await expect(menu).toHaveCount(0);
+  }
+  await page.keyboard.press('a');
+  await expect(search).toHaveValue('a');
 });
 
 test('Ctrl+F focuses the search and selects its query, also from a field', async ({
@@ -277,7 +412,7 @@ test('the search hint lists the keyboard shortcuts', async ({ page }) => {
   const title = await hint.getAttribute('title');
   expect(title).toContain('Tastenkürzel');
   for (const entry of [
-    'Strg+F',
+    'Tippen, / oder Strg+F – Suche',
     'F5 oder Strg+R',
     'Strg+1, 2, 3',
     'Strg+,',

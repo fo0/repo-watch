@@ -112,7 +112,7 @@ describe('sectionKey and shortcutHint', () => {
     );
     expect(shortcutHint()).toContain('zurück zur Übersicht');
     expect(shortcutHint()).toContain('Strg+, – Einstellungen');
-    expect(shortcutHint()).toContain('/ oder Strg+F – Suche');
+    expect(shortcutHint()).toContain('Tippen, / oder Strg+F – Suche');
     expect(shortcutHint()).toContain('↓ / ↑ – nächster / vorheriger Treffer');
   });
 });
@@ -135,12 +135,14 @@ describe('isTypingTarget', () => {
 });
 
 describe('createShortcuts', () => {
-  const setup = (blocked = false, escapes = false) => {
+  const setup = (blocked = false, escapes = false, menuOpen = false) => {
     const actions = {
       blocked: () => blocked,
+      menuOpen: () => menuOpen,
       refresh: vi.fn(),
       toggleSection: vi.fn(),
       focusSearch: vi.fn(),
+      typeInSearch: vi.fn(),
       openSettings: vi.fn(),
       escape: vi.fn(() => escapes),
     } satisfies ShortcutActions;
@@ -268,5 +270,65 @@ describe('createShortcuts', () => {
     const unhandled = event('Escape');
     run(handle, unhandled);
     expect(unhandled.preventDefault).not.toHaveBeenCalled();
+  });
+
+  describe('type-to-search', () => {
+    /** Presses one key; returns how often it reached the search. */
+    const typed = (
+      value: ReturnType<typeof event>,
+      { actions, handle } = setup(),
+    ) => {
+      run(handle, value);
+      // The browser types the character, so its default always stays.
+      expect(value.preventDefault).not.toHaveBeenCalled();
+      expect(actions.focusSearch).not.toHaveBeenCalled();
+      return actions.typeInSearch.mock.calls.length;
+    };
+
+    it('starts with any printable character, also with Shift and held', () => {
+      for (const key of ['a', 'ä', 'ß', 'к', '1', ',', '-', '#'])
+        expect(typed(event(key)), key).toBe(1);
+      expect(typed(event('A', { shiftKey: true }))).toBe(1);
+      expect(typed(event('?', { shiftKey: true }))).toBe(1);
+      expect(typed(event('a', { repeat: true }))).toBe(1);
+      expect(typed(event('a', {}, 'BUTTON'))).toBe(1);
+      expect(shortcutFor(press('a'))).toBeNull();
+    });
+    it('leaves Space, named and dead keys alone', () => {
+      for (const key of [' ', '\u00a0', 'Enter', 'Tab', 'ArrowDown', 'F2'])
+        expect(typed(event(key)), key).toBe(0);
+      for (const key of ['Shift', 'Dead', 'Process', 'Unidentified'])
+        expect(typed(event(key)), key).toBe(0);
+    });
+    it('leaves modifier combinations alone, AltGr included', () => {
+      for (const extra of [
+        { ctrlKey: true },
+        { metaKey: true },
+        { altKey: true },
+        { ctrlKey: true, altKey: true },
+      ])
+        expect(typed(event('q', extra)), JSON.stringify(extra)).toBe(0);
+      expect(typed(event('@', { ctrlKey: true, altKey: true }))).toBe(0);
+    });
+    it('skips a composed key and one another handler took', () => {
+      expect(typed(event('a', { isComposing: true }))).toBe(0);
+      const taken = event('a');
+      taken.defaultPrevented = true;
+      expect(typed(taken)).toBe(0);
+    });
+    it('stays out of text fields, pickers, dialogs and open menus', () => {
+      for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT'])
+        expect(typed(event('a', {}, tagName)), tagName).toBe(0);
+      expect(typed(event('a'), setup(true))).toBe(0);
+      expect(typed(event('a'), setup(false, false, true))).toBe(0);
+    });
+    it('leaves / to its own shortcut', () => {
+      const { actions, handle } = setup();
+      const slash = event('/', { shiftKey: true });
+      run(handle, slash);
+      expect(slash.preventDefault).toHaveBeenCalled();
+      expect(actions.focusSearch).toHaveBeenCalledTimes(1);
+      expect(actions.typeInSearch).not.toHaveBeenCalled();
+    });
   });
 });

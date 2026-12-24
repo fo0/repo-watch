@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './support/test';
+import { openNative, repoRow } from './support/nativeRepos';
 import {
   PAGE_TITLES,
   SECTION_TITLES,
@@ -235,23 +236,40 @@ test.describe('demo overview', () => {
     await expect(row).toBeFocused();
   });
 
-  test('the search filters every section and names a miss once', async ({
+  test('the search shows only sections with a match and names a miss once', async ({
     page,
   }) => {
     const search = page.getByLabel('Übersicht durchsuchen');
+    const sections = page.locator('.overview-section');
+    /** Distance from the search field to the first section's title. */
+    const gap = () =>
+      page.evaluate(() => {
+        const box = (selector: string) =>
+          document.querySelector(selector)!.getBoundingClientRect();
+        return box('.overview-section h2').top - box('.search-field').bottom;
+      });
+    const normal = await gap();
     await search.fill('website');
-    await expect(section(page, 'runs')).toContainText(
-      'Keine passenden laufenden Runs.',
-    );
-    await expect(section(page, 'favorites')).toContainText(
-      'Keine passenden Favoriten.',
-    );
-    await expect(page.locator('.repository-card')).toHaveCount(1);
+    await expect(sections).toHaveCount(1);
+    await expect(
+      section(page, 'repos').locator('.repository-card'),
+    ).toHaveCount(1);
+    expect(await gap()).toBe(normal);
+    await search.fill('windows');
+    await expect(sections).toHaveCount(1);
+    await expect(section(page, 'favorites').locator('.pin-row')).toHaveCount(1);
+    expect(await gap()).toBe(normal);
+    // Nothing matches: one empty state for the whole overview.
     await search.fill('unmatched-query');
-    await expect(page.locator('.overview-section')).toHaveCount(0);
+    await expect(sections).toHaveCount(0);
+    await expect(page.locator('.empty-state')).toHaveCount(1);
     await expect(
       page.getByRole('heading', { name: 'Keine Treffer', exact: true }),
     ).toBeVisible();
+    // Without a search every section is back.
+    await search.fill('');
+    await expect(sections).toHaveCount(3);
+    await search.fill('unmatched-query');
     // The query stays with the panel when a page opens.
     await page.keyboard.press('Control+3');
     await expect(page.getByLabel('Favoriten durchsuchen')).toHaveValue(
@@ -284,5 +302,51 @@ test.describe('demo overview', () => {
     );
     await menuOf(page, 'demo-dev/launch-kit-demo').click();
     await expect(page.getByRole('menuitem', { name: /Tray/ })).toHaveCount(0);
+  });
+});
+
+// A labelled native IPC mock: a refresh (F5) reports the only match's end.
+test.describe('a section that vanishes during a search', () => {
+  test('hands its focus to the search field', async ({ page }) => {
+    const mock = await openNative(page);
+    const search = page.getByLabel('Übersicht durchsuchen');
+    await search.fill('desktop');
+    await expect(section(page, 'runs').locator('.live-run')).toHaveCount(1);
+    await search.press('Enter');
+    await expect(page.locator('.live-run')).toBeFocused();
+    await mock.configure({ completed: 8401 });
+    await page.keyboard.press('F5');
+    await expect(section(page, 'runs')).toHaveCount(0);
+    await expect(section(page, 'repos')).toBeVisible();
+    await expect(search).toBeFocused();
+    await expect(search).toHaveValue('desktop');
+  });
+
+  test('hands it over for the last match of all, too', async ({ page }) => {
+    const mock = await openNative(page);
+    const search = page.getByLabel('Übersicht durchsuchen');
+    // Only the queued run's branch matches.
+    await search.fill('develop');
+    await expect(page.locator('.overview-section')).toHaveCount(1);
+    await maximizeButton(page, 'runs').focus();
+    await mock.configure({ completed: 8402 });
+    await page.keyboard.press('F5');
+    await expect(
+      page.getByRole('heading', { name: 'Keine Treffer', exact: true }),
+    ).toBeVisible();
+    await expect(search).toBeFocused();
+  });
+
+  test('leaves focus in another section alone', async ({ page }) => {
+    const mock = await openNative(page);
+    await page.getByLabel('Übersicht durchsuchen').fill('desktop');
+    const toggle = repoRow(page, 'demo-dev/launch-kit-demo').locator(
+      '.repository-toggle',
+    );
+    await toggle.focus();
+    await mock.configure({ completed: 8401 });
+    await page.keyboard.press('F5');
+    await expect(section(page, 'runs')).toHaveCount(0);
+    await expect(toggle).toBeFocused();
   });
 });
