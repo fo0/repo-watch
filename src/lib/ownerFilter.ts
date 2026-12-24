@@ -134,31 +134,14 @@ export function demoOwners(storage?: PreferenceStorage) {
     get list(): OwnerFilter[] {
       return list;
     },
-    /**
-     * Applies one change and returns the repositories under `select` (the
-     * automatic rule). Repositories opened from the search stay selected,
-     * unless the new filter leaves them out.
-     */
+    /** Applies one change; the demo re-applies the automatic rule after it. */
     change(
       accounts: readonly Account[],
-      repos: readonly Repo[],
       accountId: string,
       owners: readonly string[],
-      select: (filters: readonly OwnerFilter[]) => Repo[],
-    ): Repo[] {
-      const auto = select(list);
-      const next = changeOwners(accounts, list, accountId, owners);
-      const opened = new Set(
-        repos
-          .filter((repo, index) => repo.selected && !auto[index]?.selected)
-          .filter((repo) => !isFilteredOut(next, repo))
-          .map((repo) => repo.id),
-      );
-      list = next;
+    ) {
+      list = changeOwners(accounts, list, accountId, owners);
       writeOwners(storage, list);
-      return select(list).map((repo) =>
-        opened.has(repo.id) ? { ...repo, selected: true } : repo,
-      );
     },
     reset() {
       list = [];

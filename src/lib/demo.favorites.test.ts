@@ -69,3 +69,18 @@ it('drops a repository only the removed favorite kept at once', async () => {
   await bridge.setRepoHidden('demo-work', 'demo-extra', true);
   expect(shown(await bridge.deletePin('x'))).toBe(false);
 });
+
+it('keeps what the search opened after it was among the newest for a while', async () => {
+  const bridge = createDemoBridge(undefined, 0);
+  const { repos } = await bridge.openRepository('demo-extra');
+  const others = repos.filter(
+    (repo) => repo.accountId === 'demo-work' && repo.id !== 'demo-extra',
+  );
+  const shown = (snapshot: Snapshot) =>
+    snapshot.repos.find((repo) => repo.id === 'demo-extra')!.selected;
+  // The others give up their places, so the automatic rule selects it too,
+  // until they are back.
+  for (const hide of [true, false])
+    for (const { accountId, id } of others)
+      expect(shown(await bridge.setRepoHidden(accountId, id, hide))).toBe(true);
+});
