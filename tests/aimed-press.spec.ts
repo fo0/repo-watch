@@ -40,6 +40,8 @@ async function swapped(page: Page) {
   await twoStops(page);
   const at = await center(stop(page, 1));
   await page.mouse.move(...at);
+  // Too long ago to have brought the other stop there.
+  await stop(page, 1).dispatchEvent('wheel');
   await page.clock.runFor(STEADY);
   await report(page, run(1), begun(2));
   await expect.poll(() => center(stop(page, 2))).toEqual(at);
@@ -75,6 +77,30 @@ for (const [how, by] of [
     expect(await cancels(page)).toEqual([]);
   });
 
+test('no press counts on a stop that came to stand beside a mouse at rest, 3 px away', async ({
+  page,
+}) => {
+  await twoStops(page);
+  const [x, y] = await center(stop(page, 2));
+  await page.mouse.move(x, y);
+  // What stands above grew by another height than the rows have.
+  const { y: top } = (await stop(page, 1).boundingBox())!;
+  await page
+    .locator('.page-body')
+    .evaluate(
+      (body, top) => Object.assign(body.style, { position: 'relative', top }),
+      `${y + 2 - top}px`,
+    );
+  await expect
+    .poll(() => stop(page, 2).evaluate((node) => node.matches(':hover')))
+    .toBe(false);
+  expect((await stop(page, 1).boundingBox())!.y).toBe(y + 2);
+  await page.mouse.move(x, y + 3);
+  await press(page);
+  await expect(stop(page, 1)).toHaveAttribute('aria-disabled', 'true');
+  expect(await cancels(page)).toEqual([]);
+});
+
 test('a press counts once the mouse moved on that button', async ({ page }) => {
   const [x, y] = await swapped(page);
   await page.mouse.move(x + 2, y);
@@ -102,7 +128,8 @@ test('a press counts where a slow mouse stops right behind the edge', async ({
 }) => {
   await open(page);
   const { x, y, width } = (await button(page, 3).boundingBox())!;
-  for (const step of [-3, -2, -1, 0, 1])
+  // Less than the clear move that counts by itself.
+  for (const step of [-2, -1, 0, 1])
     await page.mouse.move(x + width / 2, y + step);
   await press(page);
   await expect.poll(() => starts(page)).toEqual(['repo-3']);
