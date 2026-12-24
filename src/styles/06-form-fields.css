@@ -257,7 +257,8 @@ input:focus-visible + .switch {
   color: var(--fail);
 }
 .outcome .text-button {
-  margin-top: 9px;
+  /* Two in a row stand apart: their hit areas reach 4px beyond the text. */
+  margin: 9px 14px 0 0;
   color: inherit;
 }
 /* „Run #… auf GitHub ansehen“ of an accepted start (RunLink). */
