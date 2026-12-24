@@ -227,6 +227,33 @@ describe('Starts local guard', () => {
     }
   });
 
+  it('an accepted start leaves the notice of a newer one of its target alone', async () => {
+    for (const inDialog of [false, true]) {
+      let runId = 9000;
+      const { panel, bridge } = await setup({
+        dispatchWorkflow: async () => ({
+          state: 'accepted',
+          runId: ++runId,
+          message: 'Angenommen.',
+        }),
+      });
+      const read = deferred<Snapshot>();
+      const { snapshot } = bridge;
+      bridge.snapshot = () => read.promise;
+      const owner = () => inDialog;
+      const old = panel.starts.dispatch(request, { label: 'Alt', owner });
+      await flush();
+      bridge.snapshot = snapshot;
+      await panel.starts.dispatch(request, { label: 'Neu' });
+      read.resolve(panel.snapshot!);
+      // A dialog that still waits for its own start gets it.
+      expect(await old).toEqual(
+        inDialog ? { outcome: expect.objectContaining({ runId: 9001 }) } : null,
+      );
+      expect(texts(panel)).toEqual(['Neu: Angenommen.']);
+    }
+  });
+
   it('drops a session lock once its account is gone, also after a reconnect', async () => {
     const { panel, push } = await setup({
       dispatchWorkflow: async () => ({
