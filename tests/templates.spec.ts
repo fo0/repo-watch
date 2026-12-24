@@ -7,6 +7,7 @@ import {
   scenario,
   templateCard,
 } from './support/demo';
+import { useMeasuredFont } from './support/font';
 
 test.beforeEach(async ({ page }) => {
   await openDemoActivity(page);
@@ -308,6 +309,7 @@ test('compact saved templates keep their configuration and removal reachable', a
 test('compact rows keep the repository, account context and click targets at 360px', async ({
   page,
 }) => {
+  await useMeasuredFont(page);
   await page.setViewportSize({ width: 360, height: 760 });
   await chooseAccount(page, 'team-demo');
   const dialog = await openLaunch(page);
