@@ -27,6 +27,8 @@ async function openPanel(
           inputs: inputs.map((input) => ({ required: false, ...input })),
         })),
         pins: fixture.pins.map((pin) => ({ ...pin, inputs: stored })),
+        // Without the favorite's own open run its round button starts.
+        runs: fixture.runs.filter((run) => run.id !== 8401),
       };
       return (cmd) => {
         if (['snapshot', 'refresh_snapshot', 'save_pin'].includes(cmd))

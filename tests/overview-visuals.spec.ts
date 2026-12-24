@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from './support/test';
-import { openLaunch, openPage } from './support/demo';
+import { openLaunch, openPage, startableFavorite } from './support/demo';
 
 const repoRow = (page: Page, name: string) =>
   page.getByRole('region', { name, exact: true });
@@ -113,6 +113,7 @@ test.describe('run strip', () => {
   });
 
   test('a new run enters on the right', async ({ page }) => {
+    await startableFavorite(page);
     const kit = repoRow(page, 'demo-dev/launch-kit-demo');
     await row(page, 'Windows build')
       .getByRole('button', {

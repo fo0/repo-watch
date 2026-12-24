@@ -219,6 +219,7 @@ test('a direct start keeps its result when another dialog opens meanwhile', asyn
   page,
 }) => {
   let dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Quick build');
   await dialog
@@ -258,6 +259,8 @@ test('a direct start keeps its result when another dialog opens meanwhile', asyn
   ).toBeDisabled();
   await page.clock.runFor(400);
   await expect(page.getByText(/Quick build: .*Demo-Run #9001/)).toBeVisible();
+  // The demo run ends, and with it the stop in the start's place.
+  await page.clock.runFor(4000);
   await expect(
     card.getByRole('button', {
       name: 'launch-kit-demo · Quick build jetzt starten',

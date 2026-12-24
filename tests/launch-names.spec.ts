@@ -1,5 +1,10 @@
 import { expect, test, type Page } from './support/test';
-import { openLaunch, openPage, scenario } from './support/demo';
+import {
+  openLaunch,
+  openPage,
+  scenario,
+  startableFavorite,
+} from './support/demo';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -37,6 +42,7 @@ function showsHeart(page: Page, selector: string, heart: string) {
 }
 
 test('every „Starten…“ button names its target uniquely', async ({ page }) => {
+  await startableFavorite(page);
   for (const toggle of await page.locator('.repository-toggle').all())
     await toggle.click();
   const repositories = await startNames(page);
@@ -119,9 +125,10 @@ test('repository and workflow rows mark a locked start like favorites do', async
 test('two favorites name their start and their lock uniquely', async ({
   page,
 }) => {
+  await startableFavorite(page);
   for (const [label, ref] of [
+    ['Tag start', 'v0.1.0'],
     ['Develop start', 'develop'],
-    ['Main start', 'main'],
   ] as const) {
     const dialog = await openLaunch(page);
     await dialog.getByLabel('Branch oder Tag').selectOption(ref);
@@ -142,22 +149,22 @@ test('two favorites name their start and their lock uniquely', async ({
       name: `launch-kit-demo · ${label} jetzt starten`,
       exact: true,
     });
+  await expect(start('Tag start')).toBeVisible();
   await expect(start('Develop start')).toBeVisible();
-  await expect(start('Main start')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Starten', exact: true }),
   ).toHaveCount(0);
 
-  // An uncertain direct start locks main: both favorites on it say which.
+  // An uncertain direct start locks develop: both favorites on it say which.
   await scenario(page, 'uncertain');
   await openPage(page, 'favorites');
-  await start('Main start').click();
+  await start('Develop start').click();
   const locked = (label: string) =>
     page.getByRole('button', {
       name: `Startstatus ungeklärt: launch-kit-demo · ${label}`,
       exact: true,
     });
-  await expect(locked('Main start')).toBeVisible();
+  await expect(locked('Develop start')).toBeVisible();
   await expect(locked('Windows build')).toBeVisible();
   await expect(
     page.getByRole('button', { name: 'Startstatus ungeklärt', exact: true }),
@@ -166,12 +173,12 @@ test('two favorites name their start and their lock uniquely', async ({
   const pinned = page.getByRole('region', { name: 'Favoriten', exact: true });
   await expect(
     pinned.getByRole('img', {
-      name: 'Startstatus ungeklärt: launch-kit-demo · Main start',
+      name: 'Startstatus ungeklärt: launch-kit-demo · Develop start',
     }),
   ).toBeVisible();
   await expect(
     pinned.getByRole('button', {
-      name: 'launch-kit-demo · Develop start jetzt starten',
+      name: 'launch-kit-demo · Tag start jetzt starten',
       exact: true,
     }),
   ).toBeEnabled();

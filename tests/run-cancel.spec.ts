@@ -6,7 +6,7 @@ import { installTauriMock, readCalls } from './support/tauriMock';
 const liveSection = (page: Page) =>
   page.getByRole('region', { name: 'Läuft gerade', exact: true });
 const stop = (page: Page, id: number) =>
-  page.locator(`button[data-cancel-run="${id}"]`);
+  page.locator(`.live-row [data-cancel-run="${id}"]`);
 /** The confirming click, once the armed button takes it (`CONFIRM_GUARD_MS`). */
 async function confirm(page: Page, button: Locator) {
   await page.clock.runFor(500);

@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import RunProgress from './RunProgress.svelte';
   import RunState from './RunState.svelte';
+  import RunStop from './RunStop.svelte';
   import UncertainStartHelp from './UncertainStartHelp.svelte';
   import { holdFocus, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
@@ -68,8 +69,8 @@
 <!-- One compact row per favorite, on the overview and its page alike. The
      name opens the start dialog with the stored inputs (its hit area covers
      the row), the run state opens its run in the Verlauf, the gear edits the
-     stored defaults, the heart removes and the round start at the far right
-     starts at once. -->
+     stored defaults, the heart removes and the round button at the far right
+     starts at once, or stops the run it shows. -->
 <ul class="pin-rows">
   {#each pins as pin (pin.id)}
     {@const uncertain = isUncertain(pin)}
@@ -142,23 +143,21 @@
       >
         <Icon name="heart" size={14} />
       </button>
-      <!-- Starts at once when the stored request is complete; otherwise the
-           start dialog opens with the favorite section to complete it. A
-           held key or the second click of a double-click never starts again;
-           `Favorites.launch` adds a short cooldown after a start settled. -->
-      <button
-        class="pin-start"
-        onclick={(event) => event.detail <= 1 && can.canStart && onLaunch(pin)}
-        onkeydown={(event) => {
-          if (event.repeat && (event.key === 'Enter' || event.key === ' '))
-            event.preventDefault();
+      <!-- The stop of the favorite's own open run; else it starts at once when
+           the stored request is complete, or opens the start dialog with the
+           favorite section to complete it. `Favorites.launch` adds a short
+           cooldown after a start settled. -->
+      <RunStop
+        run={last?.run}
+        {repo}
+        {access}
+        start={{
+          name: names.start,
+          title: can.reason ?? m().favorites.tiles.start,
+          off: !can.canStart,
+          act: () => onLaunch(pin),
         }}
-        aria-disabled={can.canStart ? undefined : 'true'}
-        aria-label={names.start}
-        title={can.reason ?? m().favorites.tiles.start}
-      >
-        <Icon name="play" size={12} />
-      </button>
+      />
       {#if last?.run}<RunProgress
           run={last.run}
           usual={access.usual(last.run)}

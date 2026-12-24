@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
+  import { ignoreHeld } from './focus';
   import { m } from './i18n/index.svelte';
   import type { RunAccess } from './runAccess';
   import { runLabel } from './runs';
@@ -11,47 +12,104 @@
     run,
     repo,
     access,
+    start,
   }: {
-    run: Run;
+    run: Run | undefined;
     /** Full repository name, e.g. `owner/name`. */
     repo: string;
     access: RunAccess;
+    /** The button starts while no run can be stopped; without it there is none. */
+    start?: {
+      /** Accessible name. */
+      name: string;
+      title: string;
+      /** Off via aria-disabled, so it keeps focus. */
+      off: boolean;
+      act: () => void;
+    };
   } = $props();
+
+  /** How long a press does not count after the button changed its meaning. */
+  const GUARD_MS = 1500;
 
   /** The button asks „Abbrechen?“ first; a second click cancels. */
   const confirm = new ArmedConfirm<number>();
   onDestroy(confirm.disarm);
+  const stop = $derived(run && access.canCancel(run) ? run : null);
   const text = $derived(m().runs.cancel);
-  const name = $derived(runLabel(run, repo));
-  const stopping = $derived(access.isCancelling(run));
-  const armed = $derived(!stopping && confirm.is(run.id));
+  const name = $derived(stop ? runLabel(stop, repo) : '');
+  const stopping = $derived(!!stop && access.isCancelling(stop));
+  const armed = $derived(!!stop && !stopping && confirm.is(stop.id));
+
+  // A refresh may turn stop into start, or into the stop of another run, right
+  // under the pointer or a held key: a press meant for the one must never do
+  // the other.
+  const meaning = $derived(stop ? `stop ${stop.id}` : start ? 'start' : null);
+  let known: string | null = null;
+  /** `performance.now()` of the last change; a wall-clock jump never ends it. */
+  let changedAt = -Infinity;
+  /** What the button meant when the current press began; '' in the guard. */
+  let began: string | undefined;
+  $effect.pre(() => {
+    if (meaning === known) return;
+    // A button that was not there has no other meaning to be mistaken for.
+    if (known && meaning) changedAt = performance.now();
+    known = meaning;
+    confirm.disarm();
+  });
+  const settled = () =>
+    meaning === known && performance.now() - changedAt >= GUARD_MS;
+  const begin = () => (began = (settled() && meaning) || '');
+
+  function press(event: MouseEvent) {
+    // Assistive technology clicks without a pointer or a key before.
+    const meant = began ?? meaning;
+    began = undefined;
+    if (!settled() || meant !== meaning) return;
+    if (!stop) {
+      // The second click of a double-click never starts again.
+      if (event.detail <= 1 && !start?.off) start?.act();
+    } else if (!stopping) {
+      const target = stop;
+      confirm.press(target.id, event.detail, () => access.cancel(target));
+    }
+  }
+  function keydown(event: KeyboardEvent) {
+    ignoreHeld(event);
+    if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) begin();
+    if (stop) confirm.keydown(event, stop.id);
+  }
 </script>
 
-<!-- The slot keeps its size in every state: „Abbrechen?“ grows out of it to the
-     left, over what stands there, so nothing beside it moves. -->
-{#if access.canCancel(run)}<span class="run-stop-slot">
+<!-- One button in every state, so focus and a pressed key stay on it. The slot
+     keeps its size: „Abbrechen?“ grows out of it to the left, over what stands
+     there, so nothing beside it moves. -->
+{#if stop || start}<span class="run-stop-slot">
     <button
-      class="run-stop"
+      class={stop ? 'run-stop' : 'pin-start'}
       class:armed
-      data-cancel-run={run.id}
-      aria-label={stopping
-        ? text.pendingLabel(name)
-        : armed
-          ? text.armedLabel(name)
-          : text.label(name)}
-      aria-disabled={stopping ? 'true' : undefined}
-      title={stopping
-        ? text.pendingTitle
-        : armed
-          ? text.confirmTitle
-          : text.run}
-      onclick={(event) =>
-        !stopping &&
-        confirm.press(run.id, event.detail, () => access.cancel(run))}
+      data-cancel-run={stop?.id}
+      aria-label={!stop
+        ? start?.name
+        : stopping
+          ? text.pendingLabel(name)
+          : armed
+            ? text.armedLabel(name)
+            : text.label(name)}
+      aria-disabled={(stop ? stopping : start?.off) ? 'true' : undefined}
+      title={!stop
+        ? start?.title
+        : stopping
+          ? text.pendingTitle
+          : armed
+            ? text.confirmTitle
+            : text.run}
+      onclick={press}
+      onpointerdown={begin}
       onblur={confirm.disarm}
-      onkeydown={(event) => confirm.keydown(event, run.id)}
+      onkeydown={keydown}
     >
-      {#if stopping}<Icon
+      {#if !stop}<Icon name="play" size={12} />{:else if stopping}<Icon
           name="spinner"
           size={13}
           class="cancel-spinner"

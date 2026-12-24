@@ -1,4 +1,5 @@
 import { expect, type Page } from '@playwright/test';
+import fixture from '../../fixtures/demo.json' with { type: 'json' };
 
 /** The overview or one of its sections maximized. */
 export type PanelPage = 'overview' | 'runs' | 'favorites' | 'repos';
@@ -134,6 +135,20 @@ export function templateCard(page: Page, name: string) {
   return page.locator('.pin-row').filter({
     has: page.locator('.pin-label', { hasText: exact }),
   });
+}
+
+/**
+ * Reloads the loaded demo with its favorite „Windows build“ on a ref without
+ * an open run: its round button starts then. On `main` it stops run #8401.
+ */
+export async function startableFavorite(page: Page, ref = 'develop') {
+  const pins = [{ ...fixture.pins[0]!, ref }];
+  await page.evaluate(
+    (saved) => localStorage.setItem('repowatch.demo.preferences.v1', saved),
+    JSON.stringify({ pins }),
+  );
+  await page.reload();
+  await expect(templateCard(page, 'Windows build')).toContainText(ref);
 }
 
 /**

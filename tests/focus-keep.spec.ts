@@ -39,6 +39,7 @@ test('a direct start keeps focus on its button while it runs and after it settle
   page,
 }) => {
   const dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Quick build');
   await dialog
@@ -63,6 +64,13 @@ test('a direct start keeps focus on its button while it runs and after it settle
     page.getByRole('status').filter({ hasText: /Quick build: .*#9001/ }),
   ).toBeVisible();
   await expect(page.getByText(/#9002/)).toHaveCount(0);
+  // While the new run is open, the same button stops it.
+  const button = templateCard(page, 'Quick build').locator(
+    '.run-stop-slot > button',
+  );
+  await expect(button).toHaveAccessibleName(/#9001 abbrechen$/);
+  await expect(button).toBeFocused();
+  await page.clock.runFor(4000);
   await expect(start).toBeEnabled();
   await expect(start).toBeFocused();
 });

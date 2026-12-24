@@ -53,6 +53,7 @@ test('a saved complete favorite starts at once from its round start', async ({
   page,
 }) => {
   const dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Direct build');
   await dialog
@@ -269,6 +270,7 @@ test('compact saved templates keep their configuration and removal reachable', a
   page,
 }) => {
   const dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Compact build');
   await dialog

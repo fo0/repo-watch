@@ -101,6 +101,8 @@
   min-height: 34px;
   /* The round start keeps the same distance to the row's three edges. */
   padding: 0 3px 0 12px;
+  /* Gear, heart and start with their gaps: what „Abbrechen?“ covers. */
+  --pin-actions: 96px;
 }
 .pin-row + .pin-row {
   border-top: 1px solid var(--border);
@@ -185,7 +187,6 @@
 .pin-warning,
 .pin-row .uncertain-start,
 .pin-edit,
-.pin-start,
 .pin-heart {
   position: relative;
   z-index: 1;
@@ -220,6 +221,20 @@
 .pin-start:hover:not([aria-disabled='true']) {
   background: color-mix(in srgb, var(--accent) 86%, var(--text));
 }
+/* While the favorite's own run is open, the same button stops it. */
+.pin-row .run-stop:not(.armed) {
+  background: var(--run-soft);
+}
+.pin-row .run-stop.armed {
+  width: var(--pin-actions);
+  padding: 0;
+}
+/* Gear and heart are taller than the armed button that covers them. */
+.pin-row .run-stop.armed::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
 .pin-row .pin-edit,
 .pin-row .pin-heart {
   min-width: 28px;
@@ -237,6 +252,7 @@
   .pin-row {
     gap: 4px;
     padding-left: 8px;
+    --pin-actions: 84px;
   }
   .pin-open {
     gap: 4px;

@@ -105,10 +105,12 @@ button.run-state:hover > .run-state-text {
   width: 28px;
   height: 28px;
 }
-.run-stop {
+.run-stop-slot > button {
   position: absolute;
   top: 0;
   right: 0;
+}
+.run-stop {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -132,9 +134,11 @@ button.run-state:hover > .run-state-text {
   background: var(--fail-soft);
   color: var(--fail);
 }
+.run-stop.armed {
+  padding: 0 10px;
+}
 .run-stop.armed,
 .run-stop.armed:hover:not([aria-disabled='true']) {
-  padding: 0 10px;
   border-color: var(--fail-line);
   background:
     linear-gradient(var(--fail-soft), var(--fail-soft)), var(--raised);

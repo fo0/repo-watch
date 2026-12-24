@@ -35,14 +35,21 @@ test('a running start locks only its own target in every list', async ({
   page,
 }) => {
   await saveFavorite(page, 'Develop build', 'develop');
+  await openPage(page, 'favorites');
   await holdStarts(page);
+  // Favoriten page: the main-branch favorite waits, the develop one does not.
+  const main = templateCard(page, 'Windows build');
+  const develop = templateCard(page, 'Develop build');
+  // The open run on main makes its favorite's start the stop: cancel it first.
+  await main.locator('.run-stop').click();
+  await page.clock.runFor(500);
+  await main.locator('.run-stop').click();
+  await page.clock.runFor(400);
+  await expect(main.locator('.pin-start')).toBeEnabled();
   const dialog = await openLaunch(page);
   await dialog.getByRole('button', { name: 'Start simulieren' }).click();
   await dialog.getByRole('button', { name: 'Schließen', exact: true }).click();
 
-  // Favoriten page: the main-branch favorite waits, the develop one does not.
-  const main = templateCard(page, 'Windows build');
-  const develop = templateCard(page, 'Develop build');
   await expect(main.locator('.pin-start')).toBeDisabled();
   await expect(develop.locator('.pin-start')).toBeEnabled();
   // Removing follows the same rule as the start and the workflow's heart.
@@ -94,7 +101,8 @@ test('a running start locks only its own target in every list', async ({
     tools.getByRole('button', { name: 'Runner health als Favorit speichern' }),
   ).toBeEnabled();
 
-  await page.clock.runFor(400);
+  // Its answer and the demo run, which has the stop in the start's place.
+  await page.clock.runFor(4000);
   await expect(row('Windows build').locator('.pin-start')).toBeEnabled();
   await expect(desktopRow).toBeEnabled();
   await openPage(page, 'favorites');

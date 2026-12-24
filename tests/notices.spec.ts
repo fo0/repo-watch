@@ -143,6 +143,7 @@ test('a notice that arrives behind a dialog waits there and times out only after
   page,
 }) => {
   const dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Quick build');
   await dialog

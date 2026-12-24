@@ -1,5 +1,10 @@
 import { expect, test, type Page } from './support/test';
-import { historyButton, openLaunch, openPage } from './support/demo';
+import {
+  historyButton,
+  openLaunch,
+  openPage,
+  startableFavorite,
+} from './support/demo';
 
 /** Resolves a CSS system color in the page, e.g. `Canvas`. */
 const systemColor = (page: Page, color: string) =>
@@ -91,7 +96,7 @@ test('a stop button whose cancel is on its way is grey in forced colors', async 
   await page.goto('/');
   await page.clock.pauseAt(Date.now() + 2000);
   const grey = await systemColor(page, 'GrayText');
-  const stop = page.locator('button[data-cancel-run="8401"]');
+  const stop = page.locator('.live-row [data-cancel-run="8401"]');
   await stop.click();
   await page.clock.runFor(500);
   await stop.click();
@@ -160,6 +165,7 @@ test('favorite rows keep their heart filled and their start outlined in forced c
 }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
+  await startableFavorite(page);
   const row = page
     .getByRole('region', { name: 'Favoriten', exact: true })
     .locator('.pin-row')
