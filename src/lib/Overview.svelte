@@ -72,9 +72,10 @@
   const pinRun = (pin: Pin) =>
     panel.snapshot ? lastRun(panel.snapshot, pin.repoId, pin.workflowId) : null;
 
-  // A run that ends takes its row along, and during a search the section with
-  // its last match: focus moves to the next running row, else to the search
-  // field, instead of dropping to the page.
+  // A refresh may move the focused row, take it or its stop button away, or
+  // several rows at once, and during a search the whole section: focus stays
+  // with the run, else goes to the nearest row left, else to the search field,
+  // instead of dropping to the page.
   let restoreFocus = () => {};
   $effect.pre(() => {
     void [shownLive, showsRuns, showsFavorites, showsRepos];
@@ -83,16 +84,21 @@
       if (!section) return undefined;
       // A run's open menu stands for its row.
       const key = active.closest<HTMLElement>('[data-run]')?.dataset.run;
-      const row = key
-        ? section.querySelector(`.live-row[data-run="${CSS.escape(key)}"]`)
-        : null;
-      const next = row?.nextElementSibling ?? row?.previousElementSibling;
-      return () => {
-        if (section.isConnected && !row) return null;
-        return next?.isConnected
-          ? next.querySelector<HTMLElement>('.live-run')
-          : landing();
-      };
+      const rows = [...section.querySelectorAll<HTMLElement>('.live-row')];
+      const at = rows.findIndex((row) => row.dataset.run === key);
+      const near =
+        at < 0 ? [] : [...rows.slice(at), ...rows.slice(0, at).reverse()];
+      const targets = [
+        active,
+        ...near.map((row) => row.querySelector<HTMLElement>('.live-run')),
+        // „+N weitere“ opens the same page as its section's maximize button.
+        active.matches('.more-button')
+          ? section.querySelector<HTMLElement>('[data-maximize]')
+          : null,
+      ];
+      return () =>
+        targets.find((target) => target?.isConnected) ??
+        (at < 0 && section.isConnected ? null : landing());
     });
   });
   $effect(() => {

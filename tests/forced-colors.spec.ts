@@ -50,6 +50,19 @@ test('run strip cells stay apart in forced colors', async ({ page }) => {
   expect(none.border).not.toBe(queued.border);
 });
 
+test('the live dot of „Läuft gerade“ stays visible in forced colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  const dot = page.locator('.live-dot');
+  await expect(dot).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Highlight'),
+  );
+  await expect(dot).toHaveCSS('box-shadow', 'none');
+});
+
 test('Verlauf status tiles and dots stay apart in forced colors', async ({
   page,
 }) => {

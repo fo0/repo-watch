@@ -219,8 +219,23 @@ export function openRunFor(
 export const runTime = (run: Run) =>
   Date.parse(run.updatedAt) - Date.parse(runStart(run));
 
-/** Run time as `m:ss min` (the same in every language), e.g. `0:42 min`. */
+/**
+ * A run time (ms) from an hour on, e.g. `2:05 h`, and from a day on in whole
+ * hours, e.g. `25 h` (the same in every language); null below an hour.
+ */
+export function hours(time: number): string | null {
+  const minutes = Math.floor(time / 60_000);
+  if (!(minutes >= 60)) return null;
+  const whole = Math.floor(minutes / 60);
+  return whole < 24
+    ? `${whole}:${String(minutes % 60).padStart(2, '0')} h`
+    : `${whole} h`;
+}
+
+/** Run time as `m:ss min`, e.g. `0:42 min`, from an hour on as `hours`. */
 export function duration(run: Run): string {
   const seconds = Math.max(0, Math.round(runTime(run) / 1000));
+  const long = hours(seconds * 1000);
+  if (long) return long;
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
 }

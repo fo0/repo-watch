@@ -150,6 +150,11 @@ describe('activity model', () => {
     [0, '0:00 min'],
     [65, '1:05 min'],
     [725, '12:05 min'],
+    [59 * 60 + 59, '59:59 min'],
+    [60 * 60, '1:00 h'],
+    [125 * 60 + 43, '2:05 h'],
+    [24 * 3600 - 1, '23:59 h'],
+    [24 * 3600, '24 h'],
     [-30, '0:00 min'], // updatedAt before createdAt (clock skew) clamps to zero
   ])('formats a run of %i seconds as %s', (seconds, label) => {
     const createdAt = '2026-10-31T09:00:00Z';

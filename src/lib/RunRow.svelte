@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import RunLink, { copyLink } from './RunLink.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
-  import { dayTime, runDuration, runMoment, wholeMinutes } from './format';
+  import { dayTime, runDuration, runMoment, runningTime } from './format';
   import { m } from './i18n/index.svelte';
   import {
     isActive,
@@ -139,7 +139,7 @@
       </div>
       {#if open && usual}<div class="run-fact">
           <span>{m().runs.usual.fact}</span><strong>
-            {wholeMinutes(usual)}
+            {runningTime(usual)}
           </strong>
         </div>{/if}
       <!-- The actions of a run appear with its details, never on the row. -->

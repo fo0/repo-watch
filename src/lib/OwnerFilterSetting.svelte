@@ -43,7 +43,11 @@
                 : m().settings.owners.ignored(owner)}
             onclick={() => choice.toggle(row, owner)}
           >
-            {#if watched}<Icon name="check" size={12} />{/if}{owner}
+            {#if watched}<Icon name="check" size={12} />{/if}<span
+              class="owner-name"
+            >
+              {owner}
+            </span>
           </button>
         {/each}
       </div>

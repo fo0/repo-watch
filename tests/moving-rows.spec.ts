@@ -1,6 +1,8 @@
+import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
 import { openPage } from './support/demo';
 import { menuButton, openNative, repoRow } from './support/nativeRepos';
+import { installTauriMock } from './support/tauriMock';
 
 /**
  * Rows that change their place while the user is in the list: a refresh (F5)
@@ -80,6 +82,98 @@ for (const [ends, stays] of [
     await page.keyboard.press('F5');
     await expect(live(stays!)).toHaveCount(0);
     await expect(page.getByLabel('Übersicht durchsuchen')).toBeFocused();
+  });
+
+/** What the next refresh reports about the three open runs. */
+type LiveState = { ended: number[]; restarted: number; readOnly: boolean };
+/** Three open runs, 9001 on top (labelled native IPC mock). */
+async function openLiveRuns(page: Page) {
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'repowatch.activeAccount.v1',
+      JSON.stringify('demo-personal'),
+    ),
+  );
+  const mock = await installTauriMock<{ fixture: typeof fixture }, LiveState>(
+    page,
+    ({ fixture }, state) =>
+      (cmd) =>
+        cmd === 'snapshot' || cmd === 'refresh_snapshot'
+          ? structuredClone({
+              ...fixture,
+              mode: 'live',
+              stale: false,
+              connectivity: 'online',
+              repos: fixture.repos.map((repo) => ({
+                ...repo,
+                permission: state.readOnly ? 'read' : 'write',
+              })),
+              runs: [9001, 9002, 9003].map((id, index) => ({
+                ...fixture.runs[0]!,
+                id,
+                createdAt: `2026-10-31T09:0${3 - index}:00Z`,
+                ...(state.restarted === id
+                  ? { startedAt: '2026-10-31T09:30:00Z' }
+                  : {}),
+                ...(state.ended.includes(id)
+                  ? { status: 'completed', conclusion: 'success' }
+                  : {}),
+              })),
+            })
+          : null,
+    {
+      arg: { fixture },
+      state: { ended: [], restarted: 0, readOnly: false },
+    },
+  );
+  await page.goto('/');
+  await expectLive(page, [9001, 9002, 9003]);
+  return mock;
+}
+const liveRow = (page: Page, id: number) =>
+  page.locator('.live-row').filter({ hasText: `#${id}` });
+const expectLive = (page: Page, ids: number[]) =>
+  expect(page.locator('.live-number')).toHaveText(ids.map((id) => `#${id}`));
+
+for (const [what, control] of [
+  ['row', '.live-run'],
+  ['stop button', '.live-cancel'],
+] as const)
+  test(`the focused ${what} of a run that starts anew moves up with it`, async ({
+    page,
+  }) => {
+    const mock = await openLiveRuns(page);
+    await liveRow(page, 9003).locator(control).focus();
+    await mock.configure({ restarted: 9003 });
+    await page.keyboard.press('F5');
+    await expectLive(page, [9003, 9001, 9002]);
+    await expect(liveRow(page, 9003).locator(control)).toBeFocused();
+  });
+
+test('a focused stop button that goes with the write access leaves focus on its row', async ({
+  page,
+}) => {
+  const mock = await openLiveRuns(page);
+  await liveRow(page, 9001).locator('.live-cancel').focus();
+  await mock.configure({ readOnly: true });
+  await page.keyboard.press('F5');
+  await expect(page.locator('.live-cancel')).toHaveCount(0);
+  await expect(liveRow(page, 9001).locator('.live-run')).toBeFocused();
+});
+
+for (const [focused, stays] of [
+  [9001, 9003],
+  [9003, 9001],
+] as const)
+  test(`focus on #${focused} goes to #${stays} when its row and #9002 end at once`, async ({
+    page,
+  }) => {
+    const mock = await openLiveRuns(page);
+    await liveRow(page, focused).locator('.live-run').focus();
+    await mock.configure({ ended: [focused, 9002] });
+    await page.keyboard.press('F5');
+    await expectLive(page, [stays]);
+    await expect(liveRow(page, stays).locator('.live-run')).toBeFocused();
   });
 
 /** Opens the „⋯“ menu of a repository row with the keyboard. */

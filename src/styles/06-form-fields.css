@@ -67,6 +67,11 @@
 .field select[aria-invalid='true'] {
   border-color: var(--fail-line);
 }
+/* The ring covers that border. `:where` leaves forced colors their own ring. */
+.field input:where([aria-invalid='true']):focus-visible,
+.field select:where([aria-invalid='true']):focus-visible {
+  outline-color: var(--fail);
+}
 .field-help {
   font-size: var(--font-size-meta);
   line-height: 1.65;

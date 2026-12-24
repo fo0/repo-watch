@@ -64,8 +64,9 @@
     color: GrayText;
   }
 
-  /* The live dot of „Läuft gerade“ is a background fill. */
-  .live-dot {
+  /* The live dot of „Läuft gerade“ is a background fill (the header outranks
+     the later fill in 18-overview.css). */
+  .section-header .live-dot {
     forced-color-adjust: none;
     background: Highlight;
     box-shadow: none;

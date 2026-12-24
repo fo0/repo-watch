@@ -209,7 +209,7 @@ for (const { locale, open, copy, states } of [
 ])
   test.describe(`actions of an open run (${locale})`, () => {
     test.use({ locale });
-    for (const width of [360, 480])
+    for (const width of [360, 401, 470, 471, 480])
       for (const link of [true, false])
         test(`stay in one row at ${width}px ${link ? 'with' : 'without'} a link, whatever the cancel button says`, async ({
           page,
@@ -231,9 +231,9 @@ for (const { locale, open, copy, states } of [
             await expect(github).toHaveAttribute('title', open);
             await expect(copyLink).toHaveAttribute('title', copy);
           }
-          // At the minimum width only the icon is left of „Link kopieren“.
+          // Below the default width only the icon is left of „Link kopieren“.
           await expect(copyLink.getByText(copy)).toBeVisible({
-            visible: width > 400,
+            visible: width > 470,
           });
 
           const cancel = run.locator('.run-cancel');

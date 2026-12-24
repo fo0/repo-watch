@@ -150,6 +150,20 @@ test.describe('capped overview', () => {
     await expect(page.locator('article.run')).toHaveCount(5);
   });
 
+  test('„+N weitere“ that goes with its runs leaves focus on the maximize button', async ({
+    page,
+  }) => {
+    const button = section(page, 'runs').getByRole('button', {
+      name: '+2 weitere Runs anzeigen',
+      exact: true,
+    });
+    await button.focus();
+    await mock.configure({ runs: snapshot.runs.slice(0, 3) });
+    await page.keyboard.press('F5');
+    await expect(button).toHaveCount(0);
+    await expect(maximizeButton(page, 'runs')).toBeFocused();
+  });
+
   test('the failed chip counts the runs its list shows: 50 at most, only matches in a search', async ({
     page,
   }) => {

@@ -2,7 +2,14 @@ import { accountTitle } from './accountSelection';
 import { intlLocale, m } from './i18n/index.svelte';
 import { fullRepo } from './model';
 import type { LastRun } from './repoActivity';
-import { duration, isActive, runStart, runTone, statusLabel } from './runs';
+import {
+  duration,
+  hours,
+  isActive,
+  runStart,
+  runTone,
+  statusLabel,
+} from './runs';
 import type { Run, Snapshot } from './types';
 
 /** The generic failure text, in the language in effect. */
@@ -163,20 +170,23 @@ export function runElapsed(run: Run, now: number, live: boolean) {
   return end - Date.parse(runStart(run));
 }
 
-/** Whole minutes, e.g. „< 1 min“ or „12 min“ (the same in every language). */
-export function wholeMinutes(time: number) {
+/**
+ * A run time without seconds, e.g. „< 1 min“, „12 min“ or „2:05 h“ (the same
+ * in every language).
+ */
+export function runningTime(time: number) {
   const minutes = time > 0 ? Math.floor(time / MINUTE) : 0;
-  return minutes < 1 ? '< 1 min' : `${minutes} min`;
+  return hours(time) ?? (minutes < 1 ? '< 1 min' : `${minutes} min`);
 }
 
 /**
- * Run time. A completed run reads `m:ss min`; an open run reads whole minutes
- * („< 1 min“, „3 min“), since the shared clock ticks once a minute and seconds
- * would stand still.
+ * Run time. Below an hour a completed run reads `m:ss min` and an open run
+ * whole minutes („< 1 min“, „3 min“), since the shared clock ticks once a
+ * minute and seconds would stand still.
  */
 export function runDuration(run: Run, now: number, live: boolean) {
   return isActive(run)
-    ? wholeMinutes(runElapsed(run, now, live))
+    ? runningTime(runElapsed(run, now, live))
     : duration(run);
 }
 

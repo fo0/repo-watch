@@ -75,6 +75,31 @@ async function native(page: Page, saved: string | null = null, connected = 2) {
 }
 
 test.describe('native', () => {
+  test('a long account name shortens at 401px, the brand stays whole', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 401, height: 760 });
+    await native(page, 'github-device-42');
+    const cut = (selector: string) =>
+      page
+        .locator(selector)
+        .evaluate((node) => node.scrollWidth > node.clientWidth);
+    expect(await cut('.account-name')).toBe(true);
+    // Every box inside the bar ends before the next one starts.
+    const [brand, name, account, settings, bar] = [
+      (await page.locator('.brand-home').boundingBox())!,
+      (await page.locator('.brand-name').boundingBox())!,
+      (await page.locator('.account-trigger').boundingBox())!,
+      (await page
+        .getByRole('button', { name: 'Einstellungen', exact: true })
+        .boundingBox())!,
+      (await page.locator('.app-bar').boundingBox())!,
+    ];
+    expect(name.x + name.width).toBeLessThanOrEqual(brand.x + brand.width);
+    expect(brand.x + brand.width).toBeLessThanOrEqual(account.x);
+    expect(settings.x + settings.width).toBeLessThanOrEqual(bar.x + bar.width);
+  });
+
   test('without a chosen account nothing is checked and no aggregate is offered', async ({
     page,
   }) => {

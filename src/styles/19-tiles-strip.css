@@ -150,7 +150,7 @@
   line-height: 18px;
 }
 .pin-label {
-  flex: 1 1 0;
+  flex: 1 1 auto;
   /* The repository's line height keeps both on one baseline. */
   color: var(--text-3);
   font-size: var(--font-size-meta);
@@ -210,18 +210,24 @@
 .pin-heart svg {
   fill: currentColor;
 }
-/* The name, a dot for how the last run ended and, while there is room, when
-   it ran, right aligned: the time drops out whole onto a clipped second line
-   before the name shortens to nothing; the dot stays. */
-.pin-rest {
+/* The name with a dot for how the last run ended and, while the whole name
+   fits beside it, when it ran, right aligned: the time drops out whole onto a
+   clipped second line before the name shortens; the dot stays. */
+.pin-rest,
+.pin-name {
   display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
   align-items: center;
   column-gap: 7px;
   min-width: 0;
+}
+.pin-rest {
+  flex: 1 1 0;
+  flex-wrap: wrap;
   height: 18px;
   overflow: hidden;
+}
+.pin-name {
+  flex: 1 1 auto;
 }
 .pin-last,
 .pin-running {
@@ -252,12 +258,16 @@
     display: none;
   }
 }
-/* The 360 px minimum: the branch chip drops its icon and the settings and
-   heart buttons narrow to their 24 px target, so the repository keeps its
-   whole name next to „läuft“. */
-/* At the minimum width the settings button's room comes from tighter
-   spacing and an icon-only „läuft“ (the tooltip says „Läuft gerade“), so
-   the repository is never cut. */
+/* Below the default width „läuft“ is its icon alone, which leaves the name
+   room; the tooltip says „Läuft gerade“. */
+@media (max-width: 470px) {
+  .pin-running-word {
+    display: none;
+  }
+}
+/* The 360 px minimum: tighter spacing, a branch chip without its icon and
+   settings and heart buttons at their 24 px target keep the repository's name
+   whole. */
 @media (max-width: 400px) {
   .pin-row {
     gap: 4px;
@@ -266,11 +276,9 @@
   .pin-open {
     gap: 4px;
   }
-  .pin-rest {
+  .pin-rest,
+  .pin-name {
     column-gap: 4px;
-  }
-  .pin-running-word {
-    display: none;
   }
   .pin-row .branch-chip > svg {
     display: none;

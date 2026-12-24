@@ -63,7 +63,7 @@
          and start are off via aria-disabled: a start or a favorite change
          that locks them keeps focus. -->
     <li class="pin-row" class:uncertain data-pin-id={pin.id}>
-      <!-- The time of the last run drops out whole before the repository
+      <!-- The time of the last run drops out whole before the name
            shortens; its result dot and „läuft“ stay. All are in the tooltip,
            which is also the description. -->
       <button
@@ -75,12 +75,17 @@
         aria-disabled={can.canOpen ? undefined : 'true'}
       >
         <strong class="pin-repo">{short}</strong><span class="pin-rest">
-          <span class="pin-label">
-            {pin.label}
-          </span>{#if moment && !last?.active}{#if moment.tone}<span
+          <span class="pin-name">
+            <span class="pin-label">
+              {pin.label}
+            </span>{#if moment?.tone && !last?.active}<span
                 class="tone-dot"
                 data-tone={moment.tone}
-              ></span>{/if}<time class="pin-last" datetime={moment.datetime}>
+              ></span>{/if}
+          </span>{#if moment && !last?.active}<time
+              class="pin-last"
+              datetime={moment.datetime}
+            >
               {moment.relative}
             </time>{/if}
         </span>{#if last?.active}<span class="pin-running" data-tone="run">

@@ -328,11 +328,16 @@ test.describe('demo overview', () => {
       .evaluateAll((titles) =>
         titles.map((title) => {
           const text = document.createRange();
-          text.selectNodeContents(title.lastChild!);
+          text.selectNodeContents(
+            [...title.childNodes].find(
+              (node) => node instanceof Text && node.data.trim(),
+            )!,
+          );
           return text.getBoundingClientRect().left;
         }),
       );
     expect(starts).toHaveLength(3);
+    expect(Math.min(...starts)).toBeGreaterThan(0);
     expect(new Set(starts).size).toBe(1);
   });
 

@@ -71,6 +71,9 @@ async function openFavorite(
   return Object.assign(dialog, { mock });
 }
 
+/** `--fail` in the dark theme. */
+const FAIL = 'rgb(248, 113, 113)';
+
 test('a half-typed number blocks the start and marks its field', async ({
   page,
 }) => {
@@ -84,6 +87,9 @@ test('a half-typed number blocks the start and marks its field', async ({
   await field.pressSequentially('1e');
   await expect(start).toBeDisabled();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
+  // Focused, its ring covers the border and stays red.
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS('outline-color', FAIL);
   await expect(field).toHaveAccessibleDescription(
     'Versuche muss eine Zahl sein.',
   );

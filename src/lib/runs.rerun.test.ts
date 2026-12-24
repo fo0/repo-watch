@@ -67,6 +67,6 @@ describe('re-runs', () => {
   it('read their creation while an older cache names no start', () => {
     const old = rerun();
     delete old.startedAt;
-    expect(duration(old)).toBe('4324:00 min');
+    expect(duration(old)).toBe('72 h');
   });
 });

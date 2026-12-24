@@ -39,6 +39,7 @@ const CHECKS: Scope = [KIT, 102, 'Checks'];
 const RELEASE: Scope = [KIT, 103, 'Release'];
 const NIGHTLY: Scope = [KIT, 104, 'Nightly'];
 const ARCHIVE: Scope = [KIT, 105, 'Archive sync'];
+const LONG: Scope = [KIT, 106, 'Weekly Windows x64 release build with symbols'];
 const PREVIEW: Scope = [SITE, 301, 'Preview site'];
 const DOCS: Scope = [SITE, 302, 'Docs'];
 
@@ -76,7 +77,11 @@ const pin = ([repoId, workflowId, label]: Scope) => ({
 async function openPanel(
   page: Page,
   runs: object[],
-  { width = 480, kit = 'launch-kit-demo' } = {},
+  {
+    width = 480,
+    kit = 'launch-kit-demo',
+    pins = [DOCS, NIGHTLY, ARCHIVE, BUILD],
+  } = {},
 ) {
   await page.setViewportSize({ width, height: 760 });
   await page.clock.setFixedTime(NOW);
@@ -98,11 +103,11 @@ async function openPanel(
         : { ...repo, permission: 'write' },
     ),
     workflows: [
-      ...[BUILD, CHECKS, RELEASE, NIGHTLY, PREVIEW, DOCS].map(workflow),
+      ...[BUILD, CHECKS, RELEASE, NIGHTLY, LONG, PREVIEW, DOCS].map(workflow),
       // Known from the core's lookup alone.
       { ...workflow(ARCHIVE), lastRunAt: ago(3 * 24 * 60) },
     ],
-    pins: [DOCS, NIGHTLY, ARCHIVE, BUILD].map(pin),
+    pins: pins.map(pin),
     runs,
   };
   await installTauriMock(
@@ -119,7 +124,7 @@ async function openPanel(
   await page.addStyleTag({
     content: ":root { font-family: Inter, 'Liberation Sans', sans-serif; }",
   });
-  await expect(page.locator('.pin-row')).toHaveCount(4);
+  await expect(page.locator('.pin-row')).toHaveCount(pins.length);
 }
 
 const live = (page: Page, id: number) =>
@@ -327,14 +332,22 @@ for (const width of [480, 360])
       const dot = row.locator('.tone-dot');
       await expect(dot).toHaveAttribute('data-tone', tone);
       await expect(dot).toHaveText('');
-      const [mark, time] = [
+      const [name, mark, time] = [
+        await box(row.locator('.pin-label')),
         await box(dot),
         await box(row.locator('.pin-last')),
       ];
+      // Directly after the name's room, on its line.
+      const middle = mark.y + mark.height / 2;
+      expect(mark.x).toBeGreaterThan(name.x + name.width);
+      expect(mark.x - name.x - name.width).toBeLessThanOrEqual(8);
+      expect(middle).toBeCloseTo(name.y + name.height / 2, 0);
+      // At 360px there is no room for the time beside the whole name.
+      if (width === 360) continue;
       // Directly before the time, on its line.
       expect(time.x - mark.x - mark.width).toBeLessThanOrEqual(8);
       expect(time.x).toBeGreaterThan(mark.x + mark.width);
-      expect(mark.y + mark.height / 2).toBeCloseTo(time.y + time.height / 2, 0);
+      expect(middle).toBeCloseTo(time.y + time.height / 2, 0);
     }
     // No held run, or one that runs right now: no dot.
     for (const label of ['Archive sync', 'Desktop build'])
@@ -367,6 +380,43 @@ for (const width of [480, 360])
       .locator('.action-copy small')
       .evaluateAll((items) => items.map((item) => item.clientHeight));
     expect(Math.max(...lines)).toBeLessThanOrEqual(20);
+  });
+
+for (const width of [360, 480])
+  test(`two favorites of one repository stay apart at ${width}px: the time shows only beside a whole name`, async ({
+    page,
+  }) => {
+    await openPanel(
+      page,
+      [
+        run(8001, NIGHTLY, 125, 5, { conclusion: 'failure' }),
+        run(8003, LONG, 65, 3),
+      ],
+      { width, kit: 'kit-demo', pins: [NIGHTLY, LONG] },
+    );
+    const measure = (label: string) =>
+      pinRow(page, label).evaluate((row) => {
+        const rect = (selector: string) =>
+          row.querySelector(selector)!.getBoundingClientRect();
+        const name = row.querySelector('.pin-label')!;
+        const [rest, dot] = [rect('.pin-rest'), rect('.tone-dot')];
+        return {
+          height: row.getBoundingClientRect().height,
+          cut: name.scrollWidth > name.clientWidth,
+          name: rect('.pin-label').width,
+          time: rect('.pin-last').top < rest.bottom,
+          dotGap: Math.round(dot.left - rect('.pin-label').right),
+          dotWhole: dot.right <= rest.right + 0.5 && dot.bottom <= rest.bottom,
+        };
+      });
+    const short = await measure('Nightly');
+    const long = await measure(LONG[2]);
+    expect(short).toMatchObject({ cut: false, time: true, dotWhole: true });
+    // The long name takes the room of its time before it shortens.
+    expect(long).toMatchObject({ cut: true, time: false, dotWhole: true });
+    expect(long.name).toBeGreaterThan(short.name);
+    expect(long.dotGap).toBe(short.dotGap);
+    expect(long.height).toBe(short.height);
   });
 
 test('without room for the time the dot stays and the repository keeps its width', async ({

@@ -26,6 +26,7 @@ import {
   repoLabel,
   runDuration,
   runMoment,
+  runningTime,
 } from './format';
 import type { Account, Repo, Run } from './types';
 
@@ -292,6 +293,21 @@ describe('relative run times', () => {
     // A snapshot newer than the last tick never makes the duration shrink.
     const ahead = run({ updatedAt: at(17, 12, 2) });
     expect(runDuration(ahead, Date.now(), true)).toBe('5 min');
+  });
+  it.each([
+    [59, '59 min'],
+    [60, '1:00 h'],
+    [125, '2:05 h'],
+    [23 * 60 + 59, '23:59 h'],
+    [24 * 60, '24 h'],
+    [25 * 60 + 20, '25 h'],
+  ])('reads %i minutes as %s', (minutes, label) => {
+    // Seconds are cut here too.
+    expect(runningTime(minutes * 60_000 + 59_000)).toBe(label);
+    const open = run({
+      createdAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+    });
+    expect(runDuration(open, Date.now(), true)).toBe(label);
   });
   it('keeps m:ss for completed runs', () => {
     const done = run({

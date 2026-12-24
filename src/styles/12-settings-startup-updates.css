@@ -183,8 +183,9 @@
   font-size: var(--font-size-meta);
   color: var(--text-3);
 }
+/* Wide enough for six digits: a value out of range is read whole. */
 .refresh-custom input {
-  width: 52px;
+  width: 66px;
   height: 30px;
   padding: 4px 8px;
   border-radius: 6px;
@@ -207,6 +208,9 @@
 .refresh-custom input[aria-invalid='true'] {
   border-color: var(--fail-line);
 }
+.refresh-custom input:where([aria-invalid='true']):focus-visible {
+  outline-color: var(--fail);
+}
 .refresh-error {
   font-size: var(--font-size-meta);
   color: var(--fail);
@@ -225,13 +229,21 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+  min-width: 0;
+}
+.owner-row .secondary-button {
+  min-width: 0;
+  max-width: 100%;
+}
+.owner-account,
+.owner-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .owner-account {
   min-width: 0;
   max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   font-size: var(--font-size-meta);
   color: var(--text-2);
 }

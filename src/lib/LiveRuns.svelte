@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
   import { minuteClock } from './clock';
-  import { runDuration, runElapsed, wholeMinutes } from './format';
+  import { runDuration, runElapsed, runningTime } from './format';
   import { m } from './i18n/index.svelte';
   import { runLabel, runTone, shortRepo, statusLabel, TONE_ICON } from './runs';
   import type { Run } from './types';
@@ -60,7 +60,7 @@
       <button
         class="live-run"
         data-focus-key={`run:${run.repoId}:${run.id}`}
-        aria-label={`${runLabel(run, repo)} · ${stopping ? text.pending : statusLabel(run)} · ${elapsed}${usually ? ` · ${m().runs.usual.spoken(wholeMinutes(usually))}` : ''}`}
+        aria-label={`${runLabel(run, repo)} · ${stopping ? text.pending : statusLabel(run)} · ${elapsed}${usually ? ` · ${m().runs.usual.spoken(runningTime(usually))}` : ''}`}
         title={m().common.showInHistory}
         onclick={() => onShow(run.id)}
       >
@@ -86,7 +86,7 @@
         <span
           class="live-elapsed"
           title={usually
-            ? m().runs.usual.title(wholeMinutes(usually))
+            ? m().runs.usual.title(runningTime(usually))
             : undefined}
         >
           {elapsed}

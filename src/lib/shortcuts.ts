@@ -102,7 +102,9 @@ export function isTypingTarget(target: EventTarget | null) {
 
 /**
  * A character typed outside any text field, which starts the search. Space
- * presses the focused button or scrolls; Alt and AltGr stay with the layout.
+ * presses the focused button or scrolls; Ctrl and Alt combinations are
+ * commands. Chromium on Windows reports a character typed with AltGr, e.g.
+ * „@“, without either flag, so it starts the search like any other.
  */
 function typesCharacter(event: KeyboardEvent) {
   return (

@@ -288,6 +288,9 @@ describe('createShortcuts', () => {
     it('starts with any printable character, also with Shift and held', () => {
       for (const key of ['a', 'ä', 'ß', 'к', '1', ',', '-', '#'])
         expect(typed(event(key)), key).toBe(1);
+      // Typed with AltGr: Chromium on Windows reports no modifier for them.
+      for (const key of ['@', '€', '\\', '{'])
+        expect(typed(event(key)), key).toBe(1);
       expect(typed(event('A', { shiftKey: true }))).toBe(1);
       expect(typed(event('?', { shiftKey: true }))).toBe(1);
       expect(typed(event('a', { repeat: true }))).toBe(1);
@@ -300,7 +303,7 @@ describe('createShortcuts', () => {
       for (const key of ['Shift', 'Dead', 'Process', 'Unidentified'])
         expect(typed(event(key)), key).toBe(0);
     });
-    it('leaves modifier combinations alone, AltGr included', () => {
+    it('leaves Ctrl, Alt and Meta combinations alone', () => {
       for (const extra of [
         { ctrlKey: true },
         { metaKey: true },

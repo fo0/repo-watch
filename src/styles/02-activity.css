@@ -260,6 +260,24 @@
   font-size: var(--font-size-meta);
 }
 
+/* Below the default width „Wirklich abbrechen?“ needs the room: „Link
+   kopieren“ is an icon. */
+@media (max-width: 470px) {
+  .run-links {
+    gap: 6px;
+  }
+  .run-links .secondary-button.compact {
+    padding-inline: 7px;
+  }
+  .run-links .run-copy.compact {
+    width: 32px;
+    padding: 0;
+  }
+  .run-copy > span {
+    display: none;
+  }
+}
+
 /* The 360 px minimum: a smaller tile and tighter gaps leave the text room. */
 @media (max-width: 400px) {
   .run-button {
@@ -285,19 +303,6 @@
   }
   .run-details {
     padding: 0 10px 12px 46px;
-  }
-  .run-links {
-    gap: 6px;
-  }
-  .run-links .secondary-button.compact {
-    padding-inline: 7px;
-  }
-  .run-links .run-copy.compact {
-    width: 32px;
-    padding: 0;
-  }
-  .run-copy > span {
-    display: none;
   }
 }
 

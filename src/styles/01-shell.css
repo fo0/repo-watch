@@ -23,7 +23,8 @@
   position: relative;
 }
 
-/* App bar: brand, account menu, refresh and settings in one row. */
+/* App bar: brand, account menu, refresh and settings in one row; a long
+   account name shortens, never the brand. */
 .app-bar {
   display: flex;
   align-items: center;
@@ -36,9 +37,9 @@
 .brand {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 9px;
   margin-right: auto;
-  min-width: 0;
   font-size: 15px;
   font-weight: 680;
   letter-spacing: -0.01em;
@@ -50,7 +51,6 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 0;
   margin: -4px -6px;
   padding: 4px 6px;
   border: 0;
