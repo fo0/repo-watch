@@ -98,7 +98,8 @@
   .connection-copy {
     gap: 4px;
   }
-  .content {
+  .content,
+  .notice-dock {
     padding-inline: 2px;
   }
   .connection-card {

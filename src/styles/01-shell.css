@@ -320,7 +320,7 @@
 }
 .content {
   /* Beside the reserved scrollbar gutters (18-overview.css). */
-  padding: 16px 8px 15px;
+  padding: 16px 8px calc(15px + var(--dock-room, 0px));
   overflow: auto;
   flex: 1;
   min-height: 0;

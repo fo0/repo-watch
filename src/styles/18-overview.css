@@ -243,15 +243,16 @@
 }
 /* A maximized section: the header keeps the content's inset, so its
    minimize button sits exactly where the section's maximize button sits.
-   Both reserve the same thin scrollbar's gutter on both sides, so the margins
-   are even and a scrollbar in the body never moves anything. */
+   Both, and the notices below, reserve the same thin scrollbar's gutter on
+   both sides, so the margins are even and a scrollbar never moves anything. */
 .page-header.maximized {
   padding: 4px 8px;
   overflow: hidden;
   scrollbar-width: thin;
 }
 .page-header.maximized,
-.content {
+.content,
+.notice-dock {
   scrollbar-gutter: stable both-edges;
 }
 .page-header.maximized > .section-header {

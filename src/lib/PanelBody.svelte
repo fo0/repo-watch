@@ -38,7 +38,7 @@
     onClearQuery: () => void;
     /** Opens the missing step: connect or account. */
     onNextStep: () => void;
-    /** Search and notices: one instance above every page, never remounted. */
+    /** The search field: one instance above every page, never remounted. */
     top: Snippet;
   } = $props();
 

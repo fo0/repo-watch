@@ -202,20 +202,22 @@
           page={view.page}
           bind:query={view.query}
         />
-        <StatusBanners
-          update={updater.info}
-          {demo}
-          {snapshot}
-          error={panel.error}
-          notices={panel.notices.items}
-          showsAccount={panel.showsAccount}
-          paused={modals.kind !== null}
-          onShowUpdate={() => openSettings('updates')}
-          onShowRun={modals.showRun}
-          onDismissNotice={(id) => panel.notices.dismiss(id)}
-        />
       {/snippet}
     </PanelBody>
+
+    <StatusBanners
+      page={view.page}
+      update={updater.info}
+      {demo}
+      {snapshot}
+      error={panel.error}
+      notices={panel.notices.items}
+      showsAccount={panel.showsAccount}
+      paused={modals.kind !== null}
+      onShowUpdate={() => openSettings('updates')}
+      onShowRun={modals.showRun}
+      onDismissNotice={(id) => panel.notices.dismiss(id)}
+    />
 
     <AppFooter
       stale={!!health?.stale}

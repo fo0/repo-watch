@@ -36,9 +36,11 @@ export function neighbourNotice(node: HTMLElement) {
 /**
  * Where focus goes when the notice holding it closes: the neighbour found
  * while it was still listed, if it is still there, else the page's landing.
+ * The search field scrolls with the list: focus alone never pulls the list up.
  */
 export function focusAfterNotice(neighbour: HTMLElement | null) {
-  (neighbour?.isConnected ? neighbour : landing())?.focus();
+  if (neighbour?.isConnected) neighbour.focus();
+  else landing()?.focus({ preventScroll: true });
 }
 
 /** For a notice's buttons: a held key that closed another one leaves this alone. */
