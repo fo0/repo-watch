@@ -66,13 +66,13 @@ async function openPanel(
     { arg: { fixture }, state: { runs, patch, permission } },
   );
   await page.goto('/');
-  await expect(row(page)).toBeVisible();
+  await expect(row(page).first()).toBeVisible();
   // Past the guard of whatever the first snapshots brought.
   await page.clock.runFor(GUARD);
   return {
     /** What a refresh does, at any moment: the panel takes these runs. */
-    async refresh(runs: object[]) {
-      await mock.configure({ runs });
+    async refresh(runs: object[], patch?: object) {
+      await mock.configure({ runs, ...(patch && { patch }) });
       await pushSnapshot(page);
     },
   };
@@ -155,7 +155,8 @@ test('a double-click, a slow one and a held Enter only arm the stop', async ({
   await expectArmed(page, 9001);
   // Windows can be set to a double-click time above the 500 ms.
   await page.clock.runFor(800);
-  await button(page).dispatchEvent('click', { detail: 2 });
+  await page.mouse.down({ clickCount: 2 });
+  await page.mouse.up({ clickCount: 2 });
   await expectArmed(page, 9001);
   await page.clock.runFor(4000);
   await expectStop(page, 9001);
@@ -286,6 +287,83 @@ test('an Enter held from the stop on never starts when the run ends under it', a
   await page.keyboard.up('Enter');
   expect(await starts(page)).toBe(0);
   await expect(button(page)).toBeFocused();
+});
+
+test.describe('by touch', () => {
+  test.use({ hasTouch: true });
+
+  const pin = (id: string, ref: string) => ({
+    ...fixture.pins[0]!,
+    id,
+    label: id,
+    ref,
+  });
+  const PINS = [pin('A', 'release'), pin('B', 'develop'), pin('C', 'main')];
+  const refs = async (page: Page) =>
+    (await readCalls(page, 'dispatch_workflow')).map(
+      ({ args }) => (args as { request: { ref: string } }).request.ref,
+    );
+
+  test('a tap starts the favorite it began on', async ({ page }) => {
+    await openPanel(page, [], { patch: { pins: PINS } });
+    await button(page).nth(1).tap();
+    await expect.poll(() => refs(page)).toEqual(['develop']);
+  });
+
+  test('a finger that went down on one favorite never starts the one that moves under it', async ({
+    page,
+  }) => {
+    const panel = await openPanel(page, [], { patch: { pins: PINS } });
+    // One that let go of C earlier without a click leaves nothing behind.
+    await button(page).nth(2).dispatchEvent('pointerdown', { pointerId: 1 });
+    const clicked = page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          addEventListener(
+            'click',
+            ({ target }) =>
+              resolve((target as Element).closest('button')?.ariaLabel),
+            { capture: true, once: true },
+          ),
+        ),
+    );
+    const { x, y, width, height } = (await button(page).nth(1).boundingBox())!;
+    const input = await page.context().newCDPSession(page);
+    await input.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x: x + width / 2, y: y + height / 2 }],
+    });
+    await panel.refresh([], { pins: PINS.slice(1) });
+    await expect(row(page)).toHaveCount(2);
+    await input.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    });
+    // The browser hands the click to the button that is there now.
+    expect(await clicked).toBe('launch-kit-demo · C jetzt starten');
+    expect(await refs(page)).toEqual([]);
+  });
+});
+
+test('a press that was let go elsewhere swallows no click of assistive technology', async ({
+  page,
+}) => {
+  const panel = await openPanel(page, []);
+  await button(page).hover();
+  await page.mouse.down();
+  await page.mouse.move(5, 5);
+  await page.mouse.up();
+  await button(page).focus();
+  await page.keyboard.down('Space');
+  await row(page).locator('.pin-heart').focus();
+  await page.keyboard.up('Space');
+  await panel.refresh([run(9001)]);
+  await expectStop(page, 9001);
+  await page.clock.runFor(GUARD);
+  // Comes without a pointer or a key.
+  await button(page).evaluate((node) => (node as HTMLElement).click());
+  await expectArmed(page, 9001);
+  expect(await starts(page)).toBe(0);
 });
 
 test('a newer run in place of the armed one disarms; the confirming press cancels neither', async ({

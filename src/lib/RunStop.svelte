@@ -48,8 +48,9 @@
   let known: string | null = null;
   /** `performance.now()` of the last change; a wall-clock jump never ends it. */
   let changedAt = -Infinity;
-  /** What the button meant when the current press began; '' in the guard. */
-  let began: string | undefined;
+  /** What the button meant when a pointer or a key went down on it. */
+  let pointed: { id: number; meaning: string } | undefined;
+  let keyed: string | undefined;
   $effect.pre(() => {
     if (meaning === known) return;
     // A button that was not there has no other meaning to be mistaken for.
@@ -59,13 +60,19 @@
   });
   const settled = () =>
     meaning === known && performance.now() - changedAt >= GUARD_MS;
-  const begin = () => (began = (settled() && meaning) || '');
+  /** '' in the guard: that press counts for nothing. */
+  const meant = () => (settled() && meaning) || '';
 
   function press(event: MouseEvent) {
-    // Assistive technology clicks without a pointer or a key before.
-    const meant = began ?? meaning;
-    began = undefined;
-    if (!settled() || meant !== meaning) return;
+    // The click of a finger that went down on another row's button lands here
+    // when the rows moved meanwhile: a pointer's click (`detail` above 0) needs
+    // its own beginning. Assistive technology clicks without any.
+    const { pointerId } = event as PointerEvent;
+    const began = !event.detail
+      ? (keyed ?? meaning)
+      : pointed?.id === pointerId && pointed.meaning;
+    pointed = keyed = undefined;
+    if (!settled() || began !== meaning) return;
     if (!stop) {
       // The second click of a double-click never starts again.
       if (event.detail <= 1 && !start?.off) start?.act();
@@ -76,7 +83,8 @@
   }
   function keydown(event: KeyboardEvent) {
     ignoreHeld(event);
-    if (!event.repeat && (event.key === 'Enter' || event.key === ' ')) begin();
+    if (!event.repeat && (event.key === 'Enter' || event.key === ' '))
+      keyed = meant();
     if (stop) confirm.keydown(event, stop.id);
   }
 </script>
@@ -105,8 +113,12 @@
             ? text.confirmTitle
             : text.run}
       onclick={press}
-      onpointerdown={begin}
-      onblur={confirm.disarm}
+      onpointerdown={({ pointerId: id }) =>
+        (pointed = { id, meaning: meant() })}
+      onblur={() => {
+        keyed = undefined;
+        confirm.disarm();
+      }}
       onkeydown={keydown}
     >
       {#if !stop}<Icon name="play" size={12} />{:else if stopping}<Icon
