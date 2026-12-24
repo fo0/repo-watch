@@ -33,16 +33,15 @@
   const stamp = $derived(
     updatedAt !== undefined ? text.stamp(clockTime(updatedAt)) : '',
   );
+  /** Named after its text; the dot takes its colour from the same state. */
   const status = $derived(
-    connectivity === 'offline'
-      ? text.offline
-      : connectivity === 'forbidden'
-        ? text.forbidden
-        : !demo && accountCount
-          ? text.connected
-          : demoAccountConnected
-            ? text.demoSimulated
-            : text.disconnected,
+    connectivity === 'offline' || connectivity === 'forbidden'
+      ? connectivity
+      : !demo && accountCount
+        ? 'connected'
+        : demoAccountConnected
+          ? 'demoSimulated'
+          : 'disconnected',
   );
 </script>
 
@@ -55,15 +54,16 @@
   >
     <span
       class="connection-dot"
-      class:offline={connectivity === 'offline'}
-      class:forbidden={connectivity === 'forbidden'}
+      class:offline={status === 'offline'}
+      class:forbidden={status === 'forbidden'}
+      class:disconnected={status === 'disconnected'}
     ></span>
     <span class="connection-copy">
       <span class="demo-tag">{demo ? 'Demo' : 'GitHub'}</span><span
         aria-hidden="true"
       >
         ·
-      </span><span>{status}</span>
+      </span><span>{text[status]}</span>
     </span>
   </div>
   {#if stale}<span class="footer-stale">

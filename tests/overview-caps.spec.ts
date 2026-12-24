@@ -173,6 +173,59 @@ test.describe('capped overview', () => {
     await expect(chip.locator('b')).toHaveText('30');
   });
 
+  for (const width of [480, 360]) {
+    test(`a running row shows its 11-digit run number whole or not at all at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 760 });
+      await mock.configure({
+        runs: snapshot.runs.slice(0, 3).map((run, index) => ({
+          ...run,
+          id: 17234567890 + index,
+          name: [
+            'CI',
+            'Release and publish',
+            'Nightly Windows x64 release build with symbols',
+          ][index],
+        })),
+      });
+      await page.keyboard.press('F5');
+      await expect(section(page, 'runs')).toContainText('#17234567890');
+      const rows = await section(page, 'runs')
+        .locator('.live-title')
+        .evaluateAll((titles) =>
+          titles.map((title) => {
+            const part = (selector: string) => title.querySelector(selector)!;
+            const clipped = (element: Element) =>
+              element.scrollWidth > element.clientWidth;
+            const line = part('.live-workflow').getBoundingClientRect();
+            const number = part('.live-number').getBoundingClientRect();
+            return {
+              repoCut: clipped(part('strong')),
+              nameCut: clipped(part('.live-name')),
+              nameWidth: part('.live-name').getBoundingClientRect().width,
+              number:
+                number.top >= line.bottom
+                  ? 'gone'
+                  : number.right <= line.right + 0.5
+                    ? 'whole'
+                    : 'cut',
+            };
+          }),
+        );
+      expect(rows).toHaveLength(3);
+      for (const row of rows) {
+        expect(row.repoCut).toBe(false);
+        expect(row.nameWidth).toBeGreaterThan(15);
+        expect(row.number).not.toBe('cut');
+        // The number gives way before the workflow name shortens.
+        if (row.nameCut) expect(row.number).toBe('gone');
+      }
+      expect(rows[2]!.nameCut).toBe(true);
+      if (width === 480) expect(rows[0]!.number).toBe('whole');
+    });
+  }
+
   test('a search lifts the caps', async ({ page }) => {
     await page.getByLabel('Übersicht durchsuchen').fill('cap');
     await expect(section(page, 'runs').getByRole('listitem')).toHaveCount(5);

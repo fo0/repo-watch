@@ -15,7 +15,7 @@
   import Icon from './Icon.svelte';
   import LiveRuns from './LiveRuns.svelte';
   import RepositoryList from './RepositoryList.svelte';
-  import SectionHeader from './SectionHeader.svelte';
+  import SectionHeader, { SECTION_ICONS } from './SectionHeader.svelte';
   import { holdFocus, landing } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
@@ -119,6 +119,7 @@
         id="section-runs"
         title={m().shell.sections.runs}
         count={live.length}
+        icon={SECTION_ICONS.runs}
         live={live.length > 0}
         onMaximize={() => void view.open('runs')}
       />
@@ -145,7 +146,7 @@
         id="section-favorites"
         title={m().shell.pages.favorites}
         count={pins.length}
-        icon="heart"
+        icon={SECTION_ICONS.favorites}
         onMaximize={() => void view.open('favorites')}
       />
       {#if pins.length}<FavoriteTiles
@@ -175,6 +176,7 @@
         id="section-repos"
         title={m().shell.pages.repos}
         count={groups.length}
+        icon={SECTION_ICONS.repos}
         onMaximize={() => void view.open('repos')}
       />
       {#if groups.length}<RepositoryList

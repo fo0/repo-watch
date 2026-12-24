@@ -77,11 +77,10 @@ test.describe('demo', () => {
     );
     expect(shown).not.toContain('cut');
     expect(shown).toContain('whole');
-    // No run known: nothing is added.
+    // Nothing to start and no run known: no status, no time.
     const api = card(page, 'example-org/api-gateway-demo');
-    await expect(api.locator('.repository-status')).toHaveText(
-      'Noch keine Runs',
-    );
+    await expect(api.locator('.repository-none')).toHaveText('Keine Workflows');
+    await expect(api.locator('.repository-status')).toHaveCount(0);
     await expect(api.locator('time')).toHaveCount(0);
     await expectOneLine(page.locator('.repository-meta'), 17);
   });

@@ -29,11 +29,11 @@
             class="hidden-name"
             title={`${entry.owner}/${entry.name} · ${login(entry.accountId)}`}
           >
-            <span class="repository-owner">{entry.owner}</span><span
-              class="repository-slash"
+            <span class="repository-owner">{entry.owner}/</span><span
+              class="repository-short"
             >
-              /
-            </span><span class="repository-short">{entry.name}</span>
+              {entry.name}
+            </span>
           </span><button
             type="button"
             class="secondary-button compact"

@@ -60,6 +60,8 @@ export const repos = {
     workflows: (count: number) =>
       count === 1 ? '1 Workflow' : `${count} Workflows`,
     noRunsYet: 'Noch keine Runs',
+    /** The whole status of a repository with nothing to start and no run. */
+    noWorkflows: 'Keine Workflows',
     /** A listed repository whose workflows and runs were never read. */
     loading: 'Wird geladen …',
     readOnly: 'Nur Lesen',

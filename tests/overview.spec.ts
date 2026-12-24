@@ -8,6 +8,7 @@ import {
   expectPage,
   maximizeButton,
   openPage,
+  scenario,
 } from './support/demo';
 
 type SectionName = keyof typeof SECTION_TITLES;
@@ -302,6 +303,49 @@ test.describe('demo overview', () => {
     );
     await menuOf(page, 'demo-dev/launch-kit-demo').click();
     await expect(page.getByRole('menuitem', { name: /Tray/ })).toHaveCount(0);
+  });
+
+  for (const width of [480, 360]) {
+    test(`the panel body has even margins on every page at ${width}px`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width, height: 560 });
+      for (const name of ['overview', ...SECTIONS] as const) {
+        await openPage(page, name);
+        // The search field spans the body, whether or not it scrolls.
+        const field = (await page.locator('.search-field').boundingBox())!;
+        expect(field.x, name).toBeCloseTo(width - field.x - field.width, 0);
+        expect(field.x, name).toBeGreaterThanOrEqual(8);
+      }
+    });
+  }
+
+  test('section titles start at the same place, with the live dot too', async ({
+    page,
+  }) => {
+    const starts = await page
+      .locator('.section-header h2')
+      .evaluateAll((titles) =>
+        titles.map((title) => {
+          const text = document.createRange();
+          text.selectNodeContents(title.lastChild!);
+          return text.getBoundingClientRect().left;
+        }),
+      );
+    expect(starts).toHaveLength(3);
+    expect(new Set(starts).size).toBe(1);
+  });
+
+  test('the status dot is neutral while nothing is connected', async ({
+    page,
+  }) => {
+    const connection = page.getByRole('status', { name: 'Verbindungsstatus' });
+    await expect(connection).toContainText('Nicht verbunden');
+    const dot = connection.locator('.connection-dot');
+    await expect(dot).toHaveCSS('background-color', 'rgb(141, 141, 153)');
+    await scenario(page, 'offline');
+    await expect(connection).toContainText('Offline');
+    await expect(dot).toHaveCSS('background-color', 'rgb(251, 191, 36)');
   });
 });
 

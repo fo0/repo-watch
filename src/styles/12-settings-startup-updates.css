@@ -363,14 +363,13 @@
   white-space: nowrap;
   font-size: var(--font-size-meta);
 }
-/* Owner, slash and name as in `.repository-name` (11-repository-browser.css). */
+/* `owner/` and name as in `.repository-name` (11-repository-browser.css). */
 .hidden-name > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
 /* The name here is not bold, so the dimmed owner keeps the row's weight. */
-.hidden-name .repository-owner,
-.hidden-name .repository-slash {
+.hidden-name .repository-owner {
   font-weight: inherit;
 }
 .hidden-row.staged .hidden-name {

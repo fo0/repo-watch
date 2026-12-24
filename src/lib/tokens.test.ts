@@ -162,6 +162,16 @@ describe.each(Object.entries(THEMES))('%s theme contrast', (_, theme) => {
     },
   );
 
+  it('--text-2 reaches 4.5:1 on a --tag, on the row and the hovered row', () => {
+    for (const surface of ['--raised', '--hover']) {
+      const ratio = contrast(
+        paint(theme, '--text-2'),
+        paint(theme, surface, '--tag'),
+      );
+      expect(ratio, `over ${surface}`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
   it.each(TINTED)('%s reaches 4.5:1 on %s', (fg, tint) => {
     for (const surface of ['--surface', '--raised']) {
       const ratio = contrast(paint(theme, fg), paint(theme, surface, tint));

@@ -58,13 +58,15 @@
 .section-maximize {
   color: var(--text-3);
 }
+/* Dot and halo fill the 13 px slot of a section's icon. */
 .live-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   flex-shrink: 0;
+  margin-inline: 3px;
   border-radius: 50%;
   background: var(--run);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--run) 22%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--run) 22%, transparent);
 }
 
 /* „Workflow starten …“: a soft accent pill. */
@@ -145,25 +147,40 @@
   outline-offset: -2px;
 }
 .live-title {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
   flex: 1;
+  min-width: 0;
+  font-size: 13.5px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+/* The repository leads in bold and shortens only when it alone is too long;
+   workflow and run number share the room it leaves, smaller and dimmed. */
+.live-title strong,
+.live-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13.5px;
 }
-/* The repository leads in bold; workflow and run number follow, smaller and
-   dimmed, and are cut first when the line runs short. */
 .live-title strong {
   font-weight: 620;
 }
+/* A cut number would read like another one: it drops out whole, onto a
+   clipped second line, before the workflow name shortens. */
 .live-workflow {
-  margin-left: 4px;
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  column-gap: 4px;
+  min-width: 0;
+  height: 18px;
+  overflow: hidden;
   color: var(--text-2);
   font-size: var(--font-size-meta);
 }
 .live-number {
-  margin-left: 4px;
   color: var(--text-3);
   font-variant-numeric: tabular-nums;
 }
@@ -192,7 +209,8 @@
   justify-content: center;
   min-width: 28px;
   height: 28px;
-  margin-right: 8px;
+  /* In line with the section's maximize button and a favorite's start. */
+  margin-right: 3px;
   padding: 0 6px;
   border: 1px solid transparent;
   border-radius: 7px;
@@ -201,6 +219,14 @@
   font-size: 12px;
   font-weight: 650;
   white-space: nowrap;
+}
+/* Filled: an outlined square would read like an empty checkbox. The glyph is
+   11 of its 24 units wide, so its transparent rim must not widen the button. */
+.live-stop {
+  flex-shrink: 0;
+  margin: -3px;
+  fill: currentColor;
+  stroke: none;
 }
 .live-cancel:hover,
 .live-cancel.armed {
@@ -224,6 +250,17 @@
     animation: spin 1.6s linear infinite;
   }
 }
+/* The 360 px minimum: tighter spacing and a chip without its icon leave the
+   workflow name room next to the repository. */
+@media (max-width: 400px) {
+  .live-run {
+    gap: 8px;
+    padding-inline: 10px 4px;
+  }
+  .live-run .branch-chip > svg {
+    display: none;
+  }
+}
 
 /* Header of a maximized section: it sits above the scrolling body, so the
    minimize button stays in reach on long lists. */
@@ -234,7 +271,6 @@
   flex-shrink: 0;
   min-height: 48px;
   padding: 4px 12px 4px 10px;
-  border-top: 1px solid var(--border);
   border-bottom: 1px solid var(--border);
 }
 .page-title:focus {
@@ -247,16 +283,16 @@
 }
 /* A maximized section: the header keeps the content's inset, so its
    minimize button sits exactly where the section's maximize button sits.
-   Both reserve the same thin scrollbar's gutter, so a scrollbar in the
-   body never moves one of them. */
+   Both reserve the same thin scrollbar's gutter on both sides, so the margins
+   are even and a scrollbar in the body never moves anything. */
 .page-header.maximized {
-  padding: 4px 18px;
+  padding: 4px 8px;
   overflow: hidden;
   scrollbar-width: thin;
 }
 .page-header.maximized,
 .content {
-  scrollbar-gutter: stable;
+  scrollbar-gutter: stable both-edges;
 }
 .page-header.maximized > .section-header {
   flex: 1;
@@ -265,7 +301,7 @@
 }
 @media (max-width: 370px) {
   .page-header.maximized {
-    padding-inline: 11px;
+    padding-inline: 2px;
   }
 }
 .page-body > .pin-rows,

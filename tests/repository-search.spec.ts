@@ -65,6 +65,7 @@ test.describe('demo', () => {
     await expect(heart).toBeEnabled();
     // Loaded, it reads like every other row.
     await expect(sandbox.locator('.run-strip')).toHaveCount(1);
+    await expect(sandbox.locator('.repository-none')).toHaveCount(0);
     await expect(sandbox.locator('.repository-count')).toHaveText('1 Workflow');
     await expect(sandbox.locator('.repository-status')).toHaveText(
       'Noch keine Runs',
@@ -105,10 +106,14 @@ test.describe('demo', () => {
     await expect(names).toHaveCount(14);
     await expect(names.nth(12)).toHaveText('example-org/legacy-portal-demo');
     await expect(names.nth(13)).toHaveText('team-demo/sandbox-demo');
-    // A read-only repository loads like any other.
+    // A read-only repository loads like any other; without workflows there is
+    // nothing its „Nur Lesen“ would keep from starting.
     const legacy = card(page, 'example-org/legacy-portal-demo');
     await legacy.locator('.repository-toggle').click();
-    await expect(legacy.locator('.repository-tag')).toHaveText('Nur Lesen');
+    await expect(legacy.locator('.repository-none')).toHaveText(
+      'Keine Workflows',
+    );
+    await expect(legacy.locator('.repository-tag')).toHaveCount(0);
     await expect(legacy.getByText('Keine passenden Workflows.')).toBeVisible();
     // Another account never reaches them.
     await chooseAccount(page, 'demo-dev');

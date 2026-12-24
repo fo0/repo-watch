@@ -115,6 +115,9 @@
         group.workflows.length > 0 ||
         !!group.latest)}
     {@const nothingYet = !read && !group.latest}
+    <!-- Nothing to start and nothing ran: the row says only that. -->
+    {@const quiet =
+      group.loaded && read && !group.workflows.length && !group.latest}
     <section
       class="repository-card"
       class:open
@@ -127,6 +130,7 @@
       <div class="repository-head">
         <button
           class="repository-toggle"
+          class:quiet
           aria-expanded={open}
           aria-controls={`actions-${group.repo.id}`}
           onclick={() => (group.loaded || loading ? onToggle(id) : onOpen(id))}
@@ -134,57 +138,59 @@
           <span class="repository-copy">
             <span class="repository-title">
               <strong class="repository-name" title={fullRepo(group.repo)}>
-                <span class="repository-owner">{group.repo.owner}</span><span
-                  class="repository-slash"
+                <span class="repository-owner">{group.repo.owner}/</span><span
+                  class="repository-short"
                 >
-                  /
-                </span><span class="repository-short">{group.repo.name}</span>
+                  {group.repo.name}
+                </span>
               </strong>{#if repoLocked}{@render warning(
                   m().repos.list.repoUncertain,
                 )}{/if}
             </span>
-            <small class="repository-meta">
-              {#if !group.loaded || (nothingYet && group.paused)}{#if group.repo.pushedAt}{@render when(
-                    group.repo.pushedAt,
-                    m().repos.lastPush,
-                    m().repos.pushPrefix,
-                  )}{/if}{#if group.loaded && group.repo.permission === 'denied'}{@render access(
-                    group.repo,
-                  )}{/if}{:else if nothingYet}{m().repos.list
-                  .loading}{:else}<!-- With a last run the count goes to assistive tech only: the
+            {#if !quiet}<small class="repository-meta">
+                {#if !group.loaded || (nothingYet && group.paused)}{#if group.repo.pushedAt}{@render when(
+                      group.repo.pushedAt,
+                      m().repos.lastPush,
+                      m().repos.pushPrefix,
+                    )}{/if}{#if group.loaded && group.repo.permission === 'denied'}{@render access(
+                      group.repo,
+                    )}{/if}{:else if nothingYet}{m().repos.list
+                    .loading}{:else}<!-- With a last run the count goes to assistive tech only: the
                      time is what the row is for, and the expanded card
                      lists the workflows. -->{#if read}<span
-                    class="repository-count"
-                    class:sr-only={!!group.last}
-                  >
-                    {m().repos.list.workflows(group.workflows.length)}
-                  </span>{/if}{#if status}{#if read && !group.last}{@render dot()}{/if}<span
-                    class="repository-status"
-                    data-tone={status.tone}
-                    title={status.tone === 'stuck'
-                      ? m().runs.row.stuckHint
-                      : undefined}
-                  >
-                    <Icon name={TONE_ICON[status.tone]} size={12} /><span>
-                      {status.label}
-                    </span>
-                  </span>{:else if !group.last}{@render dot()}<span
-                    class="repository-status"
-                  >
-                    <span>{m().repos.list.noRunsYet}</span>
-                  </span>{/if}{#if group.repo.permission !== 'write'}{@render access(
-                    group.repo,
-                  )}{/if}{#if group.last}<span class="repository-last">
-                    <span>
-                      {@render dot()}{@render when(
-                        group.last.at,
-                        m().repos.list.lastRun,
-                      )}
-                    </span>
-                  </span>{/if}{/if}
-            </small>
+                      class="repository-count"
+                      class:sr-only={!!group.last}
+                    >
+                      {m().repos.list.workflows(group.workflows.length)}
+                    </span>{/if}{#if status}{#if read && !group.last}{@render dot()}{/if}<span
+                      class="repository-status"
+                      data-tone={status.tone}
+                      title={status.tone === 'stuck'
+                        ? m().runs.row.stuckHint
+                        : undefined}
+                    >
+                      <Icon name={TONE_ICON[status.tone]} size={12} /><span>
+                        {status.label}
+                      </span>
+                    </span>{:else if !group.last}{@render dot()}<span
+                      class="repository-status"
+                    >
+                      <span>{m().repos.list.noRunsYet}</span>
+                    </span>{/if}{#if group.repo.permission !== 'write'}{@render access(
+                      group.repo,
+                    )}{/if}{#if group.last}<span class="repository-last">
+                      <span>
+                        {@render dot()}{@render when(
+                          group.last.at,
+                          m().repos.list.lastRun,
+                        )}
+                      </span>
+                    </span>{/if}{/if}
+              </small>{/if}
           </span>
-          {#if group.loaded && !nothingYet}<RunStrip
+          {#if quiet}<span class="repository-none">
+              {m().repos.list.noWorkflows}
+            </span>{:else if group.loaded && !nothingYet}<RunStrip
               cells={group.recent}
             />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
@@ -282,7 +288,9 @@
                 title={can.reason ?? m().repos.list.startTitle}
                 disabled={!can.canStart}
               >
-                <Icon name="play" size={12} />{m().repos.list.start}
+                <Icon name="play" size={12} /><span class="action-start-label">
+                  {m().repos.list.start}
+                </span>
               </button>
             </div>
           {:else}{#if read || !group.paused}<p class="repository-no-actions">

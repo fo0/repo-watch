@@ -24,6 +24,16 @@
   color: var(--text);
   text-align: left;
 }
+/* Nothing to start and nothing ran: one quiet line, told apart by its name. */
+.repository-toggle.quiet {
+  min-height: 36px;
+}
+.repository-none {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-size: var(--font-size-meta);
+  white-space: nowrap;
+}
 .repository-copy {
   flex: 1;
   min-width: 0;
@@ -50,17 +60,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.repository-owner,
-.repository-slash {
-  color: var(--text-3);
-  font-weight: 450;
-}
 .repository-owner {
   flex: 0 1 auto;
   min-width: 0;
-}
-.repository-slash {
-  flex-shrink: 0;
+  color: var(--text-3);
+  font-weight: 450;
 }
 /* Never shrunk by the owner's share, so it keeps its last letters until
    it alone is too long; then a little of the owner stays visible. */
@@ -124,7 +128,7 @@
 .repository-tag {
   padding: 0 7px;
   border-radius: 99px;
-  background: var(--hover);
+  background: var(--tag);
   color: var(--text-2);
   font-weight: 600;
 }
@@ -149,6 +153,20 @@
   }
   .repository-meta .meta-dot {
     display: none;
+  }
+  /* A quiet row's note is wide: an owner without room drops out whole, onto
+     a line clipped above the name, instead of shortening to „e…“. */
+  .quiet .repository-name {
+    flex-wrap: wrap;
+    align-content: flex-end;
+    height: 19px;
+    overflow: hidden;
+  }
+  .quiet .repository-owner {
+    flex-shrink: 0;
+  }
+  .quiet .repository-short {
+    max-width: 100%;
   }
 }
 .repository-chevron {
@@ -264,6 +282,17 @@
 }
 .action-start:hover:not(:disabled) {
   background: var(--hover);
+}
+/* The 360 px minimum: the icon alone; the name and tooltip say the rest, so
+   branch and reason stay readable. */
+@media (max-width: 400px) {
+  .action-start {
+    width: 32px;
+    padding: 0;
+  }
+  .action-start-label {
+    display: none;
+  }
 }
 .repository-no-actions {
   padding: 15px 3px;

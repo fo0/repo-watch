@@ -67,7 +67,11 @@
           <strong title={repo}>{shortRepo(repo)}</strong><span
             class="live-workflow"
           >
-            · {run.name}<span class="live-number">#{run.id}</span>
+            <span class="live-name">· {run.name}</span><span
+              class="live-number"
+            >
+              #{run.id}
+            </span>
           </span>
         </span>
         <span class="branch-chip">
@@ -100,7 +104,8 @@
               class="cancel-spinner"
             />{:else if confirm.is(run.id)}{text.armed}{:else}<Icon
               name="stop"
-              size={15}
+              size={20}
+              class="live-stop"
             />{/if}
         </button>{/if}
     </li>

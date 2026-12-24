@@ -100,8 +100,7 @@
     gap: 4px;
   }
   .content {
-    padding-left: 11px;
-    padding-right: 11px;
+    padding-inline: 2px;
   }
   .connection-card {
     gap: 6px;

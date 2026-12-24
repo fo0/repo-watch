@@ -258,12 +258,13 @@ for (const width of [360, 480]) {
         repoHeight: box(document.querySelector('.repository-toggle')!).height,
         actionHeight: box(document.querySelector('.repository-action')!).height,
         favorite: box(document.querySelector('.pin-row')!),
-        // Every row: text, strip, „⋯“ menu, chevron last.
+        // Every row: text, strip or „Keine Workflows“, „⋯“ menu, chevron last.
         strips: [...document.querySelectorAll('.repository-toggle')].map(
           (row) => ({
             row: box(row),
             copy: box(row.querySelector('.repository-copy')!),
-            strip: box(row.querySelector('.run-strip')!),
+            quiet: row.classList.contains('quiet'),
+            strip: box(row.querySelector('.run-strip, .repository-none')!),
             menu: box(row.parentElement!.querySelector('.repo-menu-button')!),
             chevron: box(row.querySelector('.repository-chevron')!),
           }),
@@ -285,7 +286,18 @@ for (const width of [360, 480]) {
     expect(layout.favorite.height).toBeLessThanOrEqual(36);
     expect(layout.favorite.right).toBeLessThanOrEqual(width);
     expect(layout.strips).toHaveLength(10);
-    for (const { row, copy, strip, menu, chevron } of layout.strips) {
+    // One right edge, whatever a row shows before its menu.
+    const [lead] = layout.strips;
+    expect(layout.strips.filter((item) => item.quiet)).toHaveLength(7);
+    for (const { row, quiet, copy, strip, menu, chevron } of layout.strips) {
+      expect(strip.right).toBeCloseTo(lead!.strip.right, 0);
+      expect(menu.left).toBe(lead!.menu.left);
+      // The opened row's chevron is turned: compare centres.
+      expect(chevron.left + chevron.right).toBeCloseTo(
+        lead!.chevron.left + lead!.chevron.right,
+        0,
+      );
+      if (quiet) expect(row.height).toBe(36);
       expect(strip.width).toBeGreaterThan(0);
       expect(strip.left).toBeGreaterThanOrEqual(copy.right);
       expect(menu.left).toBeGreaterThanOrEqual(strip.right);
@@ -299,5 +311,49 @@ for (const width of [360, 480]) {
       expect(button.left).toBeGreaterThanOrEqual(0);
       expect(button.right).toBeLessThanOrEqual(width);
     }
+  });
+}
+
+for (const width of [360, 480]) {
+  test(`a repository without workflows is one quiet line at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 760 });
+    // Read-only in the demo: with nothing to start the row does not say so.
+    const docs = page.getByRole('region', {
+      name: 'example-org/docs-portal-demo',
+      exact: true,
+    });
+    await expect(docs.locator('.repository-none')).toHaveText(
+      'Keine Workflows',
+    );
+    await expect(
+      docs.locator('.repository-meta, .run-strip, .repository-tag'),
+    ).toHaveCount(0);
+    // The names stay whole; an owner without room drops out whole.
+    const names = await page
+      .locator('.repository-toggle.quiet .repository-name')
+      .evaluateAll((items) =>
+        items.map((item) => {
+          const box = item.getBoundingClientRect();
+          const owner = item.querySelector('.repository-owner')!;
+          const short = item.querySelector('.repository-short')!;
+          const place = owner.getBoundingClientRect();
+          return {
+            nameWhole:
+              short.scrollWidth <= short.clientWidth &&
+              short.getBoundingClientRect().top >= box.top - 0.5,
+            ownerWhole:
+              place.bottom <= box.top + 0.5 ||
+              owner.scrollWidth <= owner.clientWidth,
+          };
+        }),
+      );
+    expect(names).toEqual(Array(7).fill({ nameWhole: true, ownerWhole: true }));
+
+    const toggle = docs.locator('.repository-toggle');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(docs.locator('.repository-info')).toBeVisible();
   });
 }

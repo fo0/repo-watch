@@ -19,7 +19,7 @@ test('a focused repository row that moves out of sight does not scroll the list'
   page,
 }) => {
   await page.setViewportSize({ width: 480, height: 500 });
-  const mock = await openNative(page, { more: 10 });
+  const mock = await openNative(page, { more: 14 });
   await openPage(page, 'repos');
   const toggle = repoRow(page, 'demo-dev/bulk-01-demo').locator(
     '.repository-toggle',

@@ -6,9 +6,11 @@
   /** A section's spoken count, e.g. „3 Runs“, in the language in effect. */
   export const sectionCount = (page: SectionPage, count: number) =>
     m().common.count[page](count);
-  /** The icon before a section's title, where it has one. */
-  export const SECTION_ICONS: Partial<Record<SectionPage, IconName>> = {
+  /** The icon before a section's title; equal widths align the titles. */
+  export const SECTION_ICONS: Record<SectionPage, IconName> = {
+    runs: 'activity',
     favorites: 'heart',
+    repos: 'repo',
   };
 </script>
 

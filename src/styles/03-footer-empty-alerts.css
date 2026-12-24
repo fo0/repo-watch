@@ -24,6 +24,9 @@
   border-radius: 50%;
   background: var(--ok);
 }
+.connection-dot.disconnected {
+  background: var(--text-3);
+}
 .connection-dot.offline {
   background: var(--wait);
 }

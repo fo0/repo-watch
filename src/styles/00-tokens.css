@@ -57,6 +57,8 @@
    * accented cards. Text on a tint uses the matching status colour.
    */
   --accent-line: color-mix(in srgb, var(--accent) 45%, var(--border));
+  /* A neutral tag, e.g. „Nur Lesen“: also apart from a hovered row. */
+  --tag: color-mix(in srgb, var(--text-3) 18%, transparent);
   --ok-soft: color-mix(in srgb, var(--ok) 10%, transparent);
   --ok-line: color-mix(in srgb, var(--ok) 40%, var(--border));
   --run-soft: color-mix(in srgb, var(--run) 10%, transparent);
