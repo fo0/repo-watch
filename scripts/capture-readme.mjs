@@ -30,6 +30,22 @@ const output = path.join(root, 'docs/images');
 const icon = await readFile(path.join(root, 'src-tauri/icons/source.svg'));
 const iconUri = `data:image/svg+xml;base64,${icon.toString('base64')}`;
 
+/**
+ * The demo's synthetic data plus two older runs of „Desktop build“: three
+ * finished ones give it a usual time, so its open run shows how far it is.
+ */
+const fixture = JSON.parse(
+  await readFile(path.join(root, 'fixtures/demo.json'), 'utf8'),
+);
+const build = fixture.runs.at(-1); // #8405
+for (const [index, hour] of ['08', '07'].entries())
+  fixture.runs.push({
+    ...build,
+    id: 8398 - index,
+    createdAt: `2026-10-31T${hour}:50:00Z`,
+    updatedAt: `2026-10-31T${hour}:52:00Z`,
+  });
+
 /** Per-theme colors of the generic desktop; not part of the app. */
 const LOOK = {
   dark: {
@@ -141,6 +157,7 @@ try {
     const demo = await openDemo(browser, {
       theme,
       ...PANEL,
+      fixture,
       locale: 'en-US',
       now: CAPTURE_NOW,
       // UTC like CAPTURE_NOW, so footer, taskbar time and date agree on any host.

@@ -123,7 +123,7 @@ async function walk(theme) {
     'favoriten',
     'Häufige Starts als Favoriten',
     'Zurück zur Übersicht → „Favoriten“ maximieren.',
-    'Windows build ist gespeichert. Der runde Start startet sofort; das Zahnrad bearbeitet die Standardwerte.',
+    'Windows build ist gespeichert. Solange sein Run läuft, stoppt der runde Knopf ihn, sonst startet er sofort; das Zahnrad bearbeitet die Standardwerte.',
   );
 
   let dialog = await openFavorite(page, 'Windows build');

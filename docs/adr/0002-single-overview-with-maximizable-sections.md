@@ -1,6 +1,6 @@
 # ADR-0002: Single overview with maximizable sections
 
-- **Status:** Accepted; partly superseded — the repository part of „Inline account and repository management“ and the 6-repository cap by [ADR-0003](0003-automatic-repositories.md), the header with **Zurück zur Übersicht** by [ADR-0005](0005-maximize-toggles-in-place.md)
+- **Status:** Accepted; partly superseded — the repository part of „Inline account and repository management“ and the 6-repository cap by [ADR-0003](0003-automatic-repositories.md), the header with **Zurück zur Übersicht** by [ADR-0005](0005-maximize-toggles-in-place.md), the section **Läuft gerade** and the caps of 3 runs and 4 favorites by [ADR-0012](0012-running-work-in-its-own-rows.md)
 - **Date:** 2026-11-01
 - **Decider(s):** both (owner approved the „Ein Blick“ variant and the maximize buttons; agent implements)
 - **Tags:** ui, navigation, accessibility
@@ -13,7 +13,7 @@ The panel is a 360–480 px popup with a 560 px minimum height, works with the k
 
 ## Decision
 
-We will show one overview instead of tabs: **Läuft gerade** (open runs), **Favoriten** and **Repositories**, each a region named by its heading, with a count and an icon-only maximize button. A maximized page (**Verlauf**, **Favoriten**, **Repositories**) fills the panel body under a header with **Zurück zur Übersicht** _(superseded by ADR-0005)_; the overview caps its sections at 3 runs, 4 favorites and 6 repositories _(repositories: 10, ADR-0003)_, offers **+N weitere** when capped and lifts the caps while a search is active. One search field filters every section and page. `PanelView` (`src/lib/view.svelte.ts`) owns the page, the search, the Verlauf filter and the way back; Ctrl+1/2/3 keep their former content per key and toggle the page; Esc clears the search first, then lets an open menu or dialog close, then returns to the overview. Opening a page focuses its title, going back focuses the opener (found again by `data-focus-key` when the overview was rebuilt) or the section's maximize button. Every „show run“ path opens the Verlauf with that run expanded.
+We will show one overview instead of tabs: **Läuft gerade** (open runs) _(superseded by ADR-0012)_, **Favoriten** and **Repositories**, each a region named by its heading, with a count and an icon-only maximize button. A maximized page (**Verlauf**, **Favoriten**, **Repositories**) fills the panel body under a header with **Zurück zur Übersicht** _(superseded by ADR-0005)_; the overview caps its sections at 3 runs, 4 favorites and 6 repositories _(repositories: 10, ADR-0003)_ _(runs and favorites: superseded by ADR-0012)_, offers **+N weitere** when capped and lifts the caps while a search is active. One search field filters every section and page. `PanelView` (`src/lib/view.svelte.ts`) owns the page, the search, the Verlauf filter and the way back; Ctrl+1/2/3 keep their former content per key and toggle the page; Esc clears the search first, then lets an open menu or dialog close, then returns to the overview. Opening a page focuses its title, going back focuses the opener (found again by `data-focus-key` when the overview was rebuilt) or the section's maximize button. Every „show run“ path opens the Verlauf with that run expanded.
 
 The same revamp also decides:
 
@@ -37,7 +37,7 @@ The same revamp also decides:
 
 ### Neutral
 
-- The `ViewTabs`, `LaunchView`, `WorkflowList` and `RepositoriesView` components are gone; `PanelBody`, `Overview`, `SectionHeader`, `SectionPage`, `LiveRuns`, `FavoritesPage` and `ReposPage` replace them. `AppHeader` and `Toolbar` merged into `AppBar` with `AccountMenu`, `PinnedFavorites` gave way to `FavoriteTiles`, and `ReposTab` to `RepoPicker`, `NotInTray` and `RepoMenu` on `RepoSelection` (`src/lib/repoSelection.svelte.ts`) _(`RepoPicker`, `NotInTray` and `RepoSelection` superseded by ADR-0003; `RepoMenu` stays)_.
+- The `ViewTabs`, `LaunchView`, `WorkflowList` and `RepositoriesView` components are gone; `PanelBody`, `Overview`, `SectionHeader`, `SectionPage`, `LiveRuns`, `FavoritesPage` and `ReposPage` replace them. `AppHeader` and `Toolbar` merged into `AppBar` with `AccountMenu`, `PinnedFavorites` gave way to `FavoriteTiles`, and `ReposTab` to `RepoPicker`, `NotInTray` and `RepoMenu` on `RepoSelection` (`src/lib/repoSelection.svelte.ts`) _(`RepoPicker`, `NotInTray` and `RepoSelection` superseded by ADR-0003; `RepoMenu` stays)_ _(`LiveRuns` superseded by ADR-0012)_.
 
 ## Alternatives Considered
 

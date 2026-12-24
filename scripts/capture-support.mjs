@@ -31,13 +31,22 @@ export function launch() {
 
 /**
  * A fresh demo panel in its own context (fresh localStorage), with the OS
- * preferring `theme`. Asserts demo mode and the theme before returning.
+ * preferring `theme`; `fixture` replaces the demo's synthetic data. Asserts
+ * demo mode and the theme before returning.
  * @param {import('@playwright/test').Browser} browser
- * @param {{ theme: Theme; width?: number; height?: number; locale?: string; now?: Date | string | number; timezoneId?: string }} options
+ * @param {{ theme: Theme; width?: number; height?: number; locale?: string; now?: Date | string | number; timezoneId?: string; fixture?: object }} options
  */
 export async function openDemo(
   browser,
-  { theme, width = 480, height = 760, locale = 'de-DE', now, timezoneId },
+  {
+    theme,
+    width = 480,
+    height = 760,
+    locale = 'de-DE',
+    now,
+    timezoneId,
+    fixture,
+  },
 ) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -49,6 +58,13 @@ export async function openDemo(
   });
   const page = await context.newPage();
   if (now !== undefined) await page.clock.setFixedTime(now);
+  if (fixture)
+    await page.route('**/fixtures/demo.json*', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `export default ${JSON.stringify(fixture)}`,
+      }),
+    );
   /** @type {string[]} */
   const externalRequests = [];
   page.on('request', (request) => {

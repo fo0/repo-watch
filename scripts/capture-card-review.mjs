@@ -100,7 +100,7 @@ try {
     await openPage(page, 'favorites');
     await capture(
       '04-favoriten',
-      'Favoriten: kompakte Zeile mit Repository, Name, Ref, Start und Herz.',
+      'Favoriten: kompakte Zeile mit Repository, Name, laufendem Run, Ref, Herz und Stopp.',
     );
 
     let dialog = await openFavorite(page, 'Windows build');
@@ -122,7 +122,7 @@ try {
       .click();
     await capture(
       '07-favorit-gespeichert',
-      'Zwei Favoriten: eine Zeile je Favorit, Repository vorn, Branch und Start rechts.',
+      'Zwei Favoriten: eine Zeile je Favorit, Repository vorn, Branch und Start oder Stopp rechts.',
     );
 
     await scenario(page, 'uncertain');
@@ -154,14 +154,14 @@ try {
     await scenario(page, 'normal');
     await capture(
       '22-favoriten-start',
-      'Favoriten: Zeile öffnet den Dialog, Zahnrad bearbeitet die Standardwerte, Herz entfernt, runder Start rechts startet sofort.',
+      'Favoriten: Zeile öffnet den Dialog, Zahnrad bearbeitet die Standardwerte, Herz entfernt, der runde Knopf rechts startet sofort oder stoppt den laufenden Run.',
     );
 
     await openPage(page, 'overview');
     await expect(page.locator('.pin-row')).not.toHaveCount(0);
     await capture(
       '25-favoriten-zeilen',
-      'Übersicht: Favoriten als kompakte Zeilen mit rundem Start und Herz zum Entfernen.',
+      'Übersicht: Favoriten als kompakte Zeilen mit rundem Start oder Stopp und Herz zum Entfernen.',
     );
     externalRequests.push(...demo.externalRequests);
     await demo.context.close();
