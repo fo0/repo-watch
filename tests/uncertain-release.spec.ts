@@ -16,8 +16,11 @@ const claim = {
   claimedAt: '2026-11-01T08:00:00Z',
 };
 
-/** Native shell after a restart: one persisted claim on `ref`, account remembered. */
-async function nativeWithClaim(page: Page, ref = claim.ref) {
+/** Native shell after a restart: one persisted claim, account remembered. */
+async function nativeWithClaim(
+  page: Page,
+  changed: Partial<typeof claim> = {},
+) {
   const mock = await installTauriMock<
     { fixture: typeof fixture; claim: typeof claim },
     ReleaseMock
@@ -52,7 +55,7 @@ async function nativeWithClaim(page: Page, ref = claim.ref) {
       };
     },
     {
-      arg: { fixture, claim: { ...claim, ref } },
+      arg: { fixture, claim: { ...claim, ...changed } },
       state: {
         releaseError: '',
         claimedAt: claim.claimedAt,
@@ -298,7 +301,7 @@ test('Escape cancels only the release question, and a running release keeps focu
 test('a lock on a branch the workflow no longer lists is offered for its release only', async ({
   page,
 }) => {
-  await nativeWithClaim(page, 'feature/gone');
+  await nativeWithClaim(page, { ref: 'feature/gone' });
   await templateCard(page, 'Windows build').locator('.pin-open').click();
   const dialog = page.getByRole('dialog', { name: 'Workflow starten' });
   const ref = dialog.getByLabel('Branch oder Tag');
@@ -331,5 +334,40 @@ test('a lock on a branch the workflow no longer lists is offered for its release
   expect(
     (await readCalls(page, 'release_uncertain_start')).map((call) => call.args),
   ).toEqual([{ start: { ...claim, ref: 'feature/gone' } }]);
+  expect(await readCalls(page, 'dispatch_workflow')).toEqual([]);
+});
+
+test('a lock of a workflow GitHub no longer lists is offered for its release only', async ({
+  page,
+}) => {
+  await nativeWithClaim(page, { workflowId: 999 });
+  await templateCard(page, 'Windows build').locator('.pin-open').click();
+  const dialog = page.getByRole('dialog', { name: 'Workflow starten' });
+  const workflow = dialog.getByLabel('Workflow', { exact: true });
+  const start = dialog.getByRole('button', { name: 'Workflow starten' });
+  const listed = await workflow.inputValue();
+  await expect(workflow.locator('option').last()).toHaveText(
+    '#999 · Startstatus ungeklärt',
+  );
+  await expect(start).toBeEnabled();
+  await workflow.selectOption('999');
+  await expect(start).toBeDisabled();
+
+  await dialog.getByRole('button', { name: 'Sperre aufheben…' }).click();
+  await dialog
+    .getByRole('button', {
+      name: 'Ich habe die Runs auf GitHub geprüft – Sperre aufheben',
+    })
+    .click();
+  await expect(
+    dialog.getByText('Sperre aufgehoben.', { exact: true }),
+  ).toBeVisible();
+  // The workflow leaves the list, and the form is back on one that can start.
+  await expect(workflow).toHaveValue(listed);
+  await expect(workflow.locator('option[value="999"]')).toHaveCount(0);
+  await expect(start).toBeEnabled();
+  expect(
+    (await readCalls(page, 'release_uncertain_start')).map((call) => call.args),
+  ).toEqual([{ start: { ...claim, workflowId: 999 } }]);
   expect(await readCalls(page, 'dispatch_workflow')).toEqual([]);
 });

@@ -9,6 +9,7 @@
     repoId,
     workflowId,
     gitRef,
+    lockedWorkflows,
     lockedRefs,
     defaultBranch,
     disabled,
@@ -24,6 +25,8 @@
     repoId: string;
     workflowId: number;
     gitRef: string;
+    /** IDs of workflows no longer listed whose uncertain start waits for its release. */
+    lockedWorkflows: number[];
     /** Refs the workflow no longer lists whose uncertain start waits for its release. */
     lockedRefs: string[];
     defaultBranch: string | undefined;
@@ -56,10 +59,12 @@
     onchange={(event) => onWorkflow(Number(event.currentTarget.value))}
     {disabled}
   >
-    {#if !workflows.length}<option value={0}>
+    {#if !workflows.length && !lockedWorkflows.length}<option value={0}>
         {m().dispatch.target.noWorkflow}
       </option>{/if}{#each workflows as item (item.id)}<option value={item.id}>
         {item.name}{!item.dispatch ? m().dispatch.target.noManualStart : ''}
+      </option>{/each}{#each lockedWorkflows as id (id)}<option value={id}>
+        #{id} · {m().dispatch.uncertain.title}
       </option>{/each}
   </select>
 </label>{#if workflow}<div class="workflow-path">

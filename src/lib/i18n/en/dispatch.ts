@@ -79,6 +79,8 @@ export const dispatch: typeof German = {
     stillUnconfirmed:
       'Status checked. GitHub still has not confirmed the start. Starting again stays locked.',
     released: 'Unlocked. You can start the workflow again.',
+    /** Its workflow is gone from GitHub: nothing left to start. */
+    releasedGone: 'Unlocked.',
     release: {
       ask: 'Unlock…',
       title: 'Unlock?',

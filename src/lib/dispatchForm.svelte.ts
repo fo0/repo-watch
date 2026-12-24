@@ -65,6 +65,20 @@ export class DispatchForm {
       .uncertainRefs(this.target)
       .filter((ref) => !this.workflow?.refs.includes(ref)),
   );
+  /**
+   * Workflows of the repository with an uncertain start that GitHub no longer
+   * lists (deleted or renamed); offered for the release only, like `lockedRefs`.
+   */
+  lockedWorkflows = $derived.by(() => {
+    const { accountId, repoId } = this.target;
+    const ids = [...this.#panel.starts.claims.values()]
+      .filter((claim) => claim.accountId === accountId)
+      .filter((claim) => claim.repoId === repoId)
+      .map((claim) => claim.workflowId);
+    return [...new Set(ids)].filter(
+      (id) => !this.workflows.some((workflow) => workflow.id === id),
+    );
+  });
   validation = $derived.by(() =>
     this.#panel.snapshot && this.repo && this.workflow
       ? validateDispatch(this.#panel.snapshot, this.request('validation'))
@@ -120,23 +134,28 @@ export class DispatchForm {
     const last = workflow && this.#lastRefs && lastRef(this.target);
     if (last && workflow.refs.includes(last)) return last;
     const main = repo?.defaultBranch ?? 'main';
-    return workflow && !workflow.refs.includes(main)
-      ? (workflow.refs[0] ?? '')
-      : main;
+    // Of a workflow GitHub no longer lists, only the locked refs are known.
+    if (!workflow) return this.lockedRefs[0] ?? main;
+    return !workflow.refs.includes(main) ? (workflow.refs[0] ?? '') : main;
   }
   selectRepo = (value: string) => {
     this.repoId = value;
     // `workflows` already follows the new repository.
     const first =
       this.workflows.find((item) => item.dispatch) ?? this.workflows[0];
-    this.selectWorkflow(first?.id ?? 0);
+    this.selectWorkflow(first?.id ?? this.lockedWorkflows[0] ?? 0);
   };
   changeRef = (value: string) => {
     this.#onRetarget();
     this.ref = value;
   };
-  /** After a release: a ref that only its lock kept offered gives way to a listed one. */
+  /**
+   * After a release: a ref that only its lock kept offered gives way to a
+   * listed one, a workflow without locks left to the repository's first.
+   */
   leaveReleasedRef() {
+    if (!this.workflow && !this.lockedRefs.length)
+      return this.selectRepo(this.repoId);
     if (
       !this.workflow?.refs.includes(this.ref) &&
       !this.lockedRefs.includes(this.ref)

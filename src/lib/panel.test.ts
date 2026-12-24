@@ -52,7 +52,11 @@ describe('Panel starts', () => {
     expect(await result).toBe(null);
     expect(panel.starts.isRunning(request)).toBe(false);
     expect(notices(panel)).toEqual([
-      { text: 'Desktop build: Angenommen.', tone: 'subtle', runId: 9001 },
+      {
+        text: 'launch-kit-demo · Desktop build: Angenommen.',
+        tone: 'subtle',
+        runId: 9001,
+      },
     ]);
   });
 
@@ -97,7 +101,11 @@ describe('Panel starts', () => {
     await panel.starts.dispatch(request, { label: 'Vorlage' });
     expect(panel.starts.isQuarantined(request)).toBe(true);
     expect(notices(panel)).toEqual([
-      { text: 'Vorlage: Offen.', tone: 'warning', runId: undefined },
+      {
+        text: 'launch-kit-demo · Vorlage: Offen.',
+        tone: 'warning',
+        runId: undefined,
+      },
     ]);
   });
 
@@ -152,14 +160,20 @@ describe('Panel starts', () => {
       { label: 'B' },
     );
     // Starting B keeps A's warning.
-    expect(notices(panel).map((item) => item.text)).toEqual(['A: Offen.']);
+    expect(notices(panel).map((item) => item.text)).toEqual([
+      'launch-kit-demo · A: Offen.',
+    ]);
     answers
       .get('develop')!
       .resolve({ state: 'accepted', runId: 9002, message: 'Angenommen.' });
     await b;
     expect(notices(panel)).toEqual([
-      { text: 'A: Offen.', tone: 'warning', runId: undefined },
-      { text: 'B: Angenommen.', tone: 'subtle', runId: 9002 },
+      {
+        text: 'launch-kit-demo · A: Offen.',
+        tone: 'warning',
+        runId: undefined,
+      },
+      { text: 'launch-kit-demo · B: Angenommen.', tone: 'subtle', runId: 9002 },
     ]);
   });
 

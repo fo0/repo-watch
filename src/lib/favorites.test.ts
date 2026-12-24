@@ -161,7 +161,9 @@ describe('Favorite start', () => {
       ref: pin.ref,
       inputs: pin.inputs,
     });
-    expect(texts(panel)).toEqual(['Windows build: Angenommen.']);
+    expect(texts(panel)).toEqual([
+      'launch-kit-demo · Windows build: Angenommen.',
+    ]);
   });
 
   it('starts a favorite without a required input that has a default', async () => {

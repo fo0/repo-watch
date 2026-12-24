@@ -231,11 +231,13 @@ export class Starts {
     // The snapshot then shows the new run or the persisted claim; even a
     // rejected or failed start can leave a claim the service could not remove.
     if (!this.any) await this.#catchUp();
-    // Nothing started and the target was started again meanwhile: that start
-    // reports for it. An uncertain one is always shown.
-    const refused = 'outcome' in result && result.outcome.state === 'rejected';
-    const last = this.settled.get(key)?.seq === seq && !this.running.has(key);
-    if (refused && !last) return null;
+    // The target was started again meanwhile: that start reports for it, at
+    // once if this one was refused, else as soon as it settled too. A dialog
+    // still gets its accepted start; an uncertain one is always shown.
+    const state = 'outcome' in result ? result.outcome.state : 'uncertain';
+    const newer = this.settled.get(key)?.seq !== seq;
+    if (state === 'rejected' && (newer || this.running.has(key))) return null;
+    if (state === 'accepted' && newer && !options.owner?.()) return null;
     return this.#settle(result, payload, options, same);
   }
 

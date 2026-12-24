@@ -94,6 +94,8 @@ export const dispatch = {
     stillUnconfirmed:
       'Status geprüft. GitHub hat den Start weiterhin nicht bestätigt. Ein erneuter Start bleibt gesperrt.',
     released: 'Sperre aufgehoben. Du kannst den Workflow wieder starten.',
+    /** Its workflow is gone from GitHub: nothing left to start. */
+    releasedGone: 'Sperre aufgehoben.',
     release: {
       ask: 'Sperre aufheben…',
       title: 'Sperre aufheben?',

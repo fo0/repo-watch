@@ -103,7 +103,7 @@ describe('A start that asks to leave inputs out', () => {
     });
     expect(sent[1]!.requestId).not.toBe(request.requestId);
     expect(panel.notices.items).toMatchObject([
-      { text: 'Desktop build: Angenommen.', tone: 'subtle' },
+      { text: 'launch-kit-demo · Desktop build: Angenommen.', tone: 'subtle' },
     ]);
     expect(lastRef(request)).toBe('develop');
   });
@@ -122,7 +122,9 @@ describe('A start that asks to leave inputs out', () => {
       ['dry_run'],
       ['dry_run', 'version'],
     ]);
-    expect(panel.notices.items).toMatchObject([{ text: 'A: Angenommen.' }]);
+    expect(panel.notices.items).toMatchObject([
+      { text: 'launch-kit-demo · A: Angenommen.' },
+    ]);
   });
 
   it('waits with its reason while the target cannot start', async () => {
@@ -294,7 +296,7 @@ describe('A start that asks to leave inputs out', () => {
     now += RESTART_COOLDOWN;
     notice()!.action!.run();
     await flush();
-    expect(notice()!.text).toBe(`${pin.label}: Angenommen.`);
+    expect(notice()!.text).toBe(`launch-kit-demo · ${pin.label}: Angenommen.`);
     // A late second press on the favorite itself does not start it again.
     panel.favorites.launch(pin);
     await flush();

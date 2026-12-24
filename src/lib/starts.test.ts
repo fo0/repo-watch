@@ -184,7 +184,9 @@ describe('Starts local guard', () => {
     expect(panel.starts.isQuarantined(request)).toBe(true);
     read.resolve(panel.snapshot!);
     await started;
-    expect(texts(panel)).toEqual(['A: Verbindung unterbrochen.']);
+    expect(texts(panel)).toEqual([
+      'launch-kit-demo · A: Verbindung unterbrochen.',
+    ]);
     expect(panel.starts.isQuarantined(request)).toBe(true);
     // The service may never have persisted it; the same confirmation releases it.
     const held = panel.starts.claimFor(request);
@@ -216,14 +218,41 @@ describe('Starts local guard', () => {
       if (outcome.state === 'uncertain')
         await panel.starts.release(panel.starts.claimFor(request)!);
       await panel.starts.dispatch(request, { label: 'Neu' });
-      expect(texts(panel)).toEqual(['Neu: Angenommen.']);
+      expect(texts(panel)).toEqual(['launch-kit-demo · Neu: Angenommen.']);
       read.resolve(panel.snapshot!);
       await old;
       expect(texts(panel)).toEqual([
         outcome.state === 'rejected'
-          ? 'Neu: Angenommen.'
-          : 'Alt: Unterbrochen.',
+          ? 'launch-kit-demo · Neu: Angenommen.'
+          : 'launch-kit-demo · Alt: Unterbrochen.',
       ]);
+    }
+  });
+
+  it('an accepted start leaves the notice of a newer one of its target alone', async () => {
+    for (const inDialog of [false, true]) {
+      let runId = 9000;
+      const { panel, bridge } = await setup({
+        dispatchWorkflow: async () => ({
+          state: 'accepted',
+          runId: ++runId,
+          message: 'Angenommen.',
+        }),
+      });
+      const read = deferred<Snapshot>();
+      const { snapshot } = bridge;
+      bridge.snapshot = () => read.promise;
+      const owner = () => inDialog;
+      const old = panel.starts.dispatch(request, { label: 'Alt', owner });
+      await flush();
+      bridge.snapshot = snapshot;
+      await panel.starts.dispatch(request, { label: 'Neu' });
+      read.resolve(panel.snapshot!);
+      // A dialog that still waits for its own start gets it.
+      expect(await old).toEqual(
+        inDialog ? { outcome: expect.objectContaining({ runId: 9001 }) } : null,
+      );
+      expect(texts(panel)).toEqual(['launch-kit-demo · Neu: Angenommen.']);
     }
   });
 
@@ -267,7 +296,9 @@ describe('Starts local guard', () => {
       { error: startReasons().uncertain },
     );
     await panel.starts.dispatch(request, { label: 'Vorlage' });
-    expect(texts(panel)).toEqual([`Vorlage: ${startReasons().uncertain}`]);
+    expect(texts(panel)).toEqual([
+      `launch-kit-demo · Vorlage: ${startReasons().uncertain}`,
+    ]);
     expect(dispatched).toBe(0);
   });
 });

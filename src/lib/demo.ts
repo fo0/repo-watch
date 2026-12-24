@@ -137,6 +137,15 @@ export function createDemoBridge(
       revision: ++revision,
     });
   };
+  /** The automatic rule again; what the search opened stays (`live/hidden.rs`). */
+  const reselect = () => {
+    data.repos = autoSelect(
+      data.repos,
+      data.pins,
+      hidden.list,
+      owners.list,
+    ).map((repo) => (opened.has(repo.id) ? { ...repo, selected: true } : repo));
+  };
   const reject = (message: string): DispatchOutcome => ({
     state: 'rejected',
     message,
@@ -162,17 +171,9 @@ export function createDemoBridge(
       return snapshot();
     },
     async deletePin(pinId) {
-      const pin = data.pins.find((p) => p.id === pinId);
       data.pins = data.pins.filter((p) => p.id !== pinId);
       // A repository only this favorite kept leaves at once, as natively.
-      const repo = data.repos.find((r) => r.id === pin?.repoId);
-      if (repo && !opened.has(repo.id))
-        repo.selected = autoSelect(
-          data.repos,
-          data.pins,
-          hidden.list,
-          owners.list,
-        ).some((r) => r.id === repo.id && r.selected);
+      reselect();
       persist();
       return snapshot();
     },
@@ -274,22 +275,16 @@ export function createDemoBridge(
       return snapshot();
     },
     async setRepoHidden(accountId, repoId, hide) {
-      data.repos = hidden.change(data.repos, accountId, repoId, hide, (list) =>
-        autoSelect(data.repos, data.pins, list, owners.list),
-      );
+      hidden.change(data.repos, accountId, repoId, hide);
       if (hide) opened.delete(repoId);
+      reselect();
       return snapshot();
     },
     async setOwnerFilter(accountId, watched) {
-      data.repos = owners.change(
-        data.accounts,
-        data.repos,
-        accountId,
-        watched,
-        (list) => autoSelect(data.repos, data.pins, hidden.list, list),
-      );
+      owners.change(data.accounts, accountId, watched);
       for (const repo of data.repos)
         if (isFilteredOut(owners.list, repo)) opened.delete(repo.id);
+      reselect();
       return snapshot();
     },
     async releaseUncertainStart(start) {

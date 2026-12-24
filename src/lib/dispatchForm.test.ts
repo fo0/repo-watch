@@ -160,6 +160,29 @@ describe('an uncertain start on a ref the workflow no longer lists', () => {
     expect(form.lockedRefs).toEqual([]);
     expect(form.ref).toBe('main');
   });
+  it('offers a workflow GitHub no longer lists until its last lock is released', () => {
+    const { form, claims, show, panel } = locked();
+    expect(form.lockedWorkflows).toEqual([]);
+    const gone = [
+      { ...claims[0]!, workflowId: 999, ref: 'main' },
+      { ...claims[0]!, workflowId: 999, ref: 'develop' },
+    ];
+    // Another repository's locks are not offered here.
+    show([...gone, { ...gone[0]!, repoId: 'demo-work-api', workflowId: 998 }]);
+    expect(form.lockedWorkflows).toEqual([999]);
+    const listed = form.workflowId;
+    form.selectWorkflow(999);
+    expect(form.ref).toBe('main');
+    expect(panel.starts.claimFor(form.target)).toEqual(gone[0]);
+    // It can only be released, never started.
+    expect(form.validation).toBe('Wähle Repository und Workflow.');
+    show([gone[1]!]);
+    form.leaveReleasedRef();
+    expect([form.workflowId, form.ref]).toEqual([999, 'develop']);
+    show([]);
+    form.leaveReleasedRef();
+    expect([form.workflowId, form.ref]).toEqual([listed, 'main']);
+  });
   it('keeps a listed ref after its release', () => {
     const { form, show } = locked();
     form.changeRef('develop');
