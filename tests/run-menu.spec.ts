@@ -26,7 +26,7 @@ const favorite = (page: Page, id: number) =>
 const listed = (page: Page, list: 'overview' | 'runs', id: number) => {
   const target = list === 'overview' ? favorite(page, id) : row(page, id);
   const button = target.locator(
-    list === 'overview' ? '.run-state' : '.run-button',
+    list === 'overview' ? '.run-state-mark' : '.run-button',
   );
   return { target, button };
 };
@@ -209,7 +209,9 @@ test('a middle click opens the run once and leaves its row as it is', async ({
       if (event.button === 1) presses.push(event.defaultPrevented);
     });
   });
-  await favorite(page, 8401).locator('.run-state').click({ button: 'middle' });
+  await favorite(page, 8401)
+    .locator('.run-state-mark')
+    .click({ button: 'middle' });
   // The stop button is not part of the link.
   await favorite(page, 8401).locator('.run-stop').click({ button: 'middle' });
   await expect(page.locator('.tray')).toHaveAttribute('data-page', 'overview');
@@ -354,7 +356,7 @@ test('the menu stays inside the panel and follows its row', async ({
 
   // By key: under the row, right edges aligned.
   const pin = favorite(page, 8401);
-  await pin.locator('.run-state').focus();
+  await pin.locator('.run-state-mark').focus();
   await page.keyboard.press('Shift+F10');
   await expect(runMenu(page)).toBeVisible();
   const pinBox = (await pin.boundingBox())!;

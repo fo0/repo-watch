@@ -416,7 +416,7 @@ for (const text of [
       await openPanel(page, [RUNNING, UNKNOWN, QUEUED, ...history], {
         pins: [BUILD, RELEASE, CHECKS],
       });
-      const state = (id: number) => live(page, id).locator('.run-state');
+      const state = (id: number) => live(page, id).locator('.run-state-mark');
       const button = state(9001);
       await expect(button).toHaveAccessibleName(text.name);
       await expect(button).toHaveAttribute('title', text.tooltip);

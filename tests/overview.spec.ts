@@ -223,7 +223,9 @@ test.describe('demo overview', () => {
     await openPage(page, 'runs');
     await page.getByRole('button', { name: /^Fehlgeschlagen/ }).click();
     await openPage(page, 'overview');
-    const state = templateCard(page, 'Windows build').locator('.run-state');
+    const state = templateCard(page, 'Windows build').locator(
+      '.run-state-mark',
+    );
     await page.getByLabel('Übersicht durchsuchen').fill('windows');
     await state.click();
     await expectPage(page, 'runs');
