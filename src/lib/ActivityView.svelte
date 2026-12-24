@@ -13,6 +13,7 @@
 <script lang="ts">
   import EmptyState, { type NextStep } from './EmptyState.svelte';
   import Icon from './Icon.svelte';
+  import RunMenu from './RunMenu.svelte';
   import RunRow from './RunRow.svelte';
   import { minuteClock } from './clock';
   import { holdFocus } from './focus';
@@ -102,7 +103,7 @@
     restoreFocus = holdFocus((active) => {
       if (active.matches('.info-button'))
         return () => document.querySelector<HTMLElement>('.info-button');
-      const key = active.closest<HTMLElement>('.run')?.dataset.run;
+      const key = active.closest<HTMLElement>('[data-run]')?.dataset.run;
       if (!key) return undefined;
       return () =>
         [...document.querySelectorAll<HTMLElement>('.run')]
@@ -188,3 +189,4 @@
           ? { label: text.showAll, icon: 'close', run: showAll }
           : undefined}
     />{/if}{/each}
+<RunMenu {runs} {repoName} {native} {demo} {onNotice} />

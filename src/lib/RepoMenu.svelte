@@ -4,6 +4,7 @@
   import type { NoticeTone } from './StatusBanners.svelte';
   import { m } from './i18n/index.svelte';
   import { menu, openingFocus, type MenuFocus } from './menu';
+  import { place, type Point } from './menuPlace';
   import { fullRepo } from './model';
   import { safeGitHubUrl, safeRepoUrl } from './safeGitHubUrl';
   import type { Repo, Run } from './types';
@@ -33,8 +34,8 @@
   const id = $props.id();
   let open = $state(false);
   let initial = $state<MenuFocus>('first');
-  /** Where the menu opened: under the button, or at the pointer. */
-  let anchor = $state<{ x: number; y: number } | null>(null);
+  /** Where a right click opened the menu; null: under the button. */
+  let pointer = $state<Point | null>(null);
   let trigger = $state<HTMLButtonElement>();
 
   const name = $derived(fullRepo(repo));
@@ -46,9 +47,9 @@
     if (repoUrl) void copyLink(repoUrl, onNotice, m().repos.menu.copyFailed);
   }
 
-  function show(focus: MenuFocus, at: { x: number; y: number } | null = null) {
+  function show(focus: MenuFocus, at: Point | null = null) {
     initial = focus;
-    anchor = at;
+    pointer = at;
     open = true;
   }
   /** Closes first, so focus is on the button when the action runs. */
@@ -64,65 +65,6 @@
     show(focus);
   }
 
-  /**
-   * Fixed to the viewport inside the panel, so the list's clipping and the
-   * scrolling body never cut it off; opens upwards when there is no room.
-   */
-  function position(node: HTMLElement) {
-    const panel = node.closest('.tray')?.getBoundingClientRect();
-    const button = trigger?.getBoundingClientRect();
-    if (!panel || !button) return;
-    const { offsetWidth: width, offsetHeight: height } = node;
-    const x = anchor?.x ?? button.right - width;
-    const below = anchor?.y ?? button.bottom + 4;
-    const above = (anchor?.y ?? button.top - 4) - height;
-    const left = Math.max(panel.left + 8, Math.min(x, panel.right - 8 - width));
-    const top =
-      below + height <= panel.bottom - 8
-        ? below
-        : Math.max(panel.top + 8, above);
-    node.style.left = `${left}px`;
-    node.style.top = `${top}px`;
-  }
-
-  /**
-   * Places the open menu and keeps it at its button while the body scrolls or
-   * a row changes its place; once the button is out of sight the menu closes.
-   */
-  function place(node: HTMLElement) {
-    position(node);
-    const body = trigger?.closest('.content');
-    let top = trigger?.getBoundingClientRect().top;
-    const follow = () => {
-      const view = body?.getBoundingClientRect();
-      const button = trigger?.getBoundingClientRect();
-      if (button?.top === top) return;
-      top = button?.top;
-      if (
-        !view ||
-        !button ||
-        button.bottom < view.top ||
-        button.top > view.bottom
-      ) {
-        // Focus in the vanishing menu stays at its button, without
-        // scrolling the body back to it.
-        if (node.contains(document.activeElement))
-          trigger?.focus({ preventScroll: true });
-        return close();
-      }
-      anchor = null;
-      position(node);
-    };
-    body?.addEventListener('scroll', follow);
-    const rows = new MutationObserver(follow);
-    if (body) rows.observe(body, { childList: true, subtree: true });
-    return {
-      destroy() {
-        body?.removeEventListener('scroll', follow);
-        rows.disconnect();
-      },
-    };
-  }
   function close() {
     open = false;
   }
@@ -172,11 +114,11 @@
          itself, so focusout does not close it. -->
     <div
       id={`${id}-menu`}
-      class="menu repo-actions-menu"
+      class="menu placed-menu"
       role="menu"
       tabindex="-1"
       aria-label={m().repos.menu.actionsFor(name)}
-      use:place
+      use:place={{ trigger, pointer, onClose: close }}
       use:menu={{ trigger, initial, onClose: close }}
     >
       {#if latest}{#if runUrl}<a

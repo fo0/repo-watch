@@ -65,8 +65,9 @@ function items(node: HTMLElement) {
 
 /**
  * Svelte action for an open `role="menu"` element: focuses the first (or
- * last) item and handles the keys and outside interaction above. Escape calls
- * `preventDefault`, so the panel's own Escape handling skips that key press.
+ * last) enabled item, else the menu itself, and handles the keys and outside
+ * interaction above. Escape calls `preventDefault`, so the panel's own Escape
+ * handling skips that key press.
  */
 export function menu(node: HTMLElement, options: MenuOptions) {
   let current = options;
@@ -124,7 +125,8 @@ export function menu(node: HTMLElement, options: MenuOptions) {
   node.addEventListener('focusout', onFocusOut);
   document.addEventListener('pointerdown', onPointer, true);
   const list = items(node);
-  (current.initial === 'last' ? list.at(-1) : list[0])?.focus();
+  // Without an enabled item the menu itself takes the keys.
+  ((current.initial === 'last' ? list.at(-1) : list[0]) ?? node).focus();
   return {
     update(next: MenuOptions) {
       current = next;

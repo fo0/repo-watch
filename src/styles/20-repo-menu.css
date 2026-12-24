@@ -1,6 +1,7 @@
 /*
- * Repository rows: the „⋯“ menu and, for a GitHub App sign-in, its access
- * actions. Tokens from 00-tokens.css only; no literal colours here.
+ * Repository rows: the „⋯“ menu, whose place a run's context menu shares, and,
+ * for a GitHub App sign-in, its access actions. Tokens from 00-tokens.css only;
+ * no literal colours here.
  */
 
 /*
@@ -54,9 +55,9 @@
   background: var(--hover);
   color: var(--text);
 }
-/* Fixed to the viewport (RepoMenu places it), so the list's clipping and the
-   scrolling body never cut it off. */
-.repo-actions-menu {
+/* Fixed to the viewport (menuPlace.ts places it), so the list's clipping and
+   the scrolling body never cut it off. */
+.placed-menu {
   position: fixed;
   min-width: 240px;
 }

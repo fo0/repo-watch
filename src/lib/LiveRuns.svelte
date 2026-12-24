@@ -49,7 +49,7 @@
     {@const tone = runTone(run)}
     {@const stopping = isCancelling(run)}
     {@const text = m().runs.cancel}
-    <li class="live-row">
+    <li class="live-row" data-run={`${run.repoId}:${run.id}`}>
       <!-- The key finds the rebuilt row when focus comes back from the Verlauf. -->
       <button
         class="live-run"

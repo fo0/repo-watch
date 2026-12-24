@@ -221,6 +221,7 @@
 .menu-item:focus {
   background: var(--hover);
 }
+.menu:focus-visible,
 .menu-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;

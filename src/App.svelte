@@ -22,6 +22,7 @@
   import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
   import { PanelView } from './lib/view.svelte';
+  import { closeWebMenu } from './lib/webMenu';
 
   const appVersion = appPackage.version;
   const panel = new Panel({ bridge, native, observe: observeSnapshots });
@@ -140,7 +141,10 @@
   });
 </script>
 
-<svelte:window onkeydown={shortcuts} />
+<svelte:window
+  onkeydown={shortcuts}
+  oncontextmenu={native ? closeWebMenu : undefined}
+/>
 
 <!-- `inert` already hides the page from assistive tech while a dialog is
      open; aria-hidden states it for tools that do not model `inert`. -->

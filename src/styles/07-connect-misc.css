@@ -14,7 +14,6 @@
    heading lets the pointer through to the bar); the brand's home button, the
    account menu, refresh and settings keep their pointer events. */
 .app-bar[data-tauri-drag-region] {
-  user-select: none;
   cursor: default;
 }
 .app-bar[data-tauri-drag-region] > .brand {

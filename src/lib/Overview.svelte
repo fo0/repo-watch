@@ -15,6 +15,7 @@
   import Icon from './Icon.svelte';
   import LiveRuns from './LiveRuns.svelte';
   import RepositoryList from './RepositoryList.svelte';
+  import RunMenu from './RunMenu.svelte';
   import SectionHeader, { SECTION_ICONS } from './SectionHeader.svelte';
   import { holdFocus, landing } from './focus';
   import { m } from './i18n/index.svelte';
@@ -76,7 +77,11 @@
     restoreFocus = holdFocus((active) => {
       const section = active.closest('.overview-section');
       if (!section) return undefined;
-      const row = active.closest('.live-row');
+      // A run's open menu stands for its row.
+      const key = active.closest<HTMLElement>('[data-run]')?.dataset.run;
+      const row = key
+        ? section.querySelector(`.live-row[data-run="${CSS.escape(key)}"]`)
+        : null;
       const next = row?.nextElementSibling ?? row?.previousElementSibling;
       return () => {
         if (section.isConnected && !row) return null;
@@ -138,6 +143,12 @@
           isCancelling={panel.actions.isCancelling}
           onCancel={(run) => void panel.actions.cancelRun(run)}
           onShow={(id) => void view.showRun(id)}
+        /><RunMenu
+          runs={shownLive}
+          {repoName}
+          native={panel.native}
+          demo={panel.demo}
+          onNotice={(text, tone) => panel.showNotice(text, tone)}
         />{:else}<p class="section-empty">
           {m().shell.overview.nothingRunning}
         </p>{/if}
