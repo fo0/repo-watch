@@ -66,15 +66,16 @@ test('the live dot of „Läuft gerade“ stays visible in forced colors', async
 test('a stop button whose cancel is on its way is grey in forced colors', async ({
   page,
 }) => {
+  // The demo answers after 300 ms; a paused clock holds the cancel in flight.
   await page.clock.install();
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
+  await page.clock.pauseAt(Date.now() + 2000);
   const grey = await systemColor(page, 'GrayText');
   const stop = page.locator('button[data-cancel-run="8401"]');
   await stop.click();
   await page.clock.runFor(500);
   await stop.click();
-  // The demo answers only once the clock runs on.
   await expect(stop).toHaveAttribute('aria-disabled', 'true');
   await expect(stop).toHaveCSS('color', grey);
   await openPage(page, 'runs');
