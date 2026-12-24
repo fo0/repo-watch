@@ -67,20 +67,27 @@
   const pinRun = (pin: Pin) =>
     panel.snapshot ? lastRun(panel.snapshot, pin.repoId, pin.workflowId) : null;
 
-  // A section goes with its last match, e.g. a run that ends during a search:
-  // focus inside it moves to the search field instead of dropping to the page.
+  // A run that ends takes its row along, and during a search the section with
+  // its last match: focus moves to the next running row, else to the search
+  // field, instead of dropping to the page.
   let restoreFocus = () => {};
   $effect.pre(() => {
-    void [showsRuns, showsFavorites, showsRepos];
+    void [shownLive, showsRuns, showsFavorites, showsRepos];
     restoreFocus = holdFocus((active) => {
       const section = active.closest('.overview-section');
-      return section
-        ? () => (section.isConnected ? null : landing())
-        : undefined;
+      if (!section) return undefined;
+      const row = active.closest('.live-row');
+      const next = row?.nextElementSibling ?? row?.previousElementSibling;
+      return () => {
+        if (section.isConnected && !row) return null;
+        return next?.isConnected
+          ? next.querySelector<HTMLElement>('.live-run')
+          : landing();
+      };
     });
   });
   $effect(() => {
-    void [showsRuns, showsFavorites, showsRepos];
+    void [shownLive, showsRuns, showsFavorites, showsRepos];
     restoreFocus();
   });
 </script>

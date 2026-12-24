@@ -57,6 +57,31 @@ test('a focused run that completes out of sight does not scroll the Verlauf', as
   expect(await scrollTop(page)).toBeGreaterThanOrEqual(before);
 });
 
+for (const [ends, stays] of [
+  [8402, 8401],
+  [8401, 8402],
+])
+  test(`focus on a running row that ends moves to the row ${ends === 8402 ? 'below' : 'above'} it, then to the search field`, async ({
+    page,
+  }) => {
+    const mock = await openNative(page);
+    const live = (id: number) =>
+      page.locator('.live-row').filter({ hasText: `#${id}` });
+    await expect(page.locator('.live-row')).toHaveCount(2);
+    await live(ends!)
+      .getByRole('button', { name: /abbrechen/ })
+      .focus();
+    await mock.configure({ completed: ends! });
+    await page.keyboard.press('F5');
+    await expect(live(ends!)).toHaveCount(0);
+    await expect(live(stays!).locator('.live-run')).toBeFocused();
+    // The only row ends: no neighbour is left.
+    await mock.configure({ completed: stays! });
+    await page.keyboard.press('F5');
+    await expect(live(stays!)).toHaveCount(0);
+    await expect(page.getByLabel('Übersicht durchsuchen')).toBeFocused();
+  });
+
 /** Opens the „⋯“ menu of a repository row with the keyboard. */
 async function openRowMenu(page: Page, name: string) {
   const trigger = menuButton(page, name);
