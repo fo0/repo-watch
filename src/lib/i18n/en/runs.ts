@@ -57,7 +57,6 @@ export const runs: typeof German = {
     since: (elapsed: string) => `for ${elapsed}`,
     account: 'Account',
     updated: 'Updated',
-    status: 'Status',
     stuckHint:
       'Queued for more than 24 h – GitHub will not start the run and refuses to cancel it. Delete it on GitHub.',
     open: 'Open on GitHub',

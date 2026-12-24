@@ -61,7 +61,6 @@ export const runs = {
     since: (elapsed: string) => `seit ${elapsed}`,
     account: 'Konto',
     updated: 'Aktualisiert',
-    status: 'Status',
     /** Tooltip on a stuck run's status: why it stays and what to do. */
     stuckHint:
       'Seit über 24 h in der Warteschlange – GitHub startet den Run nicht und nimmt keinen Abbruch an. Auf GitHub löschen.',

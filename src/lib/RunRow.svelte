@@ -134,11 +134,6 @@
           {dayTime(run.updatedAt, now)}{demo ? m().common.demoTime : ''}
         </strong>
       </div>
-      <div class="run-fact">
-        <span>{text.status}</span><strong title={hint}>
-          {statusLabel(run)}
-        </strong>
-      </div>
       <!-- The actions of a run appear with its details, never on the row. -->
       <div class="run-links">
         {#if runUrl}<RunLink
@@ -150,16 +145,18 @@
           />{:else}<button
             class="secondary-button compact"
             disabled
+            aria-label={text.open}
             title={noLink}
           >
-            <Icon name="external" size={13} />{text.open}
+            <Icon name="external" size={13} />GitHub
           </button>{/if}<button
-          class="secondary-button compact"
+          class="secondary-button compact run-copy"
           disabled={!runUrl}
-          title={runUrl ? undefined : noLink}
+          aria-label={text.copy}
+          title={runUrl ? text.copy : noLink}
           onclick={() => void copy()}
         >
-          <Icon name="copy" size={13} />{text.copy}
+          <Icon name="copy" size={13} /><span>{text.copy}</span>
         </button>{#if canCancel}<button
             class="secondary-button compact run-cancel"
             class:armed={confirm.is(true)}
@@ -171,13 +168,14 @@
             onblur={confirm.disarm}
             onkeydown={(event) => confirm.keydown(event, true)}
           >
-            <Icon name="stop" size={13} />{cancelling
-              ? cancelText.pendingTitle
-              : confirm.is(true)
-                ? cancelText.armedLong
-                : cancelText.run}
+            <!-- The longer texts stand without the icon, as in „Läuft gerade“:
+                 the actions stay in one row. -->
+            {#if cancelling}{cancelText.pendingTitle}{:else if confirm.is(true)}{cancelText.armedLong}{:else}<Icon
+                name="stop"
+                size={17}
+              />{cancelText.run}{/if}
           </button>{/if}
-        {#if !runUrl}<span class="run-link-note">{noLink}.</span>{/if}
       </div>
+      {#if !runUrl}<p class="run-link-note">{noLink}.</p>{/if}
     </div>{/if}
 </article>

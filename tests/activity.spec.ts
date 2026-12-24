@@ -1,6 +1,12 @@
+import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test } from './support/test';
 import { chooseAccount, openPage } from './support/demo';
-import { NOW, openNativeActivity, row } from './support/nativeActivity';
+import {
+  NOW,
+  openMeasuredActivity,
+  openNativeActivity,
+  row,
+} from './support/nativeActivity';
 
 // Relative and absolute times are asserted; a fixed zone keeps them stable.
 test.use({ timezoneId: 'UTC' });
@@ -115,6 +121,40 @@ test('the filter chips keep their names and counts; the chosen one is filled', a
   await expect(active).toHaveAttribute('aria-pressed', 'true');
   await expect(active).toHaveCSS('background-color', 'rgb(241, 241, 244)');
 });
+
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(`filter chips (${locale})`, () => {
+    test.use({ locale });
+    test('fit in one row at 360px with two-digit counts', async ({ page }) => {
+      await page.setViewportSize({ width: 360, height: 560 });
+      // 12 running and 12 failed runs; the counts' digits are all equally wide.
+      const copies = (run: object, from: number) =>
+        Array.from({ length: 12 }, (_, index) => ({
+          ...run,
+          id: from + index,
+        }));
+      await openMeasuredActivity(page, [
+        ...copies(fixture.runs[0]!, 1000),
+        ...copies(
+          { ...fixture.runs[0]!, status: 'completed', conclusion: 'failure' },
+          2000,
+        ),
+      ]);
+      const chips = page.locator('.filters > button');
+      await expect(chips.locator('b')).toHaveText(['12', '12']);
+      await expect(chips.locator('.tone-dot').first()).toBeHidden();
+      const boxes = await chips.evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const { left, right, top, height } = node.getBoundingClientRect();
+          return { left, right, top, height };
+        }),
+      );
+      expect(boxes).toHaveLength(4);
+      expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
+      expect(boxes.map((box) => box.height)).toEqual([30, 30, 30, 30]);
+      expect(boxes[3]!.right - boxes[0]!.left).toBeLessThanOrEqual(326);
+    });
+  });
 
 test('a row leads with the repository without its owner, which stays in its title and name', async ({
   page,

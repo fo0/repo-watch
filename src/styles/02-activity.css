@@ -196,7 +196,7 @@
   white-space: nowrap;
 }
 
-/* Details of the expanded row, under its text, and its two actions. */
+/* Details of the expanded row, under its text, and its actions. */
 .run-details {
   display: flex;
   flex-direction: column;
@@ -216,9 +216,9 @@
   font-weight: 400;
   color: var(--text-2);
 }
+/* One row at every width; „Run abbrechen“ keeps to the right end. */
 .run-links {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 4px;
@@ -230,19 +230,34 @@
 .run-links .secondary-button:hover:not(:disabled) {
   background: var(--raised);
 }
+.run-links .run-cancel {
+  margin-left: auto;
+}
+/* A filled square of about 9 px; the outline reads like an empty checkbox.
+   The glyph's empty edge is pulled in, so the gaps match the other icons. */
+.run-cancel svg {
+  margin-inline: -3px;
+  fill: currentColor;
+}
 .run-link-note {
-  flex-basis: 100%;
   color: var(--text-3);
   font-size: var(--font-size-meta);
 }
 
 /* The 360 px minimum: a smaller tile and tighter gaps leave the text room. */
 @media (max-width: 400px) {
+  /* All four filters in one row, in both languages, with two-digit counts. */
   .filters {
-    gap: 5px;
+    gap: 3px;
   }
   .filters > button {
-    padding: 0 9px;
+    gap: 3px;
+    padding: 0 5px;
+    font-size: var(--font-size-meta);
+    font-weight: 500;
+  }
+  .filters .tone-dot {
+    display: none;
   }
   .run-button {
     gap: 10px;
@@ -261,8 +276,25 @@
   .run-took .meta-dot {
     display: none;
   }
+  /* Cut in the middle an ID helps nobody; the accessible name keeps it. */
+  .run-number {
+    display: none;
+  }
   .run-details {
     padding: 0 10px 12px 46px;
+  }
+  .run-links {
+    gap: 6px;
+  }
+  .run-links .secondary-button.compact {
+    padding-inline: 7px;
+  }
+  .run-links .run-copy.compact {
+    width: 32px;
+    padding: 0;
+  }
+  .run-copy > span {
+    display: none;
   }
 }
 
