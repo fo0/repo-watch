@@ -50,8 +50,9 @@ export function ignoreHeld(event: KeyboardEvent) {
 }
 
 /**
- * The second click of a double-click on a notice's ×: the next notice stands
- * there by then. Only that one, so clicking on still closes them all.
+ * The second click of a double-click on a button that takes its row away (a
+ * notice's ×, a favorite's heart): the next row stands there by then. Only
+ * that one, so clicking on still takes them all.
  */
 export const secondClick = (event: MouseEvent) => event.detail === 2;
 
@@ -84,7 +85,7 @@ export function usable(target: Element | null | undefined) {
 }
 
 /** Whether any part of a control shows in the scrolling page body. */
-function inView(node: HTMLElement) {
+export function inView(node: HTMLElement) {
   const view = node.closest('.content')?.getBoundingClientRect();
   const box = node.getBoundingClientRect();
   return !view || (box.bottom > view.top && box.top < view.bottom);

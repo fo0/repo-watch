@@ -1,3 +1,8 @@
+<script lang="ts" module>
+  /** How long rows may go on moving after a turn of the wheel. */
+  const SCROLL_MS = 1000;
+</script>
+
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
@@ -13,7 +18,7 @@
     repo,
     access,
     start,
-    rowsSettled = () => true,
+    rowSettled = () => true,
   }: {
     run: Run | undefined;
     /** Full repository name, e.g. `owner/name`. */
@@ -28,8 +33,8 @@
       off: boolean;
       act: () => void;
     };
-    /** False right after rows moved: what the pointer hits was not aimed at. */
-    rowsSettled?: (() => boolean) | undefined;
+    /** False right after a run moved the row: the pointer meant another one. */
+    rowSettled?: () => boolean;
   } = $props();
 
   /** The button asks „Abbrechen?“ first; a second click cancels. */
@@ -49,20 +54,28 @@
   // the other.
   const meaning = $derived(stop ? `stop ${stop.id}` : start ? 'start' : null);
   let known: string | null = null;
-  /** The meaning changed just now: no press counts, and the button looks off. */
+  /** For a moment no press counts, and the button looks off. */
   let guarding = $state(false);
   let guard: ReturnType<typeof setTimeout> | undefined;
+  /**
+   * The user brought mouse and button together, by a move or by the wheel: the
+   * button did not just come to stand under a mouse at rest.
+   */
+  let aimed = false;
+  /** `performance.now()` of the last turn of the wheel. */
+  let scrolled = -Infinity;
   /** What the button meant when a pointer or a key went down on it. */
   let pointed: { id: number; meaning: string } | undefined;
   let keyed: string | undefined;
+  function pause() {
+    guarding = true;
+    clearTimeout(guard);
+    guard = setTimeout(() => (guarding = false), GUARD_MS);
+  }
   $effect.pre(() => {
     if (meaning === known) return;
     // A button that was not there has no other meaning to be mistaken for.
-    if (known && meaning) {
-      guarding = true;
-      clearTimeout(guard);
-      guard = setTimeout(() => (guarding = false), GUARD_MS);
-    }
+    if (known && meaning) pause();
     known = meaning;
     confirm.disarm();
   });
@@ -70,6 +83,14 @@
   /** '' in the guard: that press counts for nothing. */
   const meant = () => (settled() && meaning) || '';
 
+  function pointerdown({ button, pointerId: id, pointerType }: PointerEvent) {
+    // Meant for the row that stood here before: the button shows that the
+    // press did not count.
+    const meantHere = rowSettled() && (aimed || pointerType !== 'mouse');
+    if (button === 0 && !meantHere && !guarding) pause();
+    aimed = true;
+    pointed = { id, meaning: meant() };
+  }
   function press(event: MouseEvent) {
     // The click of a finger that went down on another row's button lands here
     // when the rows moved meanwhile: a pointer's click (`detail` above 0) needs
@@ -95,6 +116,8 @@
     if (stop) confirm.keydown(event, stop.id);
   }
 </script>
+
+<svelte:window onwheel={() => (scrolled = performance.now())} />
 
 <!-- One button in every state, so focus and a pressed key stay on it. The slot
      keeps its size: „Abbrechen?“ grows out of it to the left, over what stands
@@ -122,8 +145,10 @@
             ? text.confirmTitle
             : text.run}
       onclick={press}
-      onpointerdown={({ pointerId: id }) =>
-        (pointed = { id, meaning: rowsSettled() ? meant() : '' })}
+      onpointerenter={() => (aimed = performance.now() - scrolled < SCROLL_MS)}
+      onpointermove={() => (aimed = true)}
+      onpointerleave={() => (aimed = false)}
+      onpointerdown={pointerdown}
       onblur={() => {
         keyed = undefined;
         confirm.disarm();

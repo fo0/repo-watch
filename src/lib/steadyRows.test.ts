@@ -11,8 +11,8 @@ describe('SteadyRows', () => {
     const rows = new SteadyRows();
     const node = new EventTarget();
     const { destroy } = rows.watch(node as HTMLElement);
-    const does = (type: string, pointerType = 'mouse') =>
-      node.dispatchEvent(Object.assign(new Event(type), { pointerType }));
+    const does = (type: string, patch: object = { pointerType: 'mouse' }) =>
+      node.dispatchEvent(Object.assign(new Event(type), patch));
     return { rows, destroy, does };
   }
 
@@ -39,8 +39,8 @@ describe('SteadyRows', () => {
   it('ends at once when the mouse leaves, not with a finger or a pen', () => {
     const { rows, does } = setup();
     for (const type of ['touch', 'pen']) {
-      does('pointerdown', type);
-      does('pointerleave', type);
+      does('pointerdown', { pointerType: type });
+      does('pointerleave', { pointerType: type });
       expect(rows.held).toBe(true);
     }
     does('pointerleave');
@@ -50,11 +50,26 @@ describe('SteadyRows', () => {
     expect(rows.held).toBe(true);
   });
 
+  it('holds with a key that presses, not with one that moves on', () => {
+    for (const [key, held] of [
+      ['Enter', true],
+      [' ', true],
+      ['Tab', false],
+      ['F5', false],
+    ] as const) {
+      const { rows, destroy, does } = setup();
+      does('keydown', { key });
+      expect([key, rows.held]).toEqual([key, held]);
+      destroy();
+    }
+  });
+
   it('leaves neither a hold nor a timer behind', () => {
     const { rows, destroy, does } = setup();
     does('pointermove');
     destroy();
     does('pointermove');
+    does('keydown', { key: 'Enter' });
     expect([rows.held, vi.getTimerCount()]).toEqual([false, 0]);
   });
 });

@@ -103,6 +103,81 @@ test('a press right after a favorite came does nothing, one 1.5 s later starts',
   await expect.poll(() => starts(page)).toBe(1);
 });
 
+test('a favorite that kept its place starts right after another one came', async ({
+  page,
+}) => {
+  await open(page);
+  await report(page, run(8));
+  await expect(row(page, 8)).toBeVisible();
+  await button(page, 6).click();
+  await expect.poll(() => starts(page)).toBe(1);
+});
+
+test('a press where another stop came to stand under the resting mouse does nothing, and shows it', async ({
+  page,
+}) => {
+  await open(page, { runs: [run(1), run(2)] });
+  await openPage(page, 'repos');
+  for (const n of [1, 2])
+    await card(page, n).locator('.repository-toggle').click();
+  const stop = (n: number) => card(page, n).locator('.run-stop');
+  const at = await center(stop(1));
+  await page.mouse.move(...at);
+  await page.clock.runFor(STEADY);
+  await report(page, run(1), begun(2));
+  await expect.poll(() => center(stop(2))).toEqual(at);
+  // Also long after: only a move of the mouse shows what it is aimed at.
+  await page.clock.runFor(GUARD);
+  const press = async () => {
+    await page.mouse.down();
+    await page.mouse.up();
+  };
+  await press();
+  await expect(stop(2)).toHaveAttribute('aria-disabled', 'true');
+  await page.clock.runFor(600);
+  await press();
+  await page.clock.runFor(GUARD - 700);
+  await expect(stop(2)).toHaveAttribute('aria-disabled', 'true');
+  await page.clock.runFor(100);
+  await expect(stop(2)).not.toHaveAttribute('aria-disabled');
+  await expect(stop(2)).toHaveText('');
+  // Whoever presses again means it.
+  await press();
+  await expect(stop(2)).toHaveText('Abbrechen?');
+  expect(await cancels(page)).toEqual([]);
+});
+
+test('a press counts where the wheel brought the button under the mouse', async ({
+  page,
+}) => {
+  await open(page, { runs: [run(1), run(2)] }, 560);
+  await openPage(page, 'repos');
+  for (const n of [1, 2])
+    await card(page, n).locator('.repository-toggle').click();
+  const stop = (n: number) => card(page, n).locator('.run-stop');
+  const [x, y] = await center(stop(1));
+  const [, next] = await center(stop(2));
+  await page.mouse.move(x, y);
+  await page.clock.runFor(STEADY);
+  await page.mouse.wheel(0, next - y);
+  await expect.poll(() => center(stop(2))).toEqual([x, y]);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(stop(2)).toHaveText('Abbrechen?');
+});
+
+test('a double-click on a heart removes one favorite, not the next one too', async ({
+  page,
+}) => {
+  await open(page);
+  const heart = row(page, 2).locator('.pin-heart');
+  const at = await center(heart);
+  await page.mouse.dblclick(...at);
+  await expect(row(page, 2)).toHaveCount(0);
+  expect(await pins(page)).toEqual([1, 3, 4, 5, 6, 7]);
+  expect(await readCalls(page, 'delete_pin')).toHaveLength(1);
+});
+
 test('a run that begins in view, a search and a removal block no press', async ({
   page,
 }) => {
@@ -144,6 +219,24 @@ test('a favorite removed, brought back or added shows at once while rows hold st
   await expect.poll(() => pins(page)).toEqual([...upTo(6), 9, 10]);
 });
 
+test('a favorite brought back or added shows beyond the sixth until the user leaves the overview', async ({
+  page,
+}) => {
+  await open(page);
+  await row(page, 2).locator('.pin-heart').click();
+  await expect(row(page, 2)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Rückgängig' }).click();
+  // The core puts it at the end of the list.
+  await expect.poll(() => pins(page)).toEqual([1, 3, 4, 5, 6, 7, 2]);
+  await card(page, 10).locator('.repository-toggle').click();
+  await card(page, 10).locator('.favorite-button').click();
+  await expect.poll(() => pins(page)).toEqual([1, 3, 4, 5, 6, 7, 2, 10]);
+  await openPage(page, 'runs');
+  await openPage(page, 'overview');
+  await expect(row(page, 1)).toBeVisible();
+  expect(await pins(page)).toEqual([1, 3, 4, 5, 6, 7]);
+});
+
 test('a repository hidden and brought back is back in its place while rows hold still', async ({
   page,
 }) => {
@@ -166,8 +259,13 @@ test('a repository hidden and brought back is back in its place while rows hold 
     .toEqual([6, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14]);
 });
 
-for (const where of ['overview', 'repos'] as const)
-  test(`an armed stop stays under the pointer when a run starts elsewhere (${where})`, async ({
+for (const [where, by] of [
+  ['overview', 'mouse'],
+  ['repos', 'mouse'],
+  ['overview', 'Enter'],
+  ['repos', 'Space'],
+] as const)
+  test(`an armed stop stays where it is when a run starts elsewhere (${where}, ${by})`, async ({
     page,
   }) => {
     await open(page, { runs: [run(2)], pins: [favorite(1)] });
@@ -175,13 +273,17 @@ for (const where of ['overview', 'repos'] as const)
     await card(page, 2).locator('.repository-toggle').click();
     const stop = card(page, 2).locator('.run-stop');
     const at = await center(stop);
-    await page.mouse.click(...at);
+    if (by !== 'mouse') await leaveList(page);
+    await stop.focus();
+    const press = () =>
+      by === 'mouse' ? page.mouse.click(...at) : page.keyboard.press(by);
+    await press();
     await expect(stop).toHaveText('Abbrechen?');
     await page.clock.runFor(600);
     await report(page, run(2), begun(7));
     await expect(card(page, 7).locator('.repository-open')).toBeVisible();
     expect((await repos(page)).slice(0, 3)).toEqual([1, 2, 3]);
-    await page.mouse.click(...at);
+    await press();
     await expect
       .poll(() => cancels(page))
       .toEqual([{ repoId: 'repo-2', runId: 7002 }]);

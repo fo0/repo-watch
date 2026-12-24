@@ -67,6 +67,8 @@ function sibling(card: HTMLElement, forward: boolean) {
  * direct starts. They report in the banner, never in a dialog.
  */
 export class Favorites {
+  /** Saved or brought back lately: the overview shows them beyond its cap. */
+  added = $state.raw(new Set<string>());
   #panel: Panel;
   #bridge: Bridge;
   #mutate: PinMutation;
@@ -182,6 +184,7 @@ export class Favorites {
 
   /** A favorite was saved: an undo offer for the same favorite is moot. */
   saved(pin: Pin) {
+    this.added = new Set(this.added).add(pin.id);
     for (const [key, removed] of this.#removed)
       if (this.#readds(removed, pin)) this.#forget(key);
   }
@@ -244,7 +247,10 @@ export class Favorites {
     // The identical favorite: same id, label and inputs.
     const done = await this.#change(
       () => this.#bridge.savePin(pin),
-      () => panel.showNotice(m().favorites.notices.restored(pin.label)),
+      () => {
+        this.saved(pin);
+        panel.showNotice(m().favorites.notices.restored(pin.label));
+      },
       () => this.#offer(key, removed),
     );
     if (done !== null) await this.#focusAfterUndo(key, pin.id);

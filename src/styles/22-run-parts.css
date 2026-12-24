@@ -184,7 +184,8 @@ label.run-state:hover > .run-state-text {
   color: var(--text-3);
   cursor: progress;
 }
-.run-stop:focus-visible {
+/* The list's frame would cut a wider ring, the start's as well. */
+.run-stop-slot > button:focus-visible {
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: no-preference) {

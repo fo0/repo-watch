@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import EmptyState, { type NextStep } from './EmptyState.svelte';
   import FavoriteTiles from './FavoriteTiles.svelte';
   import Icon from './Icon.svelte';
@@ -61,9 +62,14 @@
     ({ id }) => id,
     (pin) => {
       const last = pinRun(pin);
-      return !!last && isCurrent(last, $minuteClock);
+      return (
+        panel.favorites.added.has(pin.id) ||
+        (!!last && isCurrent(last, $minuteClock))
+      );
     },
   );
+  // What the user added shows until they leave the overview.
+  onDestroy(() => (panel.favorites.added = new Set()));
   const groupCap = new SteadyCap<(typeof groups)[number]>(
     CAPS.repos,
     ({ repo }) => repo.id,
@@ -158,7 +164,7 @@
           onLaunch={modals.launchPin}
           lastRun={pinRun}
           {access}
-          rowsSettled={pinCap.settled}
+          settled={pinCap.settled}
           demo={panel.demo}
         />{:else}<p class="section-empty">
           {m().shell.overview.noFavorites}

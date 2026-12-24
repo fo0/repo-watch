@@ -1,5 +1,5 @@
 import { tick } from 'svelte';
-import { focusRevealedRun, hasDom, landing, usable } from './focus';
+import { focusRevealedRun, hasDom, inView, landing, usable } from './focus';
 import { m } from './i18n/index.svelte';
 import type { Notices } from './notices.svelte';
 import type { ActivityFilter } from './runs';
@@ -34,25 +34,27 @@ function focused() {
 const focusKey = (opener: HTMLElement | null) =>
   opener?.closest<HTMLElement>('[data-focus-key]')?.dataset.focusKey ?? null;
 /**
- * The opener, else its rebuilt twin, else the button that opens the page.
- * `preventScroll` leaves an overview that came back at its place there.
+ * The opener, else its rebuilt twin, else the button that opens the page. An
+ * overview that came back at its place (`kept`) stays there, unless the opener
+ * was `seen` when the page opened and its row moved out of sight meanwhile.
  */
 function focusBack(
   opener: HTMLElement | null,
   key: string | null,
   page: SubPage,
-  preventScroll: boolean,
+  { kept, seen }: { kept: boolean; seen: boolean },
 ) {
   const twin = key
     ? document.querySelector<HTMLElement>(
         `[data-focus-key="${CSS.escape(key)}"]`,
       )
     : null;
-  (
+  const target =
     [opener, twin].find(usable) ??
     document.querySelector<HTMLElement>(`[data-maximize="${page}"]`) ??
-    landing()
-  )?.focus({ preventScroll });
+    landing();
+  const gone = seen && !!target && !inView(target);
+  target?.focus({ preventScroll: kept && !gone });
 }
 
 /**
@@ -70,6 +72,7 @@ export class PanelView {
   /** Set by the body: the overview is back at the place it was left at. */
   placeKept = false;
   #openerKey: string | null = null;
+  #openerSeen = false;
   #panel: RunReveal;
 
   constructor(panel: RunReveal) {
@@ -116,11 +119,17 @@ export class PanelView {
   back = () => {
     if (this.page === 'overview') return false;
     const left = this.page;
-    const [opener, key] = [this.opener, this.#openerKey];
+    const [opener, key, seen] = [
+      this.opener,
+      this.#openerKey,
+      this.#openerSeen,
+    ];
     this.page = 'overview';
     this.#remember(null);
     if (hasDom())
-      void tick().then(() => focusBack(opener, key, left, this.placeKept));
+      void tick().then(() =>
+        focusBack(opener, key, left, { kept: this.placeKept, seen }),
+      );
     return true;
   };
 
@@ -156,6 +165,7 @@ export class PanelView {
     const dom = hasDom();
     this.opener = opener !== undefined ? opener : dom ? focused() : null;
     this.#openerKey = dom ? focusKey(this.opener) : null;
+    this.#openerSeen = dom && !!this.opener && inView(this.opener);
   }
 
   /** A changed account starts with an empty search. */

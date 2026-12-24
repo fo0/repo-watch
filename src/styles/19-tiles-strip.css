@@ -104,7 +104,10 @@
   /* Gear, heart and start with their gaps: what „Abbrechen?“ covers. */
   --pin-actions: 96px;
 }
+/* As much room below as the line takes above: the buttons stand on whole
+   pixels and keep that distance. */
 .pin-row + .pin-row {
+  padding-bottom: 1px;
   border-top: 1px solid var(--border);
 }
 .pin-row:hover {

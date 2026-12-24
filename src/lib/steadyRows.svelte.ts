@@ -1,17 +1,17 @@
 import { ARM_MS } from './armedConfirm.svelte';
 
 /**
- * How long rows keep their places after the pointer last did something. Longer
- * than „Abbrechen?“ waits, so the confirming click finds the button it was
- * aimed at.
+ * How long rows keep their places after the user last did something in them.
+ * Longer than „Abbrechen?“ waits, so the confirming press finds the button it
+ * was aimed at.
  */
 export const STEADY_MS = ARM_MS + 1000;
 
-/** Whether the pointer is at work in a list: its rows then keep their places. */
+/** Whether the user is at work in a list: its rows then keep their places. */
 export class SteadyRows {
   held = $state(false);
   #timer: ReturnType<typeof setTimeout> | undefined;
-  /** `performance.now()` when the hold ends unless the pointer does more. */
+  /** `performance.now()` when the hold ends unless the user does more. */
   #until = 0;
 
   /** One timer that waits for the rest, not a new one with every move. */
@@ -23,6 +23,10 @@ export class SteadyRows {
   #hold = () => {
     this.#until = performance.now() + STEADY_MS;
     if (!this.held) this.#check();
+  };
+  /** These press what has the focus; other keys only move it. */
+  #key = ({ key }: KeyboardEvent) => {
+    if (key === 'Enter' || key === ' ') this.#hold();
   };
   #release = () => {
     clearTimeout(this.#timer);
@@ -38,10 +42,12 @@ export class SteadyRows {
     const work = ['pointermove', 'pointerdown', 'pointerup', 'wheel'];
     for (const type of work)
       node.addEventListener(type, this.#hold, { passive: true });
+    node.addEventListener('keydown', this.#key);
     node.addEventListener('pointerleave', this.#leave);
     return {
       destroy: () => {
         for (const type of work) node.removeEventListener(type, this.#hold);
+        node.removeEventListener('keydown', this.#key);
         node.removeEventListener('pointerleave', this.#leave);
         this.#release();
       },

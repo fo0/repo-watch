@@ -56,22 +56,28 @@ describe('SteadyCap', () => {
     expect(show('bcdeFG', true)).toBe('bcFG');
   });
 
-  it('is unsettled for a while once rows came or went with their runs', () => {
+  /** The rows a press does not count on yet. */
+  const moving = (cap: SteadyCap<string>) =>
+    letters('abcdefg')
+      .filter((row) => !cap.settled(row))
+      .join('');
+
+  it('is unsettled for a while where a run moved a row, not above it', () => {
     const { cap, show } = setup();
-    show('abcde');
-    expect(cap.settled()).toBe(true);
+    show('abcdefG');
+    expect(moving(cap)).toBe('');
     // A run in view or a refresh without one moves nothing.
-    show('aBcde');
-    show('abcde');
-    expect(cap.settled()).toBe(true);
-    show('abcDe');
-    expect(cap.settled()).toBe(false);
+    show('aBcdefG');
+    show('abcdefG');
+    expect(moving(cap)).toBe('');
+    expect(show('abcDefG')).toBe('abDG');
+    expect(moving(cap)).toBe('dg');
     vi.advanceTimersByTime(GUARD_MS - 1);
-    expect(cap.settled()).toBe(false);
+    expect(moving(cap)).toBe('dg');
     vi.advanceTimersByTime(1);
-    expect(cap.settled()).toBe(true);
-    show('abcde');
-    expect(cap.settled()).toBe(false);
+    expect(moving(cap)).toBe('');
+    expect(show('abcdefG')).toBe('abG');
+    expect(moving(cap)).toBe('g');
   });
 
   it('stays settled when the user removes a row or searches', () => {
@@ -81,6 +87,6 @@ describe('SteadyCap', () => {
     expect(cap.all(letters('acDe')).join('')).toBe('acDe');
     // After a search the runs count anew, also during a hold.
     expect(show('Acdef', true)).toBe('Ac');
-    expect(cap.settled()).toBe(true);
+    expect(moving(cap)).toBe('');
   });
 });

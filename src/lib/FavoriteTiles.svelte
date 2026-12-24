@@ -4,7 +4,7 @@
   import RunState from './RunState.svelte';
   import RunStop from './RunStop.svelte';
   import UncertainStartHelp from './UncertainStartHelp.svelte';
-  import { holdFocus, nearestRow } from './focus';
+  import { holdFocus, nearestRow, secondClick } from './focus';
   import { m } from './i18n/index.svelte';
   import type { LastRun } from './repoActivity';
   import { runKey, type RunAccess } from './runAccess';
@@ -23,7 +23,7 @@
     onLaunch,
     lastRun,
     access,
-    rowsSettled,
+    settled = () => true,
     help = false,
     demo = true,
   }: {
@@ -45,8 +45,8 @@
     /** What the favorite's own target does or last did (`favoriteRun`). */
     lastRun: (pin: Pin) => LastRun | null;
     access: RunAccess;
-    /** Whether the rows have stood long enough for a press on one to be meant. */
-    rowsSettled?: (() => boolean) | undefined;
+    /** Whether a row has stood long enough for a press on it to be meant. */
+    settled?: (pin: Pin) => boolean;
     /** The uncertain marker opens its help (Favoriten page), not just a tooltip. */
     help?: boolean;
     demo?: boolean;
@@ -144,7 +144,8 @@
         aria-label={names.remove}
         title={m().favorites.tiles.remove}
         aria-disabled={can.canRemove ? undefined : 'true'}
-        onclick={() => can.canRemove && onRemove(pin.id)}
+        onclick={(event) =>
+          can.canRemove && !secondClick(event) && onRemove(pin.id)}
       >
         <Icon name="heart" size={14} />
       </button>
@@ -156,7 +157,7 @@
         run={last?.run}
         {repo}
         {access}
-        {rowsSettled}
+        rowSettled={() => settled(pin)}
         start={{
           name: names.start,
           title: can.reason ?? m().favorites.tiles.start,

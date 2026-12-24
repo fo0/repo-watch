@@ -494,24 +494,39 @@ test('Tab goes from the name to the run state and on to the row’s other contro
 }) => {
   await openPanel(page, { flows: [101, 106] });
   await row(page, 101).locator('.pin-open').focus();
-  for (const control of [
-    '.run-state-mark',
-    '.pin-edit',
-    '.pin-heart',
-    '.run-stop',
-  ]) {
+  for (const [flow, control] of [
+    [101, '.run-state-mark'],
+    [101, '.pin-edit'],
+    [101, '.pin-heart'],
+    [101, '.run-stop'],
+    [106, '.pin-open'],
+    [106, '.run-state-mark'],
+    [106, '.pin-edit'],
+    [106, '.pin-heart'],
+    [106, '.pin-start'],
+  ] as const) {
     await page.keyboard.press('Tab');
-    const focused = row(page, 101).locator(control);
+    const focused = row(page, flow).locator(control);
     await expect(focused).toBeFocused();
-    // The row clips what stands out of it: a button's ring stays within.
-    if (control === '.run-state-mark') continue;
-    const ring = await focused.evaluate((node) => {
+    // The list's frame cuts what stands out of the row: a button's ring stays
+    // within. Name and run state draw theirs around the text.
+    if (['.pin-open', '.run-state-mark'].includes(control)) continue;
+    const room = await focused.evaluate((node) => {
       const { outlineOffset, outlineWidth } = getComputedStyle(node);
-      const top = (item: Element) => item.getBoundingClientRect().top;
-      const out = parseFloat(outlineOffset) + parseFloat(outlineWidth);
-      return top(node) - out - top(node.closest('.pin-row')!);
+      const [box, row] = [node, node.closest('.pin-row')!].map((item) =>
+        item.getBoundingClientRect(),
+      );
+      return (
+        Math.min(
+          box!.top - row!.top,
+          row!.right - box!.right,
+          row!.bottom - box!.bottom,
+        ) -
+        parseFloat(outlineOffset) -
+        parseFloat(outlineWidth)
+      );
     });
-    expect(ring).toBeGreaterThanOrEqual(0);
+    expect([control, Math.min(room, 0)]).toEqual([control, 0]);
   }
 });
 

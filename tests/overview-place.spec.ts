@@ -6,7 +6,17 @@ import {
   maximizeButton,
   openPage,
 } from './support/demo';
-import { center, open, row, run, scrollTop } from './support/steadyRows';
+import {
+  begun,
+  card,
+  center,
+  open,
+  report,
+  row,
+  run,
+  scrollTop,
+  upTo,
+} from './support/steadyRows';
 
 /**
  * The overview keeps its scroll position while another page shows (labelled
@@ -60,6 +70,21 @@ test('the place in the overview brings a run state back where it was, with focus
   await page.keyboard.press('Escape');
   await expect(mark).toBeFocused();
   expect(await center(mark)).toEqual(at);
+});
+
+test('the place in the overview gives way to a row that moved out of sight meanwhile', async ({
+  page,
+}) => {
+  await open(page, { runs: [run(1)] }, 560);
+  await card(page, 1).locator('.repository-toggle').click();
+  const mark = card(page, 1).locator('.run-state-mark');
+  await mark.click();
+  await expect(page.locator('.tray')).toHaveAttribute('data-page', 'runs');
+  // Nine repositories and three favorites more stand above it by then.
+  await report(page, run(1), ...upTo(10).slice(1).map(begun));
+  await page.keyboard.press('Escape');
+  await expect(mark).toBeFocused();
+  await expect(mark).toBeInViewport({ ratio: 1 });
 });
 
 for (const [where, top] of [
