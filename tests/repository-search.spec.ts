@@ -338,7 +338,13 @@ test.describe('native', () => {
     await page.evaluate(() =>
       (window as unknown as { releaseOpen: () => void }).releaseOpen(),
     );
-    // Loaded repositories sort before the ones still to open.
+    await expect(
+      row.getByRole('button', { name: 'Archive sync · main', exact: true }),
+    ).toBeVisible();
+    // Loaded repositories sort before the ones still to open, once the rows no
+    // longer hold still for the user at work in them.
+    await expect(names.last()).toHaveText('demo-dev/archive-tools-demo');
+    await page.clock.runFor(5000);
     await expect(names.first()).toHaveText('demo-dev/archive-tools-demo');
     await expect(toggle).toBeFocused();
     // The arrow keys go on from there.
