@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/demo.json';
-import { lastActivity, lastRun, repositoryActivity } from './repoActivity';
-import type { Snapshot } from './types';
+import {
+  FRESH_MS,
+  favoriteRun,
+  isCurrent,
+  lastActivity,
+  lastRun,
+  repositoryActivity,
+  workflowRun,
+} from './repoActivity';
+import type { Run, Snapshot } from './types';
 
 // Synthetic fixtures only.
 const snapshot = () => structuredClone(fixture) as Snapshot;
@@ -15,14 +23,17 @@ describe('lastRun', () => {
     expect(lastRun(data, 'demo-personal-kit')).toEqual({
       at: '2026-10-31T09:44:00Z',
       active: true,
+      run: data.runs[1],
     });
     expect(lastRun(data, 'demo-personal-kit', 101)).toEqual({
       at: '2026-10-31T09:42:00Z',
       active: true,
+      run: data.runs[0],
     });
     expect(lastRun(data, 'demo-personal-site', 301)).toEqual({
       at: '2026-10-31T09:35:00Z',
       active: false,
+      run: data.runs[3],
     });
     // A workflow of another repository with the same id never counts.
     expect(lastRun(data, 'demo-team-tools', 101)).toBeNull();
@@ -65,13 +76,44 @@ describe('lastRun', () => {
     expect(lastRun(data, 'demo-personal-kit')).toEqual({
       at: '2026-10-31T09:44:00Z',
       active: false,
+      run: data.runs[1],
     });
+  });
+
+  it('names the newest run itself only while the snapshot holds it', () => {
+    const data = snapshot();
+    const site = data.workflows.find((workflow) => workflow.id === 301)!;
+    // The lookup saw the same run, or an older one: the held run speaks.
+    for (const at of ['2026-10-31T09:35:00Z', '2026-10-30T08:00:00Z']) {
+      site.lastRunAt = at;
+      expect(lastRun(data, 'demo-personal-site', 301)?.run?.id).toBe(8404);
+    }
+    // It knows a newer one: how that ended is unknown.
+    site.lastRunAt = '2026-10-31T11:00:00Z';
+    expect(lastRun(data, 'demo-personal-site', 301)).toStrictEqual({
+      at: '2026-10-31T11:00:00Z',
+      active: false,
+    });
+  });
+
+  it('takes the higher number of two runs that started together', () => {
+    const [run] = snapshot().runs;
+    const runs = [
+      { ...run!, id: 2 },
+      { ...run!, id: 3 },
+      { ...run!, id: 1 },
+    ];
+    expect(lastRun({ runs, workflows: [] }, run!.repoId)?.run?.id).toBe(3);
   });
 
   it('rides along with each loaded repository row', () => {
     const groups = repositoryActivity(snapshot(), '', '');
     const kit = groups.find(({ repo }) => repo.id === 'demo-personal-kit')!;
-    expect(kit.last).toEqual({ at: '2026-10-31T09:44:00Z', active: true });
+    expect(kit.last).toMatchObject({
+      at: '2026-10-31T09:44:00Z',
+      active: true,
+      run: { id: 8402 },
+    });
     expect(kit.runs.map((run) => run.id)).toEqual([8401, 8402, 8405]);
     const api = groups.find(({ repo }) => repo.id === 'demo-work-api')!;
     expect(api.last).toBeNull();
@@ -189,6 +231,25 @@ describe('repository search', () => {
     ]);
   });
 
+  it('matches a workflow by the branch of its open runs, its repository with it', () => {
+    const found = (query: string, data = snapshot()) =>
+      repositoryActivity(data, '', query).map(({ repo, workflows }) => [
+        repo.id,
+        workflows.map((workflow) => workflow.name),
+      ]);
+    // Checks #8402 is queued on develop.
+    expect(found('develop')).toEqual([['demo-personal-kit', ['Checks']]]);
+    expect(found('DEVELOP kit checks')).toEqual([
+      ['demo-personal-kit', ['Checks']],
+    ]);
+    expect(found('develop build')).toEqual([]);
+    // Desktop build ran on v0.1.0, but no longer does.
+    expect(found('v0.1.0')).toEqual([]);
+    const ended = snapshot();
+    for (const run of ended.runs) run.status = 'completed';
+    expect(found('develop', ended)).toEqual([]);
+  });
+
   it('keeps the account filter and never lists them without a query', () => {
     const data = snapshot();
     expect(repositoryActivity(data, 'demo-personal', 'sandbox')).toEqual([]);
@@ -228,5 +289,154 @@ describe('repository search', () => {
         ({ repo }) => repo.id === 'demo-extra',
       ),
     ).toBe(true);
+  });
+});
+
+describe('favoriteRun', () => {
+  const pin = { repoId: 'demo-personal-kit', workflowId: 101, ref: 'main' };
+  const run = (id: number, patch: Partial<Run> = {}): Run => ({
+    id,
+    repoId: pin.repoId,
+    workflowId: pin.workflowId,
+    name: 'Desktop build',
+    branch: pin.ref,
+    status: 'in_progress',
+    conclusion: null,
+    createdAt: '2026-10-31T08:00:00Z',
+    updatedAt: '2026-10-31T08:01:00Z',
+    htmlUrl: '',
+    ...patch,
+  });
+  const done = { status: 'completed', conclusion: 'success' } as const;
+  const of = (...runs: Run[]) => favoriteRun({ ...snapshot(), runs }, pin);
+
+  it('prefers the leading open run to a newer finished one', () => {
+    const newer = run(3, { ...done, createdAt: '2026-10-31T09:00:00Z' });
+    const queued = run(2, {
+      status: 'queued',
+      createdAt: '2026-10-31T09:00:00Z',
+    });
+    const waiting = run(1, { status: 'waiting' });
+    expect(of(newer, queued, waiting)).toEqual({
+      at: waiting.createdAt,
+      active: true,
+      run: waiting,
+    });
+  });
+
+  it('else takes the newest one, on a tie the higher number', () => {
+    const [a, b, old] = [
+      run(5, done),
+      run(6, done),
+      run(9, { ...done, createdAt: '2026-10-30T08:00:00Z' }),
+    ];
+    expect(of(old, a, b)).toEqual({ at: b.createdAt, active: false, run: b });
+  });
+
+  it('leaves out other branches, workflows and repositories', () => {
+    const own = run(1, done);
+    const others = [
+      run(2, { branch: 'develop' }),
+      run(3, { workflowId: 102 }),
+      run(4, { repoId: 'demo-personal-site' }),
+    ];
+    expect(of(own, ...others)?.run).toBe(own);
+    expect(of(...others)).toBeNull();
+  });
+
+  it('knows a time alone only while no run of the workflow is known', () => {
+    const at = '2026-10-20T07:00:00Z';
+    const workflows = snapshot().workflows.map((workflow) => ({
+      ...workflow,
+      lastRunAt: at,
+    }));
+    const known = (...runs: Run[]) => favoriteRun({ workflows, runs }, pin);
+    expect(known()).toEqual({ at, active: false });
+    // The time may be that of the other branch.
+    expect(known(run(2, { ...done, branch: 'develop' }))).toBeNull();
+    expect(favoriteRun({ workflows: [], runs: [] }, pin)).toBeNull();
+  });
+});
+
+describe('the run of a workflow', () => {
+  const workflow = snapshot().workflows[0]!;
+  const run = (id: number, start: string, patch: Partial<Run> = {}): Run => ({
+    id,
+    repoId: workflow.repoId,
+    workflowId: workflow.id,
+    name: workflow.name,
+    branch: 'main',
+    status: 'completed',
+    conclusion: 'success',
+    createdAt: `2026-10-31T${start}:00Z`,
+    updatedAt: `2026-10-31T${start}:30Z`,
+    htmlUrl: '',
+    ...patch,
+  });
+  const open = { status: 'in_progress', conclusion: null } as const;
+
+  it('is the leading open one on any branch, with the number of open ones', () => {
+    const old = run(1, '08:00', { ...open, branch: 'develop' });
+    const newer = run(2, '09:00');
+    const queued = run(3, '10:00', { ...open, status: 'queued' });
+    expect(workflowRun([newer, old], workflow)).toEqual({
+      at: old.createdAt,
+      active: true,
+      run: old,
+      open: 1,
+    });
+    expect(workflowRun([queued, old, newer], workflow)).toMatchObject({
+      run: old,
+      open: 2,
+    });
+  });
+
+  it('else is the last one, or its time alone, or nothing', () => {
+    const others = [
+      run(4, '11:00', { ...open, workflowId: 102 }),
+      run(5, '11:00', { ...open, repoId: 'demo-personal-site' }),
+    ];
+    const last = run(2, '09:00', { branch: 'develop' });
+    expect(workflowRun([run(1, '08:00'), last, ...others], workflow)).toEqual({
+      at: last.createdAt,
+      active: false,
+      run: last,
+      open: 0,
+    });
+    const lastRunAt = '2026-10-20T07:00:00Z';
+    expect(workflowRun(others, { ...workflow, lastRunAt })).toEqual({
+      at: lastRunAt,
+      active: false,
+      open: 0,
+    });
+    expect(workflowRun(others, workflow)).toBeNull();
+  });
+});
+
+describe('isCurrent', () => {
+  const ended = '2026-10-31T09:00:00Z';
+  const last = (patch: Partial<Run>, active = false) => ({
+    at: '2026-10-31T08:00:00Z',
+    active,
+    run: { ...snapshot().runs[0]!, updatedAt: ended, ...patch },
+  });
+  const after = (time: number) => Date.parse(ended) + time;
+
+  it('holds while a run is open and for 10 minutes after it ended', () => {
+    const open = last({ status: 'in_progress' }, true);
+    expect(isCurrent(open, after(5 * FRESH_MS))).toBe(true);
+    for (const conclusion of ['success', 'failure', 'cancelled'] as const) {
+      const over = last({ status: 'completed', conclusion });
+      // The minute clock may be behind the run's end.
+      expect(isCurrent(over, after(-1000))).toBe(true);
+      expect(isCurrent(over, after(FRESH_MS - 1))).toBe(true);
+      expect(isCurrent(over, after(FRESH_MS))).toBe(false);
+    }
+    expect(FRESH_MS).toBe(600_000);
+  });
+
+  it('leaves out a stuck run and one known by time only', () => {
+    expect(isCurrent(last({ status: 'stuck' }), after(0))).toBe(false);
+    expect(isCurrent({ at: ended, active: false }, after(0))).toBe(false);
   });
 });

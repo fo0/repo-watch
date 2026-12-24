@@ -1,5 +1,10 @@
 import { expect, test, type Page } from './support/test';
-import { openPage } from './support/demo';
+import {
+  historyButton,
+  openLaunch,
+  openPage,
+  startableFavorite,
+} from './support/demo';
 
 /** Resolves a CSS system color in the page, e.g. `Canvas`. */
 const systemColor = (page: Page, color: string) =>
@@ -32,7 +37,10 @@ test('run strip cells stay apart in forced colors', async ({ page }) => {
     });
   const ok = await paint(cell('demo-dev/launch-kit-demo', 'ok'));
   const fail = await paint(cell('demo-dev/website-demo', 'fail'));
-  const running = await paint(cell('demo-dev/launch-kit-demo', 'run'));
+  // Its usual time is unknown, so its fill covers the whole cell.
+  const running = await paint(
+    cell('demo-dev/launch-kit-demo', 'run').locator('.run-progress'),
+  );
   const queued = await paint(cell('demo-dev/launch-kit-demo', 'queue'));
   const none = await paint(cell('demo-dev/website-demo', 'none'));
   // Success solid text colour, failure Mark, running Highlight; other runs a
@@ -48,6 +56,48 @@ test('run strip cells stay apart in forced colors', async ({ page }) => {
   const fills = [ok, fail, running, queued].map((cell) => cell.background);
   expect(new Set(fills).size).toBe(4);
   expect(none.border).not.toBe(queued.border);
+});
+
+test('the Verlauf button keeps badge and pressed state in forced colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  const button = historyButton(page);
+  const badge = button.locator('.history-badge');
+  const highlight = await systemColor(page, 'Highlight');
+  await expect(badge).toHaveCSS('background-color', highlight);
+  await expect(button).not.toHaveCSS('background-color', highlight);
+  await button.click();
+  await expect(button).toHaveCSS('background-color', highlight);
+  await expect(badge).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Canvas'),
+  );
+  await expect(badge).toHaveCSS('color', await systemColor(page, 'CanvasText'));
+});
+
+test('a stop button whose cancel is on its way is grey in forced colors', async ({
+  page,
+}) => {
+  // The demo answers after 300 ms; a paused clock holds the cancel in flight.
+  await page.clock.install();
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  await page.clock.pauseAt(Date.now() + 2000);
+  const grey = await systemColor(page, 'GrayText');
+  const stop = page.locator('.pin-row [data-cancel-run="8401"]');
+  await stop.click();
+  await page.clock.runFor(500);
+  await stop.click();
+  await expect(stop).toHaveAttribute('aria-disabled', 'true');
+  await expect(stop).toHaveCSS('color', grey);
+  await openPage(page, 'runs');
+  const run = page.locator('article.run').filter({ hasText: '#8401' });
+  await run.locator('.run-button').click();
+  const cancel = run.locator('.run-cancel');
+  await expect(cancel).toHaveAttribute('aria-disabled', 'true');
+  await expect(cancel).toHaveCSS('color', grey);
 });
 
 test('Verlauf status tiles and dots stay apart in forced colors', async ({
@@ -105,6 +155,7 @@ test('favorite rows keep their heart filled and their start outlined in forced c
 }) => {
   await page.emulateMedia({ forcedColors: 'active' });
   await page.goto('/');
+  await startableFavorite(page);
   const row = page
     .getByRole('region', { name: 'Favoriten', exact: true })
     .locator('.pin-row')
@@ -119,7 +170,7 @@ test('favorite rows keep their heart filled and their start outlined in forced c
   );
 });
 
-test('the chosen „Darstellung“ keeps its frame in forced colors on a light OS', async ({
+test('the chosen „Darstellung“ and „Speichern“ without changes stay marked in forced colors on a light OS', async ({
   page,
 }) => {
   await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
@@ -133,9 +184,60 @@ test('the chosen „Darstellung“ keeps its frame in forced colors on a light O
     dialog.locator('.theme-option').filter({
       has: page.getByRole('radio', { name, exact: true }),
     });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  const grey = await systemColor(page, 'GrayText');
+  await expect(save).toHaveCSS('color', grey);
   await choice('Dunkel').getByRole('radio').check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const highlight = await systemColor(page, 'Highlight');
   await expect(choice('Dunkel')).toHaveCSS('border-top-color', highlight);
   await expect(choice('Hell')).not.toHaveCSS('border-top-color', highlight);
+  // Its radio is invisible, so the segment is filled like the selected tab.
+  await expect(choice('Dunkel')).toHaveCSS('background-color', highlight);
+  await expect(choice('Dunkel')).toHaveCSS(
+    'color',
+    await systemColor(page, 'HighlightText'),
+  );
+  await expect(save).not.toHaveCSS('color', grey);
+});
+
+test('the switch of „Updates automatisch installieren“ tells on from off in forced colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+  const drawn = page.locator('.update-panel .switch');
+  await expect(drawn).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Highlight'),
+  );
+  await page.getByRole('checkbox').uncheck();
+  await expect(drawn).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Canvas'),
+  );
+});
+
+test('the arrow of a select reads like its text in forced colors, on and off', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  const select = (await openLaunch(page)).getByLabel('Workflow', {
+    exact: true,
+  });
+  const arrow = select.locator('xpath=following-sibling::*[1]');
+  await expect(arrow).toHaveCSS(
+    'stroke',
+    await systemColor(page, 'CanvasText'),
+  );
+  // As while a start runs.
+  await select.evaluate((node: HTMLSelectElement) => (node.disabled = true));
+  const grey = await systemColor(page, 'GrayText');
+  await expect(select).toHaveCSS('color', grey);
+  await expect(arrow).toHaveCSS('stroke', grey);
 });

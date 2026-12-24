@@ -18,7 +18,7 @@
   }
 </script>
 
-<section class="theme-setting" aria-labelledby="theme-heading">
+<section class="setting" aria-labelledby="theme-heading">
   <h3 id="theme-heading">{m().settings.theme.heading}</h3>
   <div class="theme-options" role="radiogroup" aria-labelledby="theme-heading">
     {#each options as option (option.value)}

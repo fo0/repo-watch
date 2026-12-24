@@ -18,8 +18,24 @@ export const HISTORY_LIMIT = 50;
 export const runStart = (run: Pick<Run, 'createdAt' | 'startedAt'>) =>
   run.startedAt ?? run.createdAt;
 /** Orders runs by `runStart`, newest first. */
-const byStart = (a: Run, b: Run) =>
+export const byStart = (a: Run, b: Run) =>
   Date.parse(runStart(b)) - Date.parse(runStart(a));
+
+/** Of several open runs one in progress speaks first, a queued one last. */
+const LEADING: readonly Run['status'][] = ['in_progress', 'waiting', 'queued'];
+/**
+ * The open run that speaks for several: by status as in `LEADING`, then the
+ * newest, of two that started together the higher number.
+ */
+export const leadingRun = (runs: readonly Run[]): Run | undefined =>
+  runs
+    .filter(isActive)
+    .sort(
+      (a, b) =>
+        LEADING.indexOf(a.status) - LEADING.indexOf(b.status) ||
+        byStart(a, b) ||
+        b.id - a.id,
+    )[0];
 
 /** Keep every open run visible, with a bounded chronological completed history. */
 export function historyRuns(
@@ -85,22 +101,19 @@ export const TONE_ICON: Record<RunTone, IconName> = {
 /**
  * The status line of a repository row. Open runs come first, so a running
  * build is never hidden behind a later update: more than one reads
- * „2 aktiv“, one names its own status; otherwise the latest run's status.
+ * „2 aktiv“ in the tone of the leading one, one names its own status and comes
+ * along as `open`; otherwise the latest run's status.
  */
 export function repositoryStatus(
   runs: readonly Run[],
   latest: Run | undefined,
-): { tone: RunTone; label: string } | null {
-  const active = runs.filter(isActive);
-  if (active.length > 1)
-    return {
-      tone: active.some((run) => run.status === 'in_progress')
-        ? 'run'
-        : runTone(active[0]!),
-      label: m().runs.active(active.length),
-    };
-  const run = active[0] ?? latest;
-  return run ? { tone: runTone(run), label: statusLabel(run) } : null;
+): { tone: RunTone; label: string; open?: Run } | null {
+  const count = runs.filter(isActive).length;
+  const open = leadingRun(runs);
+  if (open && count > 1)
+    return { tone: runTone(open), label: m().runs.active(count) };
+  if (open) return { tone: runTone(open), label: statusLabel(open), open };
+  return latest ? { tone: runTone(latest), label: statusLabel(latest) } : null;
 }
 
 /** Cells of the run strip: how many runs each repository row shows. */
@@ -215,11 +228,27 @@ export function openRunFor(
   return newest;
 }
 
-/** Run time as `m:ss min` (the same in every language), e.g. `0:42 min`. */
+/** Run time (ms) of the latest attempt, up to the last update. */
+export const runTime = (run: Run) =>
+  Date.parse(run.updatedAt) - Date.parse(runStart(run));
+
+/**
+ * A run time (ms) from an hour on, e.g. `2:05 h`, and from a day on in whole
+ * hours, e.g. `25 h` (the same in every language); null below an hour.
+ */
+export function hours(time: number): string | null {
+  const minutes = Math.floor(time / 60_000);
+  if (!(minutes >= 60)) return null;
+  const whole = Math.floor(minutes / 60);
+  return whole < 24
+    ? `${whole}:${String(minutes % 60).padStart(2, '0')} h`
+    : `${whole} h`;
+}
+
+/** Run time as `m:ss min`, e.g. `0:42 min`, from an hour on as `hours`. */
 export function duration(run: Run): string {
-  const seconds = Math.max(
-    0,
-    Math.round((Date.parse(run.updatedAt) - Date.parse(runStart(run))) / 1000),
-  );
+  const seconds = Math.max(0, Math.round(runTime(run) / 1000));
+  const long = hours(seconds * 1000);
+  if (long) return long;
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
 }

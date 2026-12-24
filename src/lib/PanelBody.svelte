@@ -10,10 +10,13 @@
   import SectionPage from './SectionPage.svelte';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
+  import { trackMouse, trackWheel } from './mouseAim';
   import type { Panel } from './panel.svelte';
   import { repositoryActivity } from './repoActivity';
-  import { historyRuns, visibleRuns } from './runs';
+  import { runAccess } from './runAccess';
+  import { historyRuns } from './runs';
   import { matchesTerms, searchTerms } from './search';
+  import { SteadyRows, keepOrder } from './steadyRows.svelte';
   import { pageTitle, type PanelView } from './view.svelte';
 
   let {
@@ -37,7 +40,7 @@
     onClearQuery: () => void;
     /** Opens the missing step: connect or account. */
     onNextStep: () => void;
-    /** Search and notices: one instance above every page, never remounted. */
+    /** The search field: one instance above every page, never remounted. */
     top: Snippet;
   } = $props();
 
@@ -49,11 +52,16 @@
   const query = $derived(view.query);
   /** Whitespace alone filters nothing, so it is no search on any page. */
   const searching = $derived(query.trim() !== '');
-  const live = $derived(
-    data ? visibleRuns(data, accountId, query, 'active') : [],
-  );
   const runs = $derived(
     data ? historyRuns(data, accountId, query, view.filter) : [],
+  );
+  const access = $derived(
+    runAccess(data, accountId, {
+      canCancel: panel.canCancel,
+      isCancelling: panel.actions.isCancelling,
+      cancel: (run) => void panel.actions.cancelRun(run),
+      showRun: (id) => void view.showRun(id),
+    }),
   );
   /** Runs a filter chip would list, under the same cap and search. */
   const count = (filter: 'active' | 'failed') =>
@@ -64,12 +72,27 @@
       snapshot?.pins.filter(
         (pin) =>
           panel.repos.some((repo) => repo.id === pin.repoId) &&
-          matchesTerms(`${pin.label} ${repoName(pin.repoId)}`, terms),
+          matchesTerms(
+            `${pin.label} ${repoName(pin.repoId)} ${pin.ref}`,
+            terms,
+          ),
       ) ?? []
     );
   });
-  const groups = $derived(
+  const sorted = $derived(
     data ? repositoryActivity(data, accountId, query) : [],
+  );
+  const steady = new SteadyRows();
+  type Group = (typeof sorted)[number];
+  const repoId = ({ repo }: Group) => repo.id;
+  /** An order and a place in the list hold for one account and search. */
+  const list = $derived(`${accountId}|${query}`);
+  /** What the body showed after its last update. */
+  let shown = { page: '', list: '', ids: [] as string[] };
+  const groups = $derived(
+    steady.held && shown.page === view.page && shown.list === list
+      ? keepOrder(sorted, shown.ids, repoId)
+      : sorted,
   );
   /** The same next step on every page while no account is chosen. */
   const setup = $derived.by((): NextStep | null => {
@@ -89,12 +112,26 @@
         };
   });
 
-  // A new page starts at its top; going back scrolls to the focused opener.
+  // A page starts at its top; the overview comes back at the place it was left.
+  let left = { list: '', top: 0 };
+  $effect.pre(() => {
+    if (view.page !== 'overview' && shown.page === 'overview')
+      left = { list: shown.list, top: content?.scrollTop ?? 0 };
+  });
   $effect(() => {
-    void view.page;
-    if (content) content.scrollTop = 0;
+    if (content && shown.page !== view.page) {
+      view.placeKept = view.page === 'overview' && left.list === list;
+      content.scrollTop = view.placeKept ? left.top : 0;
+    }
+    shown = { page: view.page, list, ids: groups.map(repoId) };
   });
 </script>
+
+<svelte:window
+  onpointermove={trackMouse}
+  onpointerover={trackMouse}
+  onwheel={trackWheel}
+/>
 
 <!-- Keyed by page: Ctrl+1/2/3 from one page to another focuses a new title,
      which assistive tech announces; a reused, already focused one is silent. -->
@@ -123,7 +160,7 @@
         </button>{/if}
     </SectionPage>
   {/key}{/if}
-<div class="content" bind:this={content}>
+<div class="content" bind:this={content} use:steady.watch>
   {@render top()}
   {#if !snapshot}
     <EmptyState
@@ -145,12 +182,13 @@
       {panel}
       {modals}
       {view}
-      {live}
       {pins}
       {groups}
       {repoName}
       {accountName}
+      {access}
       {searching}
+      held={steady.held}
       {setup}
       {onClearQuery}
     />
@@ -169,9 +207,7 @@
           {searching}
           {repoName}
           {repoAccountName}
-          canCancel={panel.canCancel}
-          isCancelling={panel.actions.isCancelling}
-          onCancel={(run) => void panel.actions.cancelRun(run)}
+          {access}
           onFilter={(next) => (view.filter = next)}
           onToggle={panel.toggleRun}
           {onClearQuery}
@@ -184,6 +220,7 @@
           {pins}
           {repoName}
           {accountName}
+          {access}
           {searching}
           {setup}
           {onClearQuery}
@@ -193,6 +230,8 @@
           {panel}
           {modals}
           {groups}
+          {repoName}
+          {access}
           {searching}
           {setup}
           {onClearQuery}
@@ -207,7 +246,7 @@
     ? `${view.page}|${view.filter}|${query.trim()}`
     : ''}
   count={view.page === 'overview'
-    ? live.length + pins.length + groups.length
+    ? pins.length + groups.length
     : view.page === 'runs'
       ? runs.length
       : view.page === 'favorites'

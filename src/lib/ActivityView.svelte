@@ -13,10 +13,12 @@
 <script lang="ts">
   import EmptyState, { type NextStep } from './EmptyState.svelte';
   import Icon from './Icon.svelte';
+  import RunMenu from './RunMenu.svelte';
   import RunRow from './RunRow.svelte';
   import { minuteClock } from './clock';
-  import { holdFocus } from './focus';
+  import { holdFocus, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
+  import { runKey, type RunAccess } from './runAccess';
   import { HISTORY_LIMIT, isActive } from './runs';
   import type { NoticeTone } from './StatusBanners.svelte';
   import type { Run } from './types';
@@ -33,9 +35,7 @@
     searching,
     repoName,
     repoAccountName,
-    canCancel = () => false,
-    isCancelling = () => false,
-    onCancel = () => {},
+    access,
     onFilter,
     onToggle,
     onClearQuery,
@@ -54,10 +54,7 @@
     searching: boolean;
     repoName: (repoId: string) => string;
     repoAccountName: (repoId: string) => string;
-    /** The run is open and its repository grants write access. */
-    canCancel?: (run: Run) => boolean;
-    isCancelling?: (run: Run) => boolean;
-    onCancel?: (run: Run) => void;
+    access: RunAccess;
     onFilter: (filter: ActivityFilter) => void;
     onToggle: (runId: number) => void;
     onClearQuery: () => void;
@@ -94,7 +91,8 @@
   /*
    * A run that moves between the groups, e.g. when it completes, is drawn
    * anew in the other one, and so is the hint when its group goes: focus
-   * moves to the new run toggle or hint instead of dropping to the page.
+   * moves to the new run toggle or hint instead of dropping to the page. From
+   * a run that leaves the list it goes to the nearest one left.
    */
   let restoreFocus = () => {};
   $effect.pre(() => {
@@ -102,12 +100,7 @@
     restoreFocus = holdFocus((active) => {
       if (active.matches('.info-button'))
         return () => document.querySelector<HTMLElement>('.info-button');
-      const key = active.closest<HTMLElement>('.run')?.dataset.run;
-      if (!key) return undefined;
-      return () =>
-        [...document.querySelectorAll<HTMLElement>('.run')]
-          .find((node) => node.dataset.run === key)
-          ?.querySelector<HTMLElement>('.run-button');
+      return nearestRow(active, 'data-run', '.run-button');
     });
   });
   $effect(() => {
@@ -159,7 +152,7 @@
       />{text.noteLimit(HISTORY_LIMIT)}
     </p>{/if}
   <div class="run-list" role="group" aria-labelledby={`runs-${group.id}`}>
-    {#each group.runs as run (`${run.repoId}:${run.id}`)}
+    {#each group.runs as run (runKey(run))}
       <RunRow
         {run}
         expanded={expanded === run.id}
@@ -168,9 +161,10 @@
         {demo}
         {native}
         now={$minuteClock}
-        canCancel={canCancel(run)}
-        cancelling={isCancelling(run)}
-        onCancel={() => onCancel(run)}
+        usual={access.usual(run)}
+        canCancel={access.canCancel(run)}
+        cancelling={access.isCancelling(run)}
+        onCancel={() => access.cancel(run)}
         onToggle={() => onToggle(run.id)}
         {onNotice}
       />
@@ -188,3 +182,4 @@
           ? { label: text.showAll, icon: 'close', run: showAll }
           : undefined}
     />{/if}{/each}
+<RunMenu {runs} {repoName} {native} {demo} {onNotice} />

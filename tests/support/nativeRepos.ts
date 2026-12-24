@@ -9,6 +9,10 @@ export type ReposMock = {
   pushed: string;
   /** Run that completed. */
   completed: number;
+  /** Repositories no longer listed: a full name, or how the names begin. */
+  gone: string;
+  /** Snapshot fields the refresh reports instead. */
+  patch: object;
 };
 
 export const notice = (page: Page, text: string) =>
@@ -24,9 +28,12 @@ export const menuButton = (page: Page, name: string) =>
  * Native panel (labelled IPC mock) on the demo fixture with demo-dev active;
  * its runs carry GitHub links. `more` adds that many synthetic, run-less
  * repositories of demo-dev, `demo-dev/bulk-00-demo` on; `history` that many
- * older completed runs.
+ * older completed runs; `pins` are the favorites.
  */
-export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
+export async function openNative(
+  page: Page,
+  { more = 0, history = 0, pins = fixture.pins as object[] } = {},
+) {
   await page.addInitScript(() =>
     localStorage.setItem(
       'repowatch.activeAccount.v1',
@@ -34,7 +41,11 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
     ),
   );
   const mock = await installTauriMock<
-    { fixture: typeof fixture; more: number; history: number },
+    {
+      fixture: Omit<typeof fixture, 'pins'> & { pins: object[] };
+      more: number;
+      history: number;
+    },
     ReposMock
   >(
     page,
@@ -70,16 +81,23 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
       return (cmd) => {
         if (cmd !== 'snapshot' && cmd !== 'refresh_snapshot') return null;
         const next = structuredClone(snapshot);
+        if (state.gone)
+          next.repos = next.repos.filter(
+            (repo) => !`${repo.owner}/${repo.name}`.startsWith(state.gone),
+          );
         for (const repo of next.repos)
           if (repo.name === state.pushed)
             repo.pushedAt = '2026-12-01T08:00:00Z';
         for (const run of next.runs)
           if (run.id === state.completed)
             Object.assign(run, { status: 'completed', conclusion: 'success' });
-        return next;
+        return Object.assign(next, state.patch);
       };
     },
-    { arg: { fixture, more, history }, state: { pushed: '', completed: 0 } },
+    {
+      arg: { fixture: { ...fixture, pins }, more, history },
+      state: { pushed: '', completed: 0, gone: '', patch: {} },
+    },
   );
   await page.goto('/');
   await expectPage(page, 'overview');

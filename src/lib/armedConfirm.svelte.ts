@@ -6,6 +6,11 @@ export const ARM_MS = 4000;
  * default double-click time of Windows; a longer one shows in `event.detail`.
  */
 export const CONFIRM_GUARD_MS = 500;
+/**
+ * How long a press does not count after a button changed its meaning, or after
+ * another one may have come to stand under the pointer.
+ */
+export const GUARD_MS = 1500;
 
 /**
  * Two clicks on the same button for an action that cannot be taken back,

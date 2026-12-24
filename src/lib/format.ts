@@ -2,7 +2,7 @@ import { accountTitle } from './accountSelection';
 import { intlLocale, m } from './i18n/index.svelte';
 import { fullRepo } from './model';
 import type { LastRun } from './repoActivity';
-import { duration, isActive, runStart } from './runs';
+import { duration, hours, isActive, runStart } from './runs';
 import type { Run, Snapshot } from './types';
 
 /** The generic failure text, in the language in effect. */
@@ -130,35 +130,55 @@ export function runMoment(run: Run, now: number, demo = false) {
 }
 
 /**
- * When a repository, workflow or favorite last ran, for a `<time>` element:
- * the start of its latest run. `summary` ends a row's tooltip, which is also
- * its accessible description, e.g. „Läuft gerade · Letzter Run: …“.
+ * When a repository, workflow or favorite last ran, for a `<time>` element: a
+ * finished run by its end, as in the Verlauf; the last start while a run is
+ * open, or where only its time is known. `run` is the one whose status stands
+ * beside it: the last to end need not be the last that started.
  */
-export function lastRunMoment(last: LastRun, now: number, demo = false) {
+export function lastRunMoment(
+  last: LastRun,
+  now: number,
+  demo = false,
+  run = last.run,
+) {
+  if (run && !last.active) return runMoment(run, now, demo);
   const text = m().common;
-  const title = text.moment.lastRun(
-    `${dateTime(last.at)}${demo ? text.demoTime : ''}`,
-  );
   return {
     datetime: last.at,
     relative: relativeTime(last.at, now),
-    title,
-    summary: last.active ? text.moment.runningNow(title) : title,
+    title: text.moment.lastRun(
+      `${dateTime(last.at)}${demo ? text.demoTime : ''}`,
+    ),
   };
 }
 
 /**
- * Run time. A completed run reads `m:ss min`; an open run reads whole minutes
- * („< 1 min“, „3 min“), since the shared clock ticks once a minute and seconds
- * would stand still. A live open run keeps counting up to `now`.
+ * How long an open run runs (ms); a live one keeps counting up to `now`.
  */
-export function runDuration(run: Run, now: number, live: boolean) {
-  if (!isActive(run)) return duration(run);
+export function runElapsed(run: Run, now: number, live: boolean) {
   const updated = Date.parse(run.updatedAt);
   const end = live && now > updated ? now : updated;
-  const elapsed = end - Date.parse(runStart(run));
-  const minutes = elapsed > 0 ? Math.floor(elapsed / MINUTE) : 0;
-  return minutes < 1 ? '< 1 min' : `${minutes} min`;
+  return end - Date.parse(runStart(run));
+}
+
+/**
+ * A run time without seconds, e.g. „< 1 min“, „12 min“ or „2:05 h“ (the same
+ * in every language).
+ */
+export function runningTime(time: number) {
+  const minutes = time > 0 ? Math.floor(time / MINUTE) : 0;
+  return hours(time) ?? (minutes < 1 ? '< 1 min' : `${minutes} min`);
+}
+
+/**
+ * Run time. Below an hour a completed run reads `m:ss min` and an open run
+ * whole minutes („< 1 min“, „3 min“), since the shared clock ticks once a
+ * minute and seconds would stand still.
+ */
+export function runDuration(run: Run, now: number, live: boolean) {
+  return isActive(run)
+    ? runningTime(runElapsed(run, now, live))
+    : duration(run);
 }
 
 export function repoLabel(

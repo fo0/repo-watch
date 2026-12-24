@@ -212,7 +212,6 @@
 
 <Modal
   title={m().settings.dialog.title}
-  eyebrow={`REPOWATCH · ${demo ? 'DEMO' : 'GITHUB'}`}
   wide
   {returnFocus}
   onClose={() => !saving && onClose()}

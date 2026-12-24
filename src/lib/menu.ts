@@ -42,7 +42,7 @@ export function openingFocus(key: string): MenuFocus | null {
 }
 
 export interface MenuOptions {
-  /** The menu button: Escape and Tab return focus to it. */
+  /** The menu button, or the row: Escape and Tab return focus to it. */
   trigger: HTMLElement | undefined;
   /** The item that receives focus when the menu opens. */
   initial?: MenuFocus;
@@ -65,8 +65,9 @@ function items(node: HTMLElement) {
 
 /**
  * Svelte action for an open `role="menu"` element: focuses the first (or
- * last) item and handles the keys and outside interaction above. Escape calls
- * `preventDefault`, so the panel's own Escape handling skips that key press.
+ * last) enabled item, else the menu itself, and handles the keys and outside
+ * interaction above. Escape calls `preventDefault`, so the panel's own Escape
+ * handling skips that key press.
  */
 export function menu(node: HTMLElement, options: MenuOptions) {
   let current = options;
@@ -103,8 +104,20 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     event.preventDefault();
     list[next]?.focus();
   };
-  const onPointer = (event: PointerEvent) => {
-    if (!inside(event.target)) close(false);
+  /**
+   * A menu button toggles its menu itself, so a primary press on it is left to
+   * it. Any other press on the trigger, a button or a row with its own action,
+   * closes the menu, then does what it always does. A middle press moves no
+   * focus by itself, so the trigger gets it here, without scrolling away under
+   * the pointer.
+   */
+  const onPointer = ({ target, button }: PointerEvent) => {
+    const { trigger } = current;
+    const toggles = button === 0 && trigger?.hasAttribute('aria-haspopup');
+    if (!toggles && target instanceof Node && trigger?.contains(target)) {
+      trigger.focus({ preventScroll: true });
+      close(false);
+    } else if (!inside(target)) close(false);
   };
   /**
    * A menu whose row moves in its list loses focus in the middle of the page
@@ -124,7 +137,8 @@ export function menu(node: HTMLElement, options: MenuOptions) {
   node.addEventListener('focusout', onFocusOut);
   document.addEventListener('pointerdown', onPointer, true);
   const list = items(node);
-  (current.initial === 'last' ? list.at(-1) : list[0])?.focus();
+  // Without an enabled item the menu itself takes the keys.
+  ((current.initial === 'last' ? list.at(-1) : list[0]) ?? node).focus();
   return {
     update(next: MenuOptions) {
       current = next;

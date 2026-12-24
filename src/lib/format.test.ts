@@ -26,6 +26,7 @@ import {
   repoLabel,
   runDuration,
   runMoment,
+  runningTime,
 } from './format';
 import type { Account, Repo, Run } from './types';
 
@@ -233,14 +234,13 @@ describe('relative run times', () => {
     });
     expect(runMoment(old, Date.now()).spoken).toBe('beendet am 08.06.2026');
   });
-  it('says when a scope last ran, or that it runs right now', () => {
+  it('says when a scope last ran', () => {
     expect(
       lastRunMoment({ at: at(14, 9, 30), active: false }, Date.now()),
     ).toEqual({
       datetime: at(14, 9, 30),
       relative: 'vor 3 Tagen',
       title: 'Letzter Run: 14.06.2026, 09:30',
-      summary: 'Letzter Run: 14.06.2026, 09:30',
     });
     expect(
       lastRunMoment({ at: at(1, 8), active: false }, Date.now(), true),
@@ -248,11 +248,35 @@ describe('relative run times', () => {
       relative: '01.06.2026',
       title: 'Letzter Run: 01.06.2026, 08:00 · Demo-Zeit',
     });
+  });
+  it('dates a finished run by its end, the last start only while one is open', () => {
+    const first = run({
+      status: 'completed',
+      conclusion: 'failure',
+      createdAt: at(17, 10, 25),
+      updatedAt: at(17, 12),
+    });
+    const second = run({
+      id: 43,
+      status: 'completed',
+      conclusion: 'success',
+      createdAt: at(17, 11),
+      updatedAt: at(17, 11, 12),
+    });
+    const last = { at: second.createdAt, active: false, run: second };
+    const now = Date.now();
+    expect(lastRunMoment(last, now)).toEqual(runMoment(second, now));
+    // The one that started first ended last: its status, its time.
+    expect(lastRunMoment(last, now, false, first)).toMatchObject({
+      datetime: at(17, 12),
+      relative: 'gerade eben',
+      title: 'Beendet: 17.06.2026, 12:00',
+    });
     expect(
-      lastRunMoment({ at: at(17, 11, 57), active: true }, Date.now()),
+      lastRunMoment({ ...last, active: true }, now, false, first),
     ).toMatchObject({
-      relative: 'vor 3 Min.',
-      summary: 'Läuft gerade · Letzter Run: 17.06.2026, 11:57',
+      relative: 'vor 1 Std.',
+      title: 'Letzter Run: 17.06.2026, 11:00',
     });
   });
   it('counts open runs in whole minutes and lets only live ones run on', () => {
@@ -270,6 +294,21 @@ describe('relative run times', () => {
     // A snapshot newer than the last tick never makes the duration shrink.
     const ahead = run({ updatedAt: at(17, 12, 2) });
     expect(runDuration(ahead, Date.now(), true)).toBe('5 min');
+  });
+  it.each([
+    [59, '59 min'],
+    [60, '1:00 h'],
+    [125, '2:05 h'],
+    [23 * 60 + 59, '23:59 h'],
+    [24 * 60, '24 h'],
+    [25 * 60 + 20, '25 h'],
+  ])('reads %i minutes as %s', (minutes, label) => {
+    // Seconds are cut here too.
+    expect(runningTime(minutes * 60_000 + 59_000)).toBe(label);
+    const open = run({
+      createdAt: new Date(Date.now() - minutes * 60_000).toISOString(),
+    });
+    expect(runDuration(open, Date.now(), true)).toBe(label);
   });
   it('keeps m:ss for completed runs', () => {
     const done = run({
@@ -418,7 +457,7 @@ describe('format in English', () => {
     expect(
       lastRunMoment({ at: at(17, 11, 57), active: true }, Date.now()),
     ).toMatchObject({
-      summary: 'Running now · Last run: 06/17/2026, 11:57 AM',
+      title: 'Last run: 06/17/2026, 11:57 AM',
     });
   });
 });

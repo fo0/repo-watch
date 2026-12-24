@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
   import type { Repo, Workflow } from './types';
@@ -40,51 +41,63 @@
 </script>
 
 <label class="field">
-  <span>{m().dispatch.target.repository}</span><select
-    aria-label={m().dispatch.target.repository}
-    value={repoId}
-    onchange={(event) => onRepo(event.currentTarget.value)}
-    {disabled}
-  >
-    {#if !repos.length}<option value="">
-        {m().dispatch.target.noRepositories}
-      </option>{/if}{#each repos as repo (repo.id)}<option value={repo.id}>
-        {fullRepo(repo)} · {accountName(repo.accountId)}
-      </option>{/each}
-  </select>
+  <span>{m().dispatch.target.repository}</span><span class="select-box">
+    <select
+      aria-label={m().dispatch.target.repository}
+      value={repoId}
+      onchange={(event) => onRepo(event.currentTarget.value)}
+      {disabled}
+    >
+      {#if !repos.length}<option value="">
+          {m().dispatch.target.noRepositories}
+        </option>{/if}{#each repos as repo (repo.id)}<option value={repo.id}>
+          {fullRepo(repo)} · {accountName(repo.accountId)}
+        </option>{/each}
+    </select><Icon name="down" size={14} />
+  </span>
+</label><!-- The title is the select's tooltip and its accessible description. -->
+<label class="field">
+  <span>{m().dispatch.target.workflow}</span><span class="select-box">
+    <select
+      aria-label={m().dispatch.target.workflow}
+      title={workflow?.path}
+      value={workflowId}
+      onchange={(event) => onWorkflow(Number(event.currentTarget.value))}
+      {disabled}
+    >
+      {#if !workflows.length && !lockedWorkflows.length}<option value={0}>
+          {m().dispatch.target.noWorkflow}
+        </option>{/if}{#each workflows as item (item.id)}<option
+          value={item.id}
+        >
+          {item.name}{!item.dispatch ? m().dispatch.target.noManualStart : ''}
+        </option>{/each}{#each lockedWorkflows as id (id)}<option value={id}>
+          #{id} · {m().dispatch.uncertain.title}
+        </option>{/each}
+    </select><Icon name="down" size={14} />
+  </span>
 </label><label class="field">
-  <span>{m().dispatch.target.workflow}</span><select
-    aria-label={m().dispatch.target.workflow}
-    value={workflowId}
-    onchange={(event) => onWorkflow(Number(event.currentTarget.value))}
-    {disabled}
+  <span>{m().dispatch.target.ref}<span class="required">*</span></span><span
+    class="select-box"
   >
-    {#if !workflows.length && !lockedWorkflows.length}<option value={0}>
-        {m().dispatch.target.noWorkflow}
-      </option>{/if}{#each workflows as item (item.id)}<option value={item.id}>
-        {item.name}{!item.dispatch ? m().dispatch.target.noManualStart : ''}
-      </option>{/each}{#each lockedWorkflows as id (id)}<option value={id}>
-        #{id} · {m().dispatch.uncertain.title}
-      </option>{/each}
-  </select>
-</label>{#if workflow}<div class="workflow-path">
-    {workflow.path}
-  </div>{/if}<label class="field">
-  <span>{m().dispatch.target.ref}<span class="required">*</span></span><select
-    aria-label={m().dispatch.target.ref}
-    aria-required="true"
-    value={gitRef}
-    onchange={(event) => onRef(event.currentTarget.value)}
-    {disabled}
-  >
-    {#each workflow?.refs ?? [] as branch, index (index)}<option value={branch}>
-        {branch}{branch === defaultBranch
-          ? m().dispatch.target.defaultBranch
-          : ''}
-      </option>{/each}{#each lockedRefs as branch (branch)}<option
-        value={branch}
-      >
-        {branch} · {m().dispatch.uncertain.title}
-      </option>{/each}
-  </select>
+    <select
+      aria-label={m().dispatch.target.ref}
+      aria-required="true"
+      value={gitRef}
+      onchange={(event) => onRef(event.currentTarget.value)}
+      {disabled}
+    >
+      {#each workflow?.refs ?? [] as branch, index (index)}<option
+          value={branch}
+        >
+          {branch}{branch === defaultBranch
+            ? m().dispatch.target.defaultBranch
+            : ''}
+        </option>{/each}{#each lockedRefs as branch (branch)}<option
+          value={branch}
+        >
+          {branch} · {m().dispatch.uncertain.title}
+        </option>{/each}
+    </select><Icon name="down" size={14} />
+  </span>
 </label>

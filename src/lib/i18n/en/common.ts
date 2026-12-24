@@ -36,7 +36,6 @@ export const common: typeof German = {
     spoken: (verb: string, relative: string, isDate: boolean) =>
       `${verb.toLowerCase()} ${isDate ? 'on ' : ''}${relative}`,
     lastRun: (at: string) => `Last run: ${at}`,
-    runningNow: (title: string) => `Running now · ${title}`,
   },
   validation: {
     accountMismatch: 'Account and repository do not match.',

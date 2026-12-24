@@ -17,9 +17,9 @@
     accountId;
 </script>
 
-<section class="hidden-setting" aria-labelledby="hidden-heading">
+<section class="setting hidden-setting" aria-labelledby="hidden-heading">
   <h3 id="hidden-heading">{m().settings.hidden.heading}</h3>
-  {#if entries.length}<ul class="hidden-list">
+  {#if entries.length}<ul class="hidden-list setting-wide">
       {#each entries as entry (hiddenKey(entry.accountId, entry.repoId))}
         {@const staged = choice.has(entry)}
         <!-- `owner/` dimmed as in the repository rows, so a fork and its
@@ -29,11 +29,11 @@
             class="hidden-name"
             title={`${entry.owner}/${entry.name} · ${login(entry.accountId)}`}
           >
-            <span class="repository-owner">{entry.owner}</span><span
-              class="repository-slash"
+            <span class="repository-owner">{entry.owner}/</span><span
+              class="repository-short"
             >
-              /
-            </span><span class="repository-short">{entry.name}</span>
+              {entry.name}
+            </span>
           </span><button
             type="button"
             class="secondary-button compact"
@@ -49,5 +49,5 @@
           </button>
         </li>
       {/each}
-    </ul>{:else}<p class="hidden-empty">{m().settings.hidden.none}</p>{/if}
+    </ul>{:else}<p class="setting-note">{m().settings.hidden.none}</p>{/if}
 </section>

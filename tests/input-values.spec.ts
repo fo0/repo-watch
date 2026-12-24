@@ -3,15 +3,11 @@ import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { openPage, templateCard } from './support/demo';
 import { installTauriMock, pushSnapshot, readCalls } from './support/tauriMock';
 
-/**
- * Opens the favorite „Windows build“, whose workflow declares `inputs`, with `stored` values:
- * by its name, or with the direct start that hands an incomplete one to the dialog.
- */
-async function openFavorite(
+/** Opens a native panel whose workflows declare `inputs` and whose favorite has `stored` values. */
+async function openPanel(
   page: Page,
   inputs: object[],
   stored: Record<string, string | number>,
-  opener = '.pin-open',
 ) {
   /** `inputs` in the state replaces what the workflow declares. */
   const mock = await installTauriMock<
@@ -31,6 +27,8 @@ async function openFavorite(
           inputs: inputs.map((input) => ({ required: false, ...input })),
         })),
         pins: fixture.pins.map((pin) => ({ ...pin, inputs: stored })),
+        // Without the favorite's own open run its round button starts.
+        runs: fixture.runs.filter((run) => run.id !== 8401),
       };
       return (cmd) => {
         if (['snapshot', 'refresh_snapshot', 'save_pin'].includes(cmd))
@@ -55,11 +53,28 @@ async function openFavorite(
     ),
   );
   await page.goto('/');
+  return mock;
+}
+
+/**
+ * Opens the favorite „Windows build“, whose workflow declares `inputs`, with `stored` values:
+ * by its name, or with the direct start that hands an incomplete one to the dialog.
+ */
+async function openFavorite(
+  page: Page,
+  inputs: object[],
+  stored: Record<string, string | number>,
+  opener = '.pin-open',
+) {
+  const mock = await openPanel(page, inputs, stored);
   await openPage(page, 'favorites');
   await templateCard(page, 'Windows build').locator(opener).click();
   const dialog = page.getByRole('dialog', { name: 'Workflow starten' });
   return Object.assign(dialog, { mock });
 }
+
+/** `--fail` in the dark theme. */
+const FAIL = 'rgb(248, 113, 113)';
 
 test('a half-typed number blocks the start and marks its field', async ({
   page,
@@ -74,6 +89,9 @@ test('a half-typed number blocks the start and marks its field', async ({
   await field.pressSequentially('1e');
   await expect(start).toBeDisabled();
   await expect(field).toHaveAttribute('aria-invalid', 'true');
+  // Focused, its ring covers the border and stays red.
+  await expect(field).toBeFocused();
+  await expect(field).toHaveCSS('outline-color', FAIL);
   await expect(field).toHaveAccessibleDescription(
     'Versuche muss eine Zahl sein.',
   );
@@ -270,3 +288,52 @@ test('a stored option the workflow dropped leaves its field to choose again', as
     dialog.getByRole('button', { name: 'Workflow starten' }),
   ).toBeEnabled();
 });
+
+for (const [locale, group, start, hints] of [
+  ['de-DE', 'Eingaben', 'Workflow starten', ['Zahl', 'Umgebung']],
+  ['en-US', 'Inputs', 'Start workflow', ['Number', 'Environment']],
+] as const)
+  test.describe(`at 360px in ${locale}`, () => {
+    test.use({ locale, viewport: { width: 360, height: 560 } });
+
+    test('only a type its control does not show is named and long texts stay inside', async ({
+      page,
+    }) => {
+      const long = 'an-option-with-a-name-far-longer-than-the-field-it-is-in';
+      const input = { required: true, options: [long, 'short'] };
+      await openPanel(
+        page,
+        [
+          { ...input, name: 'count', label: 'Attempts', type: 'number' },
+          { ...input, name: 'env', label: 'Goal', type: 'environment' },
+          { ...input, name: 'pick', label: 'Flavor', type: 'choice' },
+          { ...input, name: 'note', label: 'Remark', type: 'string' },
+          { ...input, name: 'yes', label: long, type: 'boolean' },
+        ],
+        {},
+      );
+      await page.locator('.pin-open').first().click();
+      const dialog = page.getByRole('dialog', { name: start });
+      const fields = dialog.getByRole('group', { name: group, exact: true });
+      await expect(fields.locator('.field > span > small')).toHaveText([
+        ...hints,
+      ]);
+      await fields.getByRole('combobox', { name: 'Flavor' }).selectOption(long);
+      const reach = await dialog.locator('.modal-body').evaluate((body) => ({
+        scroll: body.scrollWidth - body.clientWidth,
+        beyond: [...body.querySelectorAll('.field, .boolean-field')].filter(
+          (field) =>
+            [...field.querySelectorAll('*')].some(
+              (part) =>
+                part.getBoundingClientRect().right >
+                field.getBoundingClientRect().right + 0.5,
+            ),
+        ).length,
+      }));
+      expect(reach).toEqual({ scroll: 0, beyond: 0 });
+      const toggle = (await fields.locator('.switch').boundingBox())!;
+      const label = (await fields.locator('strong').boundingBox())!;
+      expect(toggle.width).toBe(29);
+      expect(label.x + label.width).toBeLessThan(toggle.x);
+    });
+  });

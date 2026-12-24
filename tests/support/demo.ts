@@ -1,12 +1,11 @@
 import { expect, type Page } from '@playwright/test';
+import fixture from '../../fixtures/demo.json' with { type: 'json' };
 
-/** The overview or one of its sections maximized. */
+/** The overview, the Verlauf or a maximized section. */
 export type PanelPage = 'overview' | 'runs' | 'favorites' | 'repos';
-type Section = keyof typeof SECTION_TITLES;
 
 /** Section titles on the overview; their maximize buttons are named after them. */
 export const SECTION_TITLES = {
-  runs: 'Läuft gerade',
   favorites: 'Favoriten',
   repos: 'Repositories',
 } as const;
@@ -18,18 +17,25 @@ export const PAGE_TITLES = {
 } as const;
 
 /** The maximize button in a section header of the overview. */
-export function maximizeButton(page: Page, name: Section) {
+export function maximizeButton(page: Page, name: keyof typeof SECTION_TITLES) {
   return page.getByRole('button', {
     name: `${SECTION_TITLES[name]} maximieren`,
     exact: true,
   });
 }
 
+/** The app bar's Verlauf button, on every page; its name ends in the count. */
+export function historyButton(page: Page) {
+  return page
+    .locator('.app-bar')
+    .getByRole('button', { name: /^Verlauf(,|$)/ });
+}
+
 /**
- * The back arrow of a maximized page, in the header where the overview
- * section has its maximize button. Only the page named `name` has one.
+ * The back arrow of a page, in the header where a section of the overview has
+ * its maximize button. Only the page named `name` has one.
  */
-export function backButton(page: Page, name: Section) {
+export function backButton(page: Page, name: keyof typeof PAGE_TITLES) {
   return page
     .locator(`.tray[data-page="${name}"] .page-header`)
     .getByRole('button', { name: 'Zurück zur Übersicht', exact: true });
@@ -37,16 +43,17 @@ export function backButton(page: Page, name: Section) {
 
 /**
  * Shows `name` the way a user gets there: a page's back arrow returns
- * to the overview, a section's maximize button opens its page. Nothing happens when
- * the page is already shown.
+ * to the overview, a section's maximize button opens its page and the app
+ * bar's button the Verlauf. Nothing happens when the page is already shown.
  */
 export async function openPage(page: Page, name: PanelPage) {
   const tray = page.locator('.tray');
   const current = await tray.getAttribute('data-page');
   if (current === name) return;
   if (current !== 'overview')
-    await backButton(page, current as Section).click();
-  if (name !== 'overview') await maximizeButton(page, name).click();
+    await backButton(page, current as keyof typeof PAGE_TITLES).click();
+  if (name === 'runs') await historyButton(page).click();
+  else if (name !== 'overview') await maximizeButton(page, name).click();
   await expect(tray).toHaveAttribute('data-page', name);
 }
 
@@ -58,7 +65,10 @@ export async function expectPage(page: Page, name: PanelPage) {
   else await expect(title).toHaveText(PAGE_TITLES[name]);
 }
 
-/** Loads the browser demo and maximizes the runs: the Verlauf. */
+/** The mouse leaves the list, whose rows keep their places until then. */
+export const leaveList = (page: Page) => page.mouse.move(0, 0);
+
+/** Loads the browser demo and opens the Verlauf. */
 export async function openDemoActivity(page: Page) {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /RepoWatch/ })).toBeVisible();
@@ -126,6 +136,20 @@ export function templateCard(page: Page, name: string) {
   return page.locator('.pin-row').filter({
     has: page.locator('.pin-label', { hasText: exact }),
   });
+}
+
+/**
+ * Reloads the loaded demo with its favorite „Windows build“ on a ref without
+ * an open run: its round button starts then. On `main` it stops run #8401.
+ */
+export async function startableFavorite(page: Page, ref = 'develop') {
+  const pins = [{ ...fixture.pins[0]!, ref }];
+  await page.evaluate(
+    (saved) => localStorage.setItem('repowatch.demo.preferences.v1', saved),
+    JSON.stringify({ pins }),
+  );
+  await page.reload();
+  await expect(templateCard(page, 'Windows build')).toContainText(ref);
 }
 
 /**

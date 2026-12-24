@@ -1,10 +1,13 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import RunProgress from './RunProgress.svelte';
+  import RunState from './RunState.svelte';
+  import RunStop from './RunStop.svelte';
   import UncertainStartHelp from './UncertainStartHelp.svelte';
-  import { minuteClock } from './clock';
-  import { lastRunMoment } from './format';
+  import { holdFocus, nearestRow, secondClick } from './focus';
   import { m } from './i18n/index.svelte';
   import type { LastRun } from './repoActivity';
+  import { runKey, type RunAccess } from './runAccess';
   import { favoriteNames, type StartGate } from './startReason';
   import type { Pin } from './types';
 
@@ -18,7 +21,9 @@
     onEdit,
     onRemove,
     onLaunch,
-    lastRun = () => null,
+    lastRun,
+    access,
+    settled = () => true,
     help = false,
     demo = true,
   }: {
@@ -37,18 +42,38 @@
     onRemove: (pinId: string) => void;
     /** Starts at once, or opens the dialog when input is missing. */
     onLaunch: (pin: Pin) => void;
-    /** When the favorite's workflow last ran, on any ref, and whether it runs. */
-    lastRun?: (pin: Pin) => LastRun | null;
+    /** What the favorite's own target does or last did (`favoriteRun`). */
+    lastRun: (pin: Pin) => LastRun | null;
+    access: RunAccess;
+    /** Whether a row has stood long enough for a press on it to be meant. */
+    settled?: (pin: Pin) => boolean;
     /** The uncertain marker opens its help (Favoriten page), not just a tooltip. */
     help?: boolean;
     demo?: boolean;
   } = $props();
+
+  // A refresh may turn a focused run state into plain text or take it away:
+  // focus goes to the name of its row.
+  let restoreFocus = () => {};
+  $effect.pre(() => {
+    void [pins, access];
+    restoreFocus = holdFocus((active) =>
+      active.matches('.run-state-mark')
+        ? nearestRow(active, 'data-pin-id', '.pin-open')
+        : undefined,
+    );
+  });
+  $effect(() => {
+    void [pins, access];
+    restoreFocus();
+  });
 </script>
 
 <!-- One compact row per favorite, on the overview and its page alike. The
      name opens the start dialog with the stored inputs (its hit area covers
-     the row), the gear edits the stored defaults, the heart removes and the
-     round start at the far right starts at once. -->
+     the row), the run state opens its run in the Verlauf, the gear edits the
+     stored defaults, the heart removes and the round button at the far right
+     starts at once, or stops the run it shows. -->
 <ul class="pin-rows">
   {#each pins as pin (pin.id)}
     {@const uncertain = isUncertain(pin)}
@@ -57,41 +82,38 @@
     {@const short = repo.split('/').pop() ?? repo}
     {@const names = favoriteNames(short, pin.label)}
     {@const last = lastRun(pin)}
-    {@const moment = last && lastRunMoment(last, $minuteClock, demo)}
     <!-- `data-pin-*` lets focus move to a neighbour or a restored row; the
          name comes first, so a restored row focuses it. Name, gear, heart
          and start are off via aria-disabled: a start or a favorite change
          that locks them keeps focus. -->
-    <li class="pin-row" class:uncertain data-pin-id={pin.id}>
-      <!-- The time of the last run drops out whole before the repository
-           shortens; „läuft“ stays. Both are in the tooltip, which is also
-           the description. -->
-      <button
-        class="pin-open"
-        onclick={() => can.canOpen && onConfigure(pin)}
-        aria-label={names.open}
-        title={can.openReason ??
-          `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}${moment ? ` · ${moment.summary}` : ''}`}
-        aria-disabled={can.canOpen ? undefined : 'true'}
-      >
-        <strong class="pin-repo">{short}</strong><span class="pin-rest">
-          <span class="pin-label">
+    <li
+      class="pin-row"
+      class:uncertain
+      class:open-run={last?.active}
+      data-pin-id={pin.id}
+      data-run={last?.run && runKey(last.run)}
+    >
+      <div class="run-line">
+        <button
+          class="pin-open"
+          onclick={() => can.canOpen && onConfigure(pin)}
+          aria-label={names.open}
+          title={can.openReason ??
+            `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}`}
+          aria-disabled={can.canOpen ? undefined : 'true'}
+        >
+          <strong class="pin-repo">{short}</strong><span class="pin-label">
             {pin.label}
-          </span>{#if moment && !last?.active}<time
-              class="pin-last"
-              datetime={moment.datetime}
-            >
-              {moment.relative}
-            </time>{/if}
-        </span>{#if last?.active}<span class="pin-running" data-tone="run">
-            <Icon name="spinner" size={11} class="pin-spinner" /><Icon
-              name="activity"
-              size={11}
-            /><span class="pin-running-word">
-              {m().favorites.tiles.running}
-            </span>
-          </span>{/if}
-      </button>
+          </span>
+        </button>
+        {#if last}<RunState
+            {last}
+            {repo}
+            {access}
+            focusKey={`pin-run:${pin.id}`}
+            {demo}
+          />{/if}
+      </div>
       <span class="branch-chip">
         <Icon name="branch" size={11} /><span>{pin.ref}</span>
       </span>
@@ -122,27 +144,32 @@
         aria-label={names.remove}
         title={m().favorites.tiles.remove}
         aria-disabled={can.canRemove ? undefined : 'true'}
-        onclick={() => can.canRemove && onRemove(pin.id)}
+        onclick={(event) =>
+          can.canRemove && !secondClick(event) && onRemove(pin.id)}
       >
         <Icon name="heart" size={14} />
       </button>
-      <!-- Starts at once when the stored request is complete; otherwise the
-           start dialog opens with the favorite section to complete it. A
-           held key or the second click of a double-click never starts again;
-           `Favorites.launch` adds a short cooldown after a start settled. -->
-      <button
-        class="pin-start"
-        onclick={(event) => event.detail <= 1 && can.canStart && onLaunch(pin)}
-        onkeydown={(event) => {
-          if (event.repeat && (event.key === 'Enter' || event.key === ' '))
-            event.preventDefault();
+      <!-- The stop of the favorite's own open run; else it starts at once when
+           the stored request is complete, or opens the start dialog with the
+           favorite section to complete it. `Favorites.launch` adds a short
+           cooldown after a start settled. -->
+      <RunStop
+        run={last?.run}
+        {repo}
+        {access}
+        rowSettled={() => settled(pin)}
+        start={{
+          name: names.start,
+          title: can.reason ?? m().favorites.tiles.start,
+          off: !can.canStart,
+          act: () => onLaunch(pin),
         }}
-        aria-disabled={can.canStart ? undefined : 'true'}
-        aria-label={names.start}
-        title={can.reason ?? m().favorites.tiles.start}
-      >
-        <Icon name="play" size={12} />
-      </button>
+      />
+      {#if last?.run}<RunProgress
+          run={last.run}
+          usual={access.usual(last.run)}
+          {demo}
+        />{/if}
     </li>
   {/each}
 </ul>

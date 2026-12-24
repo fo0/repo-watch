@@ -1,5 +1,9 @@
 import { expect, test } from './support/test';
-import { accountMenuButton, chooseAccount } from './support/demo';
+import {
+  accountMenuButton,
+  chooseAccount,
+  historyButton,
+} from './support/demo';
 import {
   accountNames,
   action,
@@ -57,6 +61,19 @@ test.describe('browser demo', () => {
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('a right or middle press on the button of the open menu closes it', async ({
+    page,
+  }) => {
+    const trigger = accountMenuButton(page);
+    for (const button of ['right', 'middle'] as const) {
+      await trigger.click();
+      await expect(menu(page)).toBeVisible();
+      await trigger.click({ button });
+      await expect(menu(page)).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  });
+
   test('arrow keys, Home and End move through the items; Escape returns focus', async ({
     page,
   }) => {
@@ -96,9 +113,7 @@ test.describe('browser demo', () => {
     await expect(action(page, 'Konten verwalten …')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(menu(page)).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Aktualisieren', exact: true }),
-    ).toBeFocused();
+    await expect(historyButton(page)).toBeFocused();
   });
 
   test('switching the account with the keyboard changes the shown data', async ({

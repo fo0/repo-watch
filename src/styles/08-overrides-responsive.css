@@ -31,25 +31,24 @@
     background: var(--backdrop);
   }
   .modal {
+    --gutter: 16px;
     max-height: calc(100dvh - 20px);
     border-radius: 11px;
   }
-  .modal-heading {
-    padding: 17px 16px 14px;
-  }
   .modal-body {
-    padding: 16px;
+    padding-block: 16px;
   }
   .modal-actions {
-    padding: 12px 16px;
+    padding-block: 12px;
   }
   .content {
     padding-top: 14px;
   }
 }
-/* The 360px minimum window: the brand heading keeps only its icon (the name
-   stays for assistive tech), so the account menu keeps room for its name. */
-@media (max-width: 400px) {
+/* Narrow windows, 360px at the least: the brand heading keeps only its icon
+   (the name stays for assistive tech), so the account menu keeps about 100px
+   for its name beside the three buttons. */
+@media (max-width: 440px) {
   .brand-name {
     position: absolute;
     width: 1px;
@@ -99,9 +98,9 @@
   .connection-copy {
     gap: 4px;
   }
-  .content {
-    padding-left: 11px;
-    padding-right: 11px;
+  .content,
+  .notice-dock {
+    padding-inline: 2px;
   }
   .connection-card {
     gap: 6px;

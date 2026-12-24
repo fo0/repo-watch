@@ -1,5 +1,5 @@
 /*
- * Verlauf, the maximized „Läuft gerade“ section: filter chips, the „Jetzt“
+ * Verlauf: filter chips, the „Jetzt“
  * and „Abgeschlossen“ cards and their run rows. Tone colours, status tiles,
  * status dots and branch chips are shared (19-tiles-strip.css), the group
  * heads are the overview's section headers (18-overview.css). Tokens only.
@@ -10,7 +10,7 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   padding: 12px 0 4px;
 }
 .filters > button {
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 6px;
   min-height: 30px;
-  padding: 0 11px;
+  padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 99px;
   background: transparent;
@@ -46,6 +46,22 @@
 .filters .tone-dot::before {
   width: 6px;
   height: 6px;
+}
+/* Below the default width: all four filters in one row, in both languages,
+   with two-digit counts. */
+@media (max-width: 470px) {
+  .filters {
+    gap: 3px;
+  }
+  .filters > button {
+    gap: 3px;
+    padding: 0 5px;
+    font-size: var(--font-size-meta);
+    font-weight: 500;
+  }
+  .filters .tone-dot {
+    display: none;
+  }
 }
 
 /* Group heads: the second card keeps its distance from the first. */
@@ -83,6 +99,8 @@
 
 /* The row is one toggle: status tile, title and meta, status and time. */
 .run-button {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -94,6 +112,10 @@
 }
 .run-button:hover {
   background: var(--hover);
+}
+/* Above the row's fill, below its focus ring. */
+.run-button > .run-progress {
+  z-index: -1;
 }
 .run .status-tile {
   width: 30px;
@@ -196,7 +218,7 @@
   white-space: nowrap;
 }
 
-/* Details of the expanded row, under its text, and its two actions. */
+/* Details of the expanded row, under its text, and its actions. */
 .run-details {
   display: flex;
   flex-direction: column;
@@ -216,9 +238,9 @@
   font-weight: 400;
   color: var(--text-2);
 }
+/* One row at every width; „Run abbrechen“ keeps to the right end. */
 .run-links {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 4px;
@@ -230,20 +252,40 @@
 .run-links .secondary-button:hover:not(:disabled) {
   background: var(--raised);
 }
+.run-links .run-cancel {
+  margin-left: auto;
+}
+/* A filled square of about 9 px; the outline reads like an empty checkbox.
+   The glyph's empty edge is pulled in, so the gaps match the other icons. */
+.run-cancel svg {
+  margin-inline: -3px;
+  fill: currentColor;
+}
 .run-link-note {
-  flex-basis: 100%;
   color: var(--text-3);
   font-size: var(--font-size-meta);
 }
 
+/* Below the default width „Wirklich abbrechen?“ needs the room: „Link
+   kopieren“ is an icon. */
+@media (max-width: 470px) {
+  .run-links {
+    gap: 6px;
+  }
+  .run-links .secondary-button.compact {
+    padding-inline: 7px;
+  }
+  .run-links .run-copy.compact {
+    width: 32px;
+    padding: 0;
+  }
+  .run-copy > span {
+    display: none;
+  }
+}
+
 /* The 360 px minimum: a smaller tile and tighter gaps leave the text room. */
 @media (max-width: 400px) {
-  .filters {
-    gap: 5px;
-  }
-  .filters > button {
-    padding: 0 9px;
-  }
   .run-button {
     gap: 10px;
     padding-inline: 10px;
@@ -259,6 +301,10 @@
   /* The chip's box and monospace still mark the branch. */
   .run-meta .branch-chip > svg,
   .run-took .meta-dot {
+    display: none;
+  }
+  /* Cut in the middle an ID helps nobody; the accessible name keeps it. */
+  .run-number {
     display: none;
   }
   .run-details {

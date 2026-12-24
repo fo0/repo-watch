@@ -23,7 +23,8 @@
   position: relative;
 }
 
-/* App bar: brand, account menu, refresh and settings in one row. */
+/* App bar: brand, account menu, Verlauf, refresh and settings in one row; a
+   long account name shortens, never the brand or a button. */
 .app-bar {
   display: flex;
   align-items: center;
@@ -31,13 +32,14 @@
   min-height: 56px;
   padding: 10px 12px 10px 16px;
   flex-shrink: 0;
+  border-bottom: 1px solid var(--border);
 }
 .brand {
   display: flex;
   align-items: center;
+  flex-shrink: 0;
   gap: 9px;
   margin-right: auto;
-  min-width: 0;
   font-size: 15px;
   font-weight: 680;
   letter-spacing: -0.01em;
@@ -49,7 +51,6 @@
   display: flex;
   align-items: center;
   gap: 9px;
-  min-width: 0;
   margin: -4px -6px;
   padding: 4px 6px;
   border: 0;
@@ -104,7 +105,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 210px;
+  max-width: 200px;
   min-height: 34px;
   padding: 4px 8px 4px 4px;
   border: 1px solid var(--border);
@@ -220,6 +221,7 @@
 .menu-item:focus {
   background: var(--hover);
 }
+.menu:focus-visible,
 .menu-item:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -269,13 +271,59 @@
   min-height: 34px;
   border-radius: 9px;
 }
+/* The Verlauf button in the tone of the open runs, also under the pointer. */
+.history-button {
+  position: relative;
+}
+.history-button[data-tone='run'] {
+  --tone: var(--run);
+}
+.history-button[data-tone='wait'] {
+  --tone: var(--wait);
+}
+.history-button[data-tone='queue'] {
+  --tone: var(--text-2);
+}
+.app-bar .history-button[data-tone],
+.app-bar .history-button[data-tone]:hover {
+  color: var(--tone);
+}
+/* On the open Verlauf: framed, so it is not the fill alone that says so. A
+   border would move the badge. */
+.app-bar .history-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--text-3);
+  background: var(--hover);
+}
+/* Out of the layout and above the glyph's middle; its ring keeps the number
+   apart from the glyph and the frame. */
+.history-badge {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--surface);
+  border-radius: 9px;
+  background: var(--tone);
+  color: var(--on-accent);
+  font-size: var(--font-size-meta);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
 .icon-button.small {
   padding: 3px;
   min-width: 32px;
   min-height: 32px;
 }
 .content {
-  padding: 16px 18px 15px;
+  /* Holds the text for assistive technology (.sr-only) too: bringing it into
+     view would scroll the whole panel otherwise. */
+  position: relative;
+  /* Beside the reserved scrollbar gutters (18-overview.css). */
+  padding: 16px 8px calc(15px + var(--dock-room, 0px));
   overflow: auto;
   flex: 1;
   min-height: 0;
@@ -293,13 +341,10 @@
   height: 36px;
   color: var(--text-3);
 }
-.search-field:focus-within {
-  border-color: var(--accent-line);
-}
-/* The input itself draws no ring; the whole field shows the focus outline. */
+/* The input itself draws no ring; the whole field shows one, over its border. */
 .search-field:has(input:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: -2px;
 }
 .search-field input {
   border: 0;
@@ -316,6 +361,10 @@
 }
 .search-field input:focus-visible {
   outline: none;
+}
+/* As high as the field: its ring is drawn inside. */
+.search-field .icon-button:focus-visible {
+  outline-offset: -2px;
 }
 .search-field kbd {
   font-family: inherit;

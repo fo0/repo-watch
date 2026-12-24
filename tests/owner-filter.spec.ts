@@ -29,11 +29,9 @@ async function openApp(page: Page) {
     .click();
   await dialog(page).getByRole('tab', { name: 'App' }).click();
 }
-/** Its open run in „Läuft gerade“. */
-const liveRun = (page: Page) =>
-  page.getByRole('button', {
-    name: /^example-org\/runner-tools-demo · Runner health #8403 · /,
-  });
+/** Its open run, as its row on the overview names it. */
+const openRun = (page: Page) =>
+  repoRow(page, FILTERED).getByText('Runner health', { exact: true });
 const runsOf = (page: Page, repoId: string) =>
   page.locator(`[data-run^="${repoId}:"]`);
 
@@ -89,7 +87,7 @@ test('„Speichern“ leaves an owner out of the lists, also after a reload; the
   page,
 }) => {
   await page.goto('/');
-  await expect(liveRun(page)).toBeVisible();
+  await expect(openRun(page)).toBeVisible();
   await openPage(page, 'repos');
   await expect(repoRow(page, FILTERED)).toBeVisible();
   await expect(repoRow(page, NEXT)).toHaveCount(0);
@@ -105,7 +103,8 @@ test('„Speichern“ leaves an owner out of the lists, also after a reload; the
 
   await page.reload();
   await openPage(page, 'overview');
-  await expect(liveRun(page)).toHaveCount(0);
+  await expect(repoRow(page, 'demo-dev/launch-kit-demo')).toBeVisible();
+  await expect(repoRow(page, FILTERED)).toHaveCount(0);
   await openPage(page, 'runs');
   await expect(runsOf(page, 'demo-personal-kit')).not.toHaveCount(0);
   await expect(runsOf(page, 'demo-team-tools')).toHaveCount(0);
@@ -134,6 +133,54 @@ test('„Speichern“ leaves an owner out of the lists, also after a reload; the
   await expect(dialog(page)).toHaveCount(0);
   await expect(repoRow(page, FILTERED)).toBeVisible();
   await expect(repoRow(page, NEXT)).toHaveCount(0);
+});
+
+test('an owner with GitHub’s longest name stays in the dialog at 360px', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 760 });
+  // 39 wide letters, too long for the row in any font.
+  const long = 'wm'.repeat(20).slice(1);
+  // Labelled IPC mock: the work account sees one more owner.
+  await installTauriMock<{ fixture: typeof fixture; long: string }, object>(
+    page,
+    ({ fixture, long }) => {
+      const snapshot = {
+        ...structuredClone(fixture),
+        mode: 'live',
+        stale: false,
+        connectivity: 'online',
+        repos: fixture.repos.map((repo) =>
+          repo.owner === 'example-org' ? { ...repo, owner: long } : repo,
+        ),
+      };
+      return (cmd) =>
+        cmd === 'snapshot' || cmd === 'refresh_snapshot'
+          ? structuredClone(snapshot)
+          : null;
+    },
+    { arg: { fixture, long }, state: {} },
+  );
+  await page.goto('/');
+  await openApp(page);
+  const button = section(page).getByRole('button', { name: long, exact: true });
+  await expect(button).toHaveAttribute('title', new RegExp(long));
+  const [box, row] = [
+    (await button.boundingBox())!,
+    (await section(page).boundingBox())!,
+  ];
+  expect(box.x).toBeGreaterThanOrEqual(row.x);
+  expect(box.x + box.width).toBeLessThanOrEqual(row.x + row.width);
+  // The name is cut, not the button.
+  expect(
+    await button.evaluate((node) => {
+      const name = node.querySelector('.owner-name')!;
+      return {
+        button: node.scrollWidth > node.clientWidth,
+        name: name.scrollWidth > name.clientWidth,
+      };
+    }),
+  ).toEqual({ button: false, name: true });
 });
 
 test('the native shell gets the watched owners once, all owners as none', async ({

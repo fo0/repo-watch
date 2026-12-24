@@ -13,6 +13,33 @@
 body {
   margin: 0;
   min-width: 320px;
+  /* The panel is an app, not a page: a click or drag never marks its texts. */
+  user-select: none;
+}
+/* What a user may want to copy stays selectable. */
+input,
+textarea,
+.alert,
+.dialog-alert,
+.release-error,
+.refresh-error,
+.outcome,
+.uncertain-start-tip,
+.run-fact,
+.update-version,
+.update-title,
+.update-notes,
+.token-permissions,
+.account-selection-notice,
+.browser-auth,
+.step-line,
+.startup-status,
+.empty-state > p {
+  user-select: text;
+}
+/* The buttons beside such a text are none of it. */
+button {
+  user-select: none;
 }
 button,
 input,
@@ -43,10 +70,14 @@ summary:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-/* These sit inside overflow-clipped rows or scroll containers, so their ring is
-   drawn inside the box instead of being cut off. */
+/* These sit inside overflow-clipped rows or scroll containers, or right above a
+   row's progress line, so their ring is drawn inside the box instead of being
+   cut off. */
 .repository-toggle:focus-visible,
 .action-copy:focus-visible,
+.action-start:focus-visible,
+.favorite-button:focus-visible,
+.pin-row > .icon-button:focus-visible,
 .run-button:focus-visible,
 .save-pin summary:focus-visible,
 .app-footer > button:focus-visible,

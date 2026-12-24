@@ -1,6 +1,7 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
-import { chooseAccount, openPage } from './support/demo';
+import { chooseAccount, openPage, startableFavorite } from './support/demo';
+import { useMeasuredFont } from './support/font';
 import { installTauriMock } from './support/tauriMock';
 
 // The last push is asserted as a date; a fixed zone keeps it stable.
@@ -30,6 +31,40 @@ test.describe('demo', () => {
     // A word that matches nothing empties the list.
     await search.fill('health website');
     await expect(page.locator('.repository-card')).toHaveCount(0);
+  });
+
+  test('a search finds a favorite by its branch, a repository by the branch of an open run', async ({
+    page,
+  }) => {
+    const kit = card(page, 'demo-dev/launch-kit-demo');
+    const pins = page.locator('.pin-row');
+    const search = page.locator('.search-field input');
+    // Checks #8402 is queued on develop; the favorite starts on main.
+    await expect(search).toHaveAttribute('placeholder', /Branch/);
+    await search.fill('develop');
+    await expect(page.locator('.repository-card')).toHaveCount(1);
+    await expect(pins).toHaveCount(0);
+    await kit.locator('.repository-toggle').click();
+    await expect(kit.locator('.repository-action strong')).toHaveText([
+      'Checks',
+    ]);
+    await openPage(page, 'repos');
+    await expect(kit.locator('.repository-action strong')).toHaveText([
+      'Checks',
+    ]);
+
+    await startableFavorite(page, 'v0.1.0');
+    for (const where of ['overview', 'favorites'] as const) {
+      await openPage(page, where);
+      for (const query of ['v0.1.0', '0.1 kit windows']) {
+        await search.fill(query);
+        await expect(pins).toHaveCount(1);
+        await expect(page.locator('.repository-card')).toHaveCount(0);
+      }
+      await search.fill('main');
+      await expect(pins).toHaveCount(0);
+      await search.fill('');
+    }
   });
 
   test('a search finds a repository outside the automatic ones; opening it loads its workflows for a favorite', async ({
@@ -65,6 +100,7 @@ test.describe('demo', () => {
     await expect(heart).toBeEnabled();
     // Loaded, it reads like every other row.
     await expect(sandbox.locator('.run-strip')).toHaveCount(1);
+    await expect(sandbox.locator('.repository-none')).toHaveCount(0);
     await expect(sandbox.locator('.repository-count')).toHaveText('1 Workflow');
     await expect(sandbox.locator('.repository-status')).toHaveText(
       'Noch keine Runs',
@@ -105,11 +141,17 @@ test.describe('demo', () => {
     await expect(names).toHaveCount(14);
     await expect(names.nth(12)).toHaveText('example-org/legacy-portal-demo');
     await expect(names.nth(13)).toHaveText('team-demo/sandbox-demo');
-    // A read-only repository loads like any other.
+    // A read-only repository loads like any other; without workflows there is
+    // nothing its „Nur Lesen“ would keep from starting.
     const legacy = card(page, 'example-org/legacy-portal-demo');
     await legacy.locator('.repository-toggle').click();
-    await expect(legacy.locator('.repository-tag')).toHaveText('Nur Lesen');
-    await expect(legacy.getByText('Keine passenden Workflows.')).toBeVisible();
+    await expect(legacy.locator('.repository-none')).toHaveText(
+      'Keine Workflows',
+    );
+    await expect(legacy.locator('.repository-tag')).toHaveCount(0);
+    // Its body adds only the info row; the row already says the rest.
+    await expect(legacy.locator('.repository-info')).toBeVisible();
+    await expect(legacy.locator('.repository-no-actions')).toHaveCount(0);
     // Another account never reaches them.
     await chooseAccount(page, 'demo-dev');
     await search.fill('sandbox');
@@ -244,9 +286,12 @@ test.describe('native', () => {
       name: 'Archive sync · main',
       exact: true,
     });
-    await expect(sync.locator('small')).toHaveText('main · vor 3 Tagen');
-    await expect(sync).toHaveAccessibleDescription(
-      'Archive sync · main · Letzter Run: 29.10.2026, 08:00',
+    await expect(sync.locator('small')).toHaveText('main');
+    const last = body.locator('.run-state');
+    await expect(last).toHaveText('vor 3 Tagen');
+    await expect(last.locator('.run-state-text')).toHaveAttribute(
+      'title',
+      'Letzter Run: 29.10.2026, 08:00',
     );
     await expect(body).not.toHaveAttribute('aria-busy', 'true');
     // The core's lookup dates the row; the history has no run of it.
@@ -293,7 +338,13 @@ test.describe('native', () => {
     await page.evaluate(() =>
       (window as unknown as { releaseOpen: () => void }).releaseOpen(),
     );
-    // Loaded repositories sort before the ones still to open.
+    await expect(
+      row.getByRole('button', { name: 'Archive sync · main', exact: true }),
+    ).toBeVisible();
+    // Loaded repositories sort before the ones still to open, once the rows no
+    // longer hold still for the user at work in them.
+    await expect(names.last()).toHaveText('demo-dev/archive-tools-demo');
+    await page.clock.runFor(5000);
     await expect(names.first()).toHaveText('demo-dev/archive-tools-demo');
     await expect(toggle).toBeFocused();
     // The arrow keys go on from there.
@@ -319,3 +370,42 @@ test.describe('native', () => {
     await expect(row.locator('.run-strip')).toHaveCount(0);
   });
 });
+
+for (const [locale, branch] of [
+  ['de-DE', 'oder Branch suchen …'],
+  ['en-US', 'or branch…'],
+] as const)
+  test.describe(locale, () => {
+    test.use({ locale, viewport: { width: 360, height: 560 } });
+
+    test('the search field of every page names the branch, whole at 360px', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await useMeasuredFont(page);
+      await expect(page.locator('.pin-row').first()).toBeVisible();
+      const field = page.locator('.search-field input');
+      // By key: the buttons are named in the panel's language.
+      for (const [key, where] of [
+        ['', 'overview'],
+        ['1', 'repos'],
+        ['2', 'runs'],
+        ['3', 'favorites'],
+      ]) {
+        if (key) await page.keyboard.press(`Control+${key}`);
+        await expect(page.locator('.tray')).toHaveAttribute(
+          'data-page',
+          where!,
+        );
+        await expect(field).toHaveAttribute('placeholder', new RegExp(branch));
+        const spare = await field.evaluate((input: HTMLInputElement) => {
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = getComputedStyle(input).font;
+          return (
+            input.clientWidth - context.measureText(input.placeholder).width
+          );
+        });
+        expect(spare).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });

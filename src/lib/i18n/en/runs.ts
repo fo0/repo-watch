@@ -42,6 +42,11 @@ export const runs: typeof German = {
     noneForFilter: 'No runs for this filter.',
     showAll: 'Show all',
   },
+  usual: {
+    title: (time: string) => `Usually ${time}`,
+    spoken: (time: string) => `usually ${time}`,
+    fact: 'Usual duration',
+  },
   cancel: {
     run: 'Cancel run',
     pending: 'Cancelling',
@@ -57,7 +62,6 @@ export const runs: typeof German = {
     since: (elapsed: string) => `for ${elapsed}`,
     account: 'Account',
     updated: 'Updated',
-    status: 'Status',
     stuckHint:
       'Queued for more than 24 h – GitHub will not start the run and refuses to cancel it. Delete it on GitHub.',
     open: 'Open on GitHub',

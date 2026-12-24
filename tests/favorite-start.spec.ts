@@ -1,7 +1,12 @@
 import { expect, test } from './support/test';
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { installTauriMock, readCalls } from './support/tauriMock';
-import { openDemoActivity, openPage, templateCard } from './support/demo';
+import {
+  openDemoActivity,
+  openPage,
+  startableFavorite,
+  templateCard,
+} from './support/demo';
 
 type Page = Parameters<typeof templateCard>[0];
 
@@ -24,7 +29,7 @@ const claim = {
  * Labelled IPC mock of the native shell on the Favoriten page: the stored
  * favorites lose their required `version`, which then has no default either
  * (`incomplete`), a persisted claim locks `main` (`locked`), and only `accept`
- * lets a dispatch succeed.
+ * lets a dispatch succeed. `main` has no open run, so the round button starts.
  */
 async function nativeFavorites(
   page: Page,
@@ -43,6 +48,7 @@ async function nativeFavorites(
         connectivity: 'online',
         message: undefined,
         uncertainStarts: options.locked ? [claim] : [],
+        runs: fixture.runs.filter((run) => run.id !== 8401),
         pins: fixture.pins.map((pin) =>
           options.incomplete
             ? {
@@ -159,7 +165,7 @@ test('the row controls: name, settings, heart, then the start at the far right',
   page,
 }) => {
   await openDemoActivity(page);
-  await openPage(page, 'overview');
+  await startableFavorite(page);
   const row = templateCard(page, 'Windows build');
   // Every one a real button with its own name, the start reachable by
   // keyboard; „…“ opens the dialog, „jetzt“ sends at once.
@@ -194,6 +200,7 @@ test('the settings button edits the defaults the direct start then sends', async
   page,
 }) => {
   await openDemoActivity(page);
+  await startableFavorite(page, 'v0.1.0');
   await openPage(page, 'favorites');
   const edit = button(page, 'Windows build', 'bearbeiten');
   await expect(edit).toHaveAttribute('title', 'Standardwerte bearbeiten');

@@ -7,6 +7,7 @@ import {
   scenario,
   templateCard,
 } from './support/demo';
+import { useMeasuredFont } from './support/font';
 
 test.beforeEach(async ({ page }) => {
   await openDemoActivity(page);
@@ -53,6 +54,7 @@ test('a saved complete favorite starts at once from its round start', async ({
   page,
 }) => {
   const dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Direct build');
   await dialog
@@ -269,6 +271,7 @@ test('compact saved templates keep their configuration and removal reachable', a
   page,
 }) => {
   const dialog = await openLaunch(page);
+  await dialog.getByLabel('Branch oder Tag').selectOption('develop');
   await dialog.getByText('Als Favorit speichern', { exact: true }).click();
   await dialog.getByLabel('Name des Favoriten').fill('Compact build');
   await dialog
@@ -306,6 +309,7 @@ test('compact saved templates keep their configuration and removal reachable', a
 test('compact rows keep the repository, account context and click targets at 360px', async ({
   page,
 }) => {
+  await useMeasuredFont(page);
   await page.setViewportSize({ width: 360, height: 760 });
   await chooseAccount(page, 'team-demo');
   const dialog = await openLaunch(page);
@@ -324,13 +328,15 @@ test('compact rows keep the repository, account context and click targets at 360
   await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
   const card = templateCard(page, label);
   await expect(card.locator('.pin-repo')).toHaveText('runner-tools-demo');
-  // The full repository, the label, the account and the workflow's last run
-  // (its waiting run is open) live in the tooltip.
+  // The full repository, the label and the account live in the tooltip, the
+  // open run (it waits) in that of the run state.
   await expect(card.locator('.pin-open')).toHaveAttribute(
     'title',
-    new RegExp(
-      `^example-org/runner-tools-demo · ${label} · main · team-demo · Läuft gerade · Letzter Run: \\d{2}\\.\\d{2}\\.\\d{4}, \\d{2}:\\d{2} · Demo-Zeit$`,
-    ),
+    `example-org/runner-tools-demo · ${label} · main · team-demo`,
+  );
+  await expect(card.locator('.run-state-mark')).toHaveAttribute(
+    'title',
+    /^Wartet seit \d+ min\nIm Verlauf anzeigen$/,
   );
   await expect(card.getByText('main', { exact: true })).toBeVisible();
   const sizes = await card.evaluate((element) => {

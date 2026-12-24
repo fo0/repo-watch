@@ -97,24 +97,34 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   min-height: 34px;
-  padding: 0 1px 0 12px;
+  /* The round start keeps the same distance to the row's three edges. */
+  padding: 0 3px 0 12px;
+  /* Gear, heart and start with their gaps: what „Abbrechen?“ covers. */
+  --pin-actions: 96px;
 }
+/* As much room below as the line takes above: the buttons stand on whole
+   pixels and keep that distance. */
 .pin-row + .pin-row {
+  padding-bottom: 1px;
   border-top: 1px solid var(--border);
 }
 .pin-row:hover {
   background: var(--hover);
 }
-/* The name's hit area covers the row; the buttons sit above. */
+.pin-row > .run-line {
+  height: 28px;
+}
+/* The name's hit area covers the row, also beyond its line; the buttons sit
+   above. */
 .pin-open {
   display: flex;
   align-items: center;
-  align-self: stretch;
   gap: 7px;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
+  height: 28px;
   padding: 0;
   background: transparent;
   color: var(--text);
@@ -130,36 +140,51 @@
   outline: none;
 }
 .pin-open:focus-visible::after {
+  /* Above the progress line, below the buttons. */
+  z-index: 1;
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-/* The name gives way first; the repository keeps its own up to three
-   quarters of the line and shortens only next to „läuft“. */
+/* Three steps as a row gets narrower: the run state's text drops out whole
+   (22-run-parts.css), then the name shortens to its last 48 px, then the
+   repository; below 192 px the repository keeps three quarters. */
 .pin-repo,
 .pin-label {
-  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .pin-repo {
   flex: 0 1 auto;
-  max-width: 75%;
+  min-width: 0;
   font-size: 13.5px;
   font-weight: 620;
   line-height: 18px;
 }
 .pin-label {
-  flex: 1 1 0;
+  flex: 1 10000 auto;
+  min-width: min(25%, 48px);
   /* The repository's line height keeps both on one baseline. */
   color: var(--text-3);
   font-size: var(--font-size-meta);
   line-height: 18px;
 }
+/* The room a short name asks for too, so its 48 px never cut the repository. */
+.pin-label::after {
+  content: '';
+  display: block;
+  width: 48px;
+}
+/* How long an open run runs is worth more than the end of the name, which gets
+   the room back once that text is gone. */
+.pin-row.open-run .pin-label {
+  flex-basis: 48px;
+  width: 48px;
+}
 .pin-open:hover:not([aria-disabled='true']) .pin-repo {
   color: var(--accent);
 }
 .pin-row .branch-chip {
-  flex-shrink: 1;
+  flex-shrink: 0;
   max-width: 30%;
   padding: 2px 5px;
 }
@@ -170,7 +195,6 @@
 .pin-warning,
 .pin-row .uncertain-start,
 .pin-edit,
-.pin-start,
 .pin-heart {
   position: relative;
   z-index: 1;
@@ -199,6 +223,20 @@
 .pin-start:hover:not([aria-disabled='true']) {
   background: color-mix(in srgb, var(--accent) 86%, var(--text));
 }
+/* While the favorite's own run is open, the same button stops it. */
+.pin-row .run-stop:not(.armed) {
+  background: var(--run-soft);
+}
+.pin-row .run-stop.armed {
+  width: var(--pin-actions);
+  padding: 0;
+}
+/* Gear and heart are taller than the armed button that covers them. */
+.pin-row .run-stop.armed::before {
+  content: '';
+  position: absolute;
+  inset: -3px 0;
+}
 .pin-row .pin-edit,
 .pin-row .pin-heart {
   min-width: 28px;
@@ -209,64 +247,20 @@
 .pin-heart svg {
   fill: currentColor;
 }
-/* The name and, while there is room, when the workflow last ran, right
-   aligned: the time drops out whole onto a clipped second line before the
-   name shortens to nothing. */
-.pin-rest {
-  display: flex;
-  flex: 1 1 0;
-  flex-wrap: wrap;
-  align-items: center;
-  column-gap: 7px;
-  min-width: 0;
-  height: 18px;
-  overflow: hidden;
-}
-.pin-last,
-.pin-running {
-  flex-shrink: 0;
-  font-size: var(--font-size-meta);
-  line-height: 18px;
-}
-.pin-last {
-  color: var(--text-3);
-}
-/* „läuft“ while one of the workflow's runs is open; it never drops out. */
-.pin-running {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
-}
-/* Running: the spinner turns, unless reduced motion keeps the still icon. */
-.pin-running .pin-spinner {
-  display: none;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pin-running .pin-spinner {
-    display: block;
-    animation: spin 1.6s linear infinite;
-  }
-  .pin-running .pin-spinner + svg {
-    display: none;
-  }
-}
-/* The 360 px minimum: the branch chip drops its icon and the settings and
-   heart buttons narrow to their 24 px target, so the repository keeps its
-   whole name next to „läuft“. */
-/* At the minimum width the settings button's room comes from tighter
-   spacing and an icon-only „läuft“ (the tooltip says „Läuft gerade“), so
-   the repository is never cut. */
+/* The 360 px minimum: tighter spacing, a branch chip without its icon and
+   settings and heart buttons at their 24 px target keep the repository's name
+   whole. */
 @media (max-width: 400px) {
   .pin-row {
-    gap: 2px;
+    gap: 4px;
     padding-left: 8px;
+    --pin-actions: 84px;
+  }
+  .pin-row > .run-line {
+    --gap: 4px;
   }
   .pin-open {
     gap: 4px;
-  }
-  .pin-running-word {
-    display: none;
   }
   .pin-row .branch-chip > svg {
     display: none;
@@ -285,6 +279,7 @@
   flex-shrink: 0;
 }
 .strip-cell {
+  position: relative;
   width: 8px;
   height: 14px;
   border-radius: 2px;
@@ -293,8 +288,33 @@
 .strip-cell:not([data-tone='none']) {
   background: currentColor;
 }
+/* The gaps belong to the cells, so the pointer always finds a tooltip. */
+.strip-cell::before {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+/* A run in progress is a battery: a solid outline around a fill that rises with
+   its progress. The outline is drawn over the fill on the same box, so no gap
+   shows between them at any scale. */
 .strip-cell[data-tone='run'] {
+  background: none;
+}
+.strip-cell[data-tone='run']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid;
+  border-radius: inherit;
+}
+.strip-cell > .run-progress {
+  border-radius: inherit;
+  background: none;
   animation: strip-pulse 1.4s ease-in-out infinite;
+}
+/* Unknown usual time: a faint fill alone. */
+.strip-cell > .run-progress:not(:has(.run-progress-fill)) {
+  background: color-mix(in srgb, var(--run) 45%, transparent);
 }
 @keyframes strip-pulse {
   50% {
@@ -302,7 +322,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .strip-cell[data-tone='run'] {
+  .strip-cell > .run-progress {
     animation: none;
   }
 }

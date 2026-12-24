@@ -5,13 +5,20 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
-  import { focusAfterNotice, ignoreHeld, neighbourNotice } from './focus';
+  import {
+    focusAfterNotice,
+    ignoreHeld,
+    neighbourNotice,
+    secondClick,
+  } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Notice } from './notices.svelte';
   import type { Snapshot } from './types';
   import type { UpdateInfo } from './types';
+  import type { Page } from './view.svelte';
 
   let {
+    page,
     update,
     demo,
     snapshot,
@@ -23,6 +30,7 @@
     onShowRun,
     onDismissNotice,
   }: {
+    page: Page;
     update: UpdateInfo | null;
     demo: boolean;
     snapshot: Snapshot | null;
@@ -41,6 +49,7 @@
   let dismissedUpdate = $state('');
   /** Like a notice: focus moves on first, so closing never drops it to <body>. */
   function dismissUpdate(event: MouseEvent, version: string) {
+    if (secondClick(event)) return;
     const banner = (event.currentTarget as HTMLElement).closest<HTMLElement>(
       '.notice-banner',
     );
@@ -48,56 +57,122 @@
       focusAfterNotice(neighbourNotice(banner));
     dismissedUpdate = version;
   }
+
+  let dock = $state<HTMLElement>();
+  /** The list above the dock: it gets shorter by what the banners take. */
+  const list = () => document.querySelector<HTMLElement>('.tray .content');
+  let before = { page: '', scrollTop: 0, height: 0, newest: 0, error: '' };
+  /**
+   * Empty space below the last row. A list scrolled to its end would slide
+   * down once a banner goes, under a pointer that aims at a row: the banner's
+   * height stays there until the user scrolls up.
+   */
+  let room = 0;
+  function setRoom(node: HTMLElement, next: number) {
+    room = next;
+    node.style.setProperty('--dock-room', `${room}px`);
+  }
+  /** How much room the place in the list needs; the heights are rounded. */
+  function missing(node: HTMLElement, scrollTop: number) {
+    const over = scrollTop - (node.scrollHeight - room - node.clientHeight);
+    return scrollTop > 0 && over > 0 ? over + 1 : 0;
+  }
+  function onListScroll(event: Event) {
+    const node = event.currentTarget as HTMLElement;
+    if (room) setRoom(node, Math.min(room, missing(node, node.scrollTop)));
+  }
+  const banners = () => [update, dismissedUpdate, snapshot, error, notices];
+
+  $effect(() => {
+    const node = list();
+    node?.addEventListener('scroll', onListScroll);
+    return () => node?.removeEventListener('scroll', onListScroll);
+  });
+  $effect.pre(() => {
+    void banners();
+    before.scrollTop = list()?.scrollTop ?? 0;
+    before.height = dock?.offsetHeight ?? 0;
+  });
+  $effect(() => {
+    void banners();
+    const node = list();
+    if (!node || !dock) return;
+    // Another page starts at its own top.
+    if (before.page === page) {
+      const given = room + before.height - dock.offsetHeight;
+      setRoom(
+        node,
+        Math.max(0, Math.min(given, missing(node, before.scrollTop))),
+      );
+      if (room) node.scrollTop = Math.max(node.scrollTop, before.scrollTop);
+    }
+    before.page = page;
+    // What just came is in view, also when the dock scrolls: the error at its
+    // end, or the newest notice before it.
+    const newest = notices.at(-1)?.id ?? 0;
+    if (error && error !== before.error)
+      dock.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    else if (newest > before.newest)
+      [...dock.querySelectorAll('[data-notice]')]
+        .at(-1)
+        ?.scrollIntoView({ block: 'nearest' });
+    before.newest = newest;
+    before.error = error;
+  });
 </script>
 
-{#if update && !demo && dismissedUpdate !== update.version}<div
-    class="alert subtle notice-banner"
-    role="status"
-  >
-    <Icon name="refresh" size={16} /><span>
-      {m().shell.banners.update(update.version)}
-    </span><button
-      class="text-button"
-      onclick={() => onShowUpdate()}
-      onkeydown={ignoreHeld}
+<!-- Between the list and the footer: a banner that comes or goes moves no row
+     and shows wherever the list is scrolled to. -->
+<div class="notice-dock" bind:this={dock}>
+  {#if update && !demo && dismissedUpdate !== update.version}<div
+      class="alert subtle notice-banner"
+      role="status"
     >
-      {m().shell.banners.view}
-    </button><button
-      class="icon-button small"
-      aria-label={m().shell.banners.closeHint}
-      onclick={(event) => dismissUpdate(event, update.version)}
-      onkeydown={ignoreHeld}
+      <Icon name="refresh" size={16} /><span>
+        {m().shell.banners.update(update.version)}
+      </span><button
+        class="text-button"
+        onclick={() => onShowUpdate()}
+        onkeydown={ignoreHeld}
+      >
+        {m().shell.banners.view}
+      </button><button
+        class="icon-button small"
+        aria-label={m().shell.banners.closeHint}
+        onclick={(event) => dismissUpdate(event, update.version)}
+        onkeydown={ignoreHeld}
+      >
+        <Icon name="close" size={13} />
+      </button>
+    </div>{/if}
+  {#if snapshot?.stale || snapshot?.connectivity === 'forbidden' || (!demo && snapshot?.message && snapshot.accounts.length > 0)}<div
+      class="alert warning"
+      role="status"
     >
-      <Icon name="close" size={13} />
-    </button>
-  </div>{/if}
-{#if snapshot?.stale || snapshot?.connectivity === 'forbidden' || (!demo && snapshot?.message && snapshot.accounts.length > 0)}<div
-    class="alert warning"
-    role="status"
-  >
-    <Icon name="warning" size={16} /><span>
-      {snapshot.message ??
-        (demo ? m().shell.banners.demoUnavailable : m().shell.banners.stale)}
-    </span>
-  </div>{/if}
-{#if error}<div class="alert danger" role="alert">
-    <Icon name="warning" size={16} /><span>{error}</span>
-  </div>{/if}
-{#each notices as notice (notice.id)}
-  {@const here = !notice.accountId || showsAccount(notice.accountId)}
-  {@const runId = here ? notice.runId : undefined}
-  {@const action = here ? notice.action : undefined}
-  <NoticeBanner
-    key={notice.key}
-    text={notice.text}
-    tone={notice.tone}
-    actionLabel={action?.label ??
-      (runId ? m().common.showInHistory : undefined)}
-    onAction={action?.run ?? (runId ? () => onShowRun(runId) : undefined)}
-    actionOff={action?.off?.()}
-    navigates={!action}
-    timeout={notice.timeout}
-    {paused}
-    onDismiss={() => onDismissNotice(notice.id)}
-  />
-{/each}
+      <Icon name="warning" size={16} /><span>
+        {snapshot.message ??
+          (demo ? m().shell.banners.demoUnavailable : m().shell.banners.stale)}
+      </span>
+    </div>{/if}
+  {#each notices as notice (notice.id)}
+    {@const here = !notice.accountId || showsAccount(notice.accountId)}
+    {@const runId = here ? notice.runId : undefined}
+    {@const action = here ? notice.action : undefined}
+    <NoticeBanner
+      key={notice.key}
+      text={notice.text}
+      tone={notice.tone}
+      actionLabel={action?.label ??
+        (runId ? m().common.showInHistory : undefined)}
+      onAction={action?.run ?? (runId ? () => onShowRun(runId) : undefined)}
+      actionOff={action?.off?.()}
+      navigates={!action}
+      timeout={notice.timeout}
+      {paused}
+      onDismiss={() => onDismissNotice(notice.id)}
+    />
+  {/each}
+  {#if error}<div class="alert danger" role="alert">
+      <Icon name="warning" size={16} /><span>{error}</span>
+    </div>{/if}
+</div>

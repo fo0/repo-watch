@@ -92,6 +92,13 @@ test('a persisted claim locks the start after a restart until it is released exp
   const start = dialog.getByRole('button', { name: 'Workflow starten' });
   await expect(dialog.getByText('Startstatus ungeklärt')).toBeVisible();
   await expect(start).toBeDisabled();
+  // Checking and releasing stand apart, the areas that take a click as well.
+  const [check, release] = await Promise.all(
+    ['Status prüfen', 'Sperre aufheben…'].map((name) =>
+      dialog.getByRole('button', { name }).boundingBox(),
+    ),
+  );
+  expect(release!.x - check!.x - check!.width).toBeGreaterThanOrEqual(8);
 
   // Asking first, then backing out, releases nothing.
   await dialog.getByRole('button', { name: 'Sperre aufheben…' }).click();

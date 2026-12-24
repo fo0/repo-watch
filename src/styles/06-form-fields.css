@@ -29,8 +29,26 @@
   font-size: var(--font-size-meta);
   height: 35px;
 }
+/* A select looks like a text field; its arrow is an icon laid over it. */
+.field > .select-box {
+  position: relative;
+  font-weight: 400;
+  /* On the wrapper, not the icon: forced colors replace only an inherited one. */
+  color: var(--text-3);
+}
 .field select {
-  padding-right: 23px;
+  appearance: none;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+.select-box > svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+/* The browser fades a select that is off; its icon follows. */
+.field select:disabled + svg {
+  opacity: 0.7;
 }
 .field input:focus,
 .field select:focus,
@@ -41,12 +59,18 @@
 .field select:focus-visible,
 .field textarea:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  /* Over the border: one ring, as on the search field. */
+  outline-offset: -2px;
 }
 /* The workflow input that blocks a start (aria-invalid in the start dialog). */
 .field input[aria-invalid='true'],
 .field select[aria-invalid='true'] {
   border-color: var(--fail-line);
+}
+/* The ring covers that border. `:where` leaves forced colors their own ring. */
+.field input:where([aria-invalid='true']):focus-visible,
+.field select:where([aria-invalid='true']):focus-visible {
+  outline-color: var(--fail);
 }
 .field-help {
   font-size: var(--font-size-meta);
@@ -70,7 +94,7 @@
   margin-left: 7px;
 }
 .dialog-alert {
-  margin: 0 20px 14px;
+  margin: 0 var(--gutter) 14px;
   padding: 9px;
   border-radius: 6px;
   font-size: var(--font-size-meta);
@@ -92,56 +116,42 @@
   color: var(--accent);
   margin-left: 2px;
 }
-.workflow-path {
-  font-size: var(--font-size-meta);
-  color: var(--text-3);
-  margin-top: -8px;
-  margin-bottom: 15px;
-  overflow-wrap: anywhere;
-}
-.input-heading {
-  display: flex;
-  justify-content: space-between;
+.workflow-inputs {
   border-top: 1px solid var(--border);
+  margin-top: 16px;
   padding-top: 16px;
-  margin: 18px 0 14px;
-  font-size: var(--font-size-meta);
-  letter-spacing: 1.5px;
-  color: var(--text-3);
 }
-.input-heading > span:last-child {
-  letter-spacing: 0;
-  color: var(--text-3);
-}
-.boolean-field {
+/* A label with a switch: its checkbox lies invisibly over the drawn `.switch`. */
+.boolean-field,
+.switch-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 12px;
   position: relative;
-  margin: 2px 0 17px;
-  padding: 3px 0;
   cursor: pointer;
 }
+.boolean-field {
+  /* The row is taller than its text; the text keeps the distance of a field. */
+  margin: -6px 0 8px;
+  padding: 6px 0;
+}
 .boolean-field strong {
-  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-meta);
   font-weight: 500;
   color: var(--text);
 }
-.boolean-field small {
-  display: block;
-  font-size: var(--font-size-meta);
-  color: var(--text-3);
-  margin-top: 5px;
-}
-.boolean-field input {
+input:has(+ .switch) {
   position: absolute;
   right: 0;
   width: 30px;
   height: 18px;
   margin: 0;
   opacity: 0;
-  cursor: pointer;
+  cursor: inherit;
   z-index: 1;
 }
 .switch {
@@ -151,6 +161,7 @@
   background: var(--hover);
   border: 1px solid var(--text-3);
   position: relative;
+  flex-shrink: 0;
 }
 .switch:after {
   content: '';
@@ -163,15 +174,22 @@
   border-radius: 50%;
   transition: all 0.15s;
 }
-.boolean-field input:checked + .switch {
+/* Unread (indeterminate): neither on nor off, whatever `checked` says. */
+input:checked:where(:not(:indeterminate)) + .switch {
   background: var(--accent);
   border-color: var(--accent);
 }
-.boolean-field input:checked + .switch:after {
+input:checked:where(:not(:indeterminate)) + .switch:after {
   background: var(--on-accent);
   left: 15px;
 }
-.boolean-field input:focus-visible + .switch {
+input:indeterminate + .switch:after {
+  left: 8.5px;
+}
+input:is(:disabled, [aria-disabled='true']) + .switch {
+  opacity: 0.42;
+}
+input:focus-visible + .switch {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -239,7 +257,8 @@
   color: var(--fail);
 }
 .outcome .text-button {
-  margin-top: 9px;
+  /* Two in a row stand apart: their hit areas reach 4px beyond the text. */
+  margin: 9px 14px 0 0;
   color: inherit;
 }
 /* „Run #… auf GitHub ansehen“ of an accepted start (RunLink). */

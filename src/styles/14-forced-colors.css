@@ -16,19 +16,35 @@
   .switch:after {
     background: CanvasText;
   }
-  .boolean-field input:checked + .switch {
+  input:checked:where(:not(:indeterminate)) + .switch {
     background: Highlight;
     border-color: Highlight;
   }
-  .boolean-field input:checked + .switch:after {
+  input:checked:where(:not(:indeterminate)) + .switch:after {
     background: HighlightText;
   }
-  .boolean-field input:focus-visible + .switch {
+  /* Off entirely: grey; the knob's place still tells on, off and unread. */
+  input:is(:disabled, [aria-disabled='true']) + .switch {
+    opacity: 1;
+    background: Canvas;
+    border-color: GrayText;
+  }
+  input:is(:disabled, [aria-disabled='true']) + .switch:after {
+    background: GrayText;
+  }
+  input:focus-visible + .switch {
     outline-color: Highlight;
   }
 
-  /* Selected settings tab and active filter. */
+  /* The arrow of a select that is off, greyed like its text. */
+  .field select:disabled + svg {
+    color: GrayText;
+    opacity: 1;
+  }
+
+  /* Selected settings tab, chosen segment and active filter. */
   .settings-tabs button[aria-selected='true'],
+  .theme-option:has(input:checked),
   .filters > button.chosen {
     forced-color-adjust: none;
     background: Highlight;
@@ -43,16 +59,21 @@
   .info-button[aria-expanded='true'] {
     outline: 1px solid ButtonText;
   }
-  /* The chosen „Darstellung“ keeps its frame; the radio itself is native. */
-  .theme-option:has(input:checked) {
-    border-color: Highlight;
+  /* Its radio is invisible, so the segment itself turns grey. */
+  .theme-option:has(input:disabled) {
+    color: GrayText;
   }
 
-  /* The live dot of „Läuft gerade“ is a background fill. */
-  .live-dot {
+  /* A run's progress is a fill: a thin grey track and a Highlight fill of twice
+     its height, as both may be equally bright (the element outranks the later
+     fills in 22-run-parts.css). */
+  span.run-progress {
     forced-color-adjust: none;
+    background: linear-gradient(GrayText, GrayText) bottom / 100% 1px no-repeat
+      Canvas;
+  }
+  span.run-progress-fill {
     background: Highlight;
-    box-shadow: none;
   }
 
   /* Menu items mark hover and focus with a fill; draw an outline instead. */
@@ -77,8 +98,8 @@
     color: GrayText;
   }
   /* Controls off via aria-disabled (a running refresh, status check,
-     update check, favorite change, save, no repository) keep focus but get no
-     system grey. */
+     update check, favorite change, save, cancel on its way, no repository)
+     keep focus but get no system grey. */
   .app-bar .icon-button[aria-disabled='true'],
   .add-button[aria-disabled='true'],
   .app-footer > button[aria-disabled='true'],
@@ -88,10 +109,37 @@
   .favorite-button[aria-disabled='true'],
   .save-pin .secondary-button[aria-disabled='true'],
   .owner-row .secondary-button[aria-disabled='true'],
+  .run-links .run-cancel[aria-disabled='true'],
+  .run-stop-slot > .run-stop[aria-disabled='true'],
   .pin-row .pin-heart[aria-disabled='true'] {
     color: GrayText;
   }
-  .pin-row .pin-open:focus-visible::after {
+  /* The Verlauf button: badge and pressed state are fills. On the pressed
+     button the badge swaps to the canvas: Highlight may be translucent. The
+     selector outranks the hover fill in 01-shell.css. */
+  .app-bar .icon-button.history-button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    box-shadow: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .history-button .history-badge {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .history-button[aria-pressed='true'] .history-badge {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
+  .primary-button[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+  .pin-row .pin-open:focus-visible::after,
+  .run-line > .run-state > .run-state-mark:focus-visible::after {
     outline-color: Highlight;
   }
 
@@ -136,9 +184,15 @@
     background: Highlight;
   }
 
+  /* The text of a run state that opens its run looks like its button, the icon
+     beside it (the attribute outranks the later colours in 22-run-parts.css). */
+  label.run-state[data-run] > .run-state-text {
+    color: ButtonText;
+  }
+
   /* Run strip: fills would all turn into the canvas. System colours keep the
-     cells apart: success solid, failure Mark, running Highlight, other runs
-     a text-coloured ring and empty cells a grey one. */
+     cells apart: success solid, failure Mark, running a Highlight outline that
+     fills up, other runs a text-coloured ring and empty cells a grey one. */
   .run-strip .strip-cell[data-tone] {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
@@ -154,7 +208,13 @@
     background: Mark;
   }
   .run-strip .strip-cell[data-tone='run'] {
-    border-color: Highlight;
+    border: 0;
+    color: Highlight;
+  }
+  .run-strip .strip-cell > .run-progress {
+    background: none;
+  }
+  .run-strip .strip-cell > .run-progress:not(:has(.run-progress-fill)) {
     background: Highlight;
   }
 

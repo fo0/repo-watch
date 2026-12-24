@@ -6,73 +6,80 @@
   margin-top: var(--settings-modal-top);
   max-height: calc(100% - var(--settings-modal-top));
 }
-.settings-tabs {
+/* Segmented strips: the tabs under the title, and the radio groups of the App
+   tab, whose radios cover their segment invisibly. */
+.settings-tabs,
+.theme-options {
   display: flex;
-  gap: 4px;
-  padding: 0 18px 12px;
   flex-shrink: 0;
-  border-bottom: 1px solid var(--border);
-}
-.startup-panel h3 {
-  margin: 0 0 18px;
-}
-.startup-option {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 16px;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--raised);
-  cursor: pointer;
+  border-radius: 9px;
+  background: var(--bg);
 }
-.startup-option input {
-  margin: 3px 0 0;
-  flex-shrink: 0;
-  accent-color: var(--accent);
-}
-.startup-option input[aria-disabled='true'] {
-  opacity: 0.42;
-}
-.startup-option strong {
-  display: block;
-  font-size: 13px;
-  margin-bottom: 6px;
-}
-.startup-option span span {
-  display: block;
-  font-size: 12px;
-  line-height: 1.6;
-  color: var(--text-2);
-}
-.startup-status {
-  font-size: 12px;
-  line-height: 1.6;
-  margin: 14px 0;
-}
-.startup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.settings-tabs button {
-  flex: 1;
+.settings-tabs button,
+.theme-option {
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 8px 6px;
-  background: transparent;
+  min-height: 28px;
+  padding: 4px 11px;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: 7px;
+  background: transparent;
   color: var(--text-2);
   font-size: var(--font-size-meta);
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
 }
-.settings-tabs button[aria-selected='true'] {
+.settings-tabs button:hover,
+.theme-option:hover {
+  background: var(--hover);
+}
+.settings-tabs button[aria-selected='true'],
+.theme-option:has(input:checked) {
   background: var(--accent-soft);
   border-color: var(--accent-line);
   color: var(--text);
+}
+.settings-modal .modal-heading {
+  padding-bottom: 6px;
+  border-bottom: 0;
+}
+.settings-tabs {
+  margin: 0 var(--gutter) 12px;
+}
+.settings-tabs button {
+  flex: 1;
+}
+.settings-modal .modal-body {
+  border-top: 1px solid var(--border);
+}
+.theme-option {
+  position: relative;
+}
+.theme-option input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: inherit;
+}
+.theme-option:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+:is(.theme-option, .switch-row):has(input:disabled) {
+  cursor: default;
+}
+.theme-option:has(input:disabled) {
+  background: transparent;
+  color: var(--text-3);
 }
 .tab-update-dot {
   width: 6px;
@@ -83,6 +90,222 @@
 .tab-update-dot[data-tone='danger'] {
   background: var(--fail);
 }
+
+/* App tab: one row per setting, the label left and its control at the right
+   end. What does not fit beside the label goes below it. */
+.modal-body:has(> .setting) {
+  padding-block: 4px;
+}
+.setting {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 6px 0;
+}
+.setting:not(:last-child) {
+  border-bottom: 1px solid var(--border);
+}
+.setting h3,
+.switch-row {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text);
+}
+.setting-note {
+  font-size: var(--font-size-meta);
+  color: var(--text-3);
+}
+/* A part of a row that takes the whole width below the label. */
+.setting-wide {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+.switch-row {
+  min-height: 34px;
+}
+.log-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* „Aktualisierung“: value, preset slider with the recommended stop marked, and
+   an own value in seconds. */
+.refresh-setting {
+  column-gap: 14px;
+}
+.refresh-head {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+/* As wide as the longest preset, so the slider keeps its place while moved. */
+.refresh-head output {
+  min-width: 41px;
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  color: var(--text-3);
+}
+.refresh-track {
+  --thumb: 16px;
+  position: relative;
+  flex: 1;
+  min-width: 80px;
+  padding: 6px 0;
+}
+.refresh-track input {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent);
+}
+.refresh-tick {
+  position: absolute;
+  bottom: 0;
+  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+/* As high as a segmented strip, so the error line below moves nothing. */
+.refresh-custom {
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--font-size-meta);
+  color: var(--text-3);
+}
+/* Wide enough for six digits: a value out of range is read whole. */
+.refresh-custom input {
+  width: 66px;
+  height: 30px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--font-size-meta);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+/* No spin buttons: they would keep the digits off the right end. */
+.refresh-custom input::-webkit-inner-spin-button {
+  margin: 0;
+  appearance: none;
+}
+.refresh-custom input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.refresh-custom input[aria-invalid='true'] {
+  border-color: var(--fail-line);
+}
+.refresh-custom input:where([aria-invalid='true']):focus-visible {
+  outline-color: var(--fail);
+}
+.refresh-error {
+  font-size: var(--font-size-meta);
+  color: var(--fail);
+}
+@media (max-width: 400px) {
+  /* The slider's aria-valuetext still says it. */
+  .refresh-head output {
+    display: none;
+  }
+}
+
+/* „Organisationen“: a pressed owner is watched; several accounts get one line
+   each. */
+.owner-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.owner-row .secondary-button {
+  min-width: 0;
+  max-width: 100%;
+}
+.owner-account,
+.owner-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.owner-account {
+  min-width: 0;
+  max-width: 100%;
+  font-size: var(--font-size-meta);
+  color: var(--text-2);
+}
+/* „Ausgeblendete Repositories“: one line per hidden repository; a pressed
+   „Einblenden“ is staged until „Speichern“. */
+.hidden-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.hidden-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+}
+.hidden-name {
+  display: flex;
+  min-width: 0;
+  white-space: nowrap;
+  font-size: var(--font-size-meta);
+}
+/* `owner/` and name as in `.repository-name` (11-repository-browser.css). */
+.hidden-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* The name here is not bold, so the dimmed owner keeps the row's weight. */
+.hidden-name .repository-owner {
+  font-weight: inherit;
+}
+.hidden-row.staged .hidden-name {
+  color: var(--text-2);
+}
+.owner-row .secondary-button[aria-pressed='true'],
+.hidden-row .secondary-button[aria-pressed='true'] {
+  border-color: var(--accent-line);
+  background:
+    linear-gradient(var(--accent-soft), var(--accent-soft)), var(--raised);
+}
+/* The last watched owner stays shown as watched; its tooltip says why it is off. */
+.owner-row .secondary-button[aria-pressed='true'][aria-disabled='true'] {
+  opacity: 1;
+}
+
+/* „Autostart“: what Windows says about the entry, and its repair buttons. */
+.startup-status {
+  font-size: var(--font-size-meta);
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.startup-panel > .alert {
+  margin-top: 4px;
+}
+
 /* Updates tab: one version row, then at most one compact release block. */
 .update-panel {
   color: var(--text);
@@ -108,16 +331,8 @@
 .update-title span {
   color: var(--text-3);
 }
-.update-auto {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 0;
-  cursor: pointer;
-}
-.update-auto input {
-  margin: 0;
-  accent-color: var(--accent);
+.update-panel .switch-row {
+  margin-top: 8px;
 }
 .update-line {
   display: flex;
@@ -177,217 +392,4 @@
 }
 .update-panel > .alert {
   margin-top: 10px;
-}
-
-/* App tab: „Darstellung“ (System / Hell / Dunkel) above the startup option. */
-.theme-setting {
-  margin-bottom: 22px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-.theme-setting h3 {
-  margin: 0 0 12px;
-}
-.theme-options {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px;
-}
-.theme-option {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-  background: var(--raised);
-  font-size: var(--font-size-meta);
-  cursor: pointer;
-}
-.theme-option:hover {
-  background: var(--hover);
-}
-.theme-option:has(input:checked) {
-  border-color: var(--accent-line);
-  background: var(--accent-soft);
-}
-.theme-option input {
-  margin: 0;
-  flex-shrink: 0;
-  accent-color: var(--accent);
-}
-
-/* App tab: „Protokoll“ – one row: the level and the immediate folder button. */
-.log-setting {
-  margin-bottom: 22px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-.log-setting h3 {
-  margin: 0 0 12px;
-}
-.log-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.log-row .theme-options {
-  flex: 1;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-.log-row .secondary-button {
-  flex-shrink: 0;
-}
-
-/* App tab: „Aktualisierung“ – preset slider with the recommended stop marked,
-   plus an own value in seconds. */
-.refresh-setting {
-  margin-bottom: 22px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-.refresh-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-}
-.refresh-head h3 {
-  margin: 0;
-}
-.refresh-head output {
-  font-size: var(--font-size-meta);
-  font-variant-numeric: tabular-nums;
-  color: var(--text-2);
-}
-.refresh-track {
-  --thumb: 16px;
-  position: relative;
-  padding-bottom: 6px;
-}
-.refresh-track input {
-  display: block;
-  width: 100%;
-  margin: 0;
-  accent-color: var(--accent);
-}
-.refresh-tick {
-  position: absolute;
-  bottom: 0;
-  left: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--at));
-  width: 4px;
-  height: 4px;
-  margin-left: -2px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.refresh-custom {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 10px;
-  font-size: var(--font-size-meta);
-  color: var(--text-2);
-}
-.refresh-custom input {
-  width: 76px;
-  height: 30px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  border: 1px solid var(--border-strong);
-  background: var(--bg);
-  color: var(--text);
-  font-size: var(--font-size-meta);
-  font-variant-numeric: tabular-nums;
-}
-.refresh-custom input:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.refresh-custom input[aria-invalid='true'] {
-  border-color: var(--fail-line);
-}
-.refresh-error {
-  margin: 6px 0 0;
-  font-size: var(--font-size-meta);
-  color: var(--fail);
-}
-
-/* App tab: „Ausgeblendete Repositories“ – one line per hidden repository; a
-   pressed „Einblenden“ is staged until „Speichern“. */
-/* „Organisationen“ above it: one line per account with several owners, a
-   pressed owner is watched. */
-.owner-setting,
-.hidden-setting {
-  margin-bottom: 22px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--border);
-}
-.owner-setting h3,
-.hidden-setting h3 {
-  margin: 0 0 8px;
-}
-.owner-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-}
-.owner-account {
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-size-meta);
-  color: var(--text-2);
-}
-.hidden-list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.hidden-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 36px;
-}
-.hidden-name {
-  display: flex;
-  min-width: 0;
-  white-space: nowrap;
-  font-size: var(--font-size-meta);
-}
-/* Owner, slash and name as in `.repository-name` (11-repository-browser.css). */
-.hidden-name > span {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The name here is not bold, so the dimmed owner keeps the row's weight. */
-.hidden-name .repository-owner,
-.hidden-name .repository-slash {
-  font-weight: inherit;
-}
-.hidden-row.staged .hidden-name {
-  color: var(--text-2);
-}
-.owner-row .secondary-button[aria-pressed='true'],
-.hidden-row .secondary-button[aria-pressed='true'] {
-  border-color: var(--accent-line);
-  background:
-    linear-gradient(var(--accent-soft), var(--accent-soft)), var(--raised);
-}
-/* The last watched owner stays shown as watched; its tooltip says why it is off. */
-.owner-row .secondary-button[aria-pressed='true'][aria-disabled='true'] {
-  opacity: 1;
-}
-.hidden-empty {
-  margin: 0;
-  font-size: var(--font-size-meta);
-  color: var(--text-2);
 }

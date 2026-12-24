@@ -96,6 +96,10 @@ test('the switch is staged: „Speichern“ writes it once, reads it back and cl
   const mock = await setup(page);
   const checkbox = page.getByRole('checkbox', { name: 'Mit Windows starten' });
   await expect(checkbox).not.toBeChecked();
+  // The tooltip's detail reaches screen readers as the switch's description.
+  await expect(checkbox).toHaveAccessibleDescription(
+    'Startet nach der Anmeldung im Tray.',
+  );
   expect(await mutations(page)).toBe(0);
   await capture(page, '01-windows-autostart-aus.png');
   // Staged and dropped: Windows is never touched.
@@ -142,6 +146,10 @@ test('Windows veto is shown at 360px, can open Windows settings and remove only 
   await expect(checkbox).toBeDisabled();
   await expect(checkbox).not.toBeChecked();
   await expect(page.getByText(/In Windows deaktiviert/)).toBeVisible();
+  // The reason takes the place of the tooltip, and the drawn switch is dimmed.
+  await expect(checkbox).toHaveAccessibleDescription(/^In Windows deaktiviert/);
+  const drawn = page.locator('.startup-panel .switch');
+  await expect(drawn).toHaveCSS('opacity', '0.42');
   expect(await mutations(page)).toBe(0);
   expect(
     await page
@@ -160,6 +168,7 @@ test('Windows veto is shown at 360px, can open Windows settings and remove only 
   await expect(checkbox).not.toBeChecked();
   // The removed repair button hands its focus to the switch, not <body>.
   await expect(checkbox).toBeFocused();
+  await expect(drawn).toHaveCSS('opacity', '1');
   expect(await mutations(page)).toBe(1);
 });
 
@@ -256,6 +265,10 @@ test('the switch keeps focus and takes nothing while the return re-reads Windows
   await checkbox.focus();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(checkbox).toHaveAttribute('aria-disabled', 'true');
+  await expect(page.locator('.startup-panel .switch')).toHaveCSS(
+    'opacity',
+    '0.42',
+  );
   await page.keyboard.press('Space');
   await expect(checkbox).not.toBeChecked();
   await expect(checkbox).toBeEnabled();
@@ -285,9 +298,9 @@ test('foreign registrations cannot be edited; future Windows formats stay unknow
 test('browser preview makes no Windows changes', async ({ page }) => {
   await page.goto('/');
   await openAppSettings(page);
-  await expect(
-    page.getByText(/Die Browser-Demo ändert keine Windows-Einstellungen/),
-  ).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Autostart' })).toHaveText(
+    /^Autostart\s+In der Demo nicht verfügbar$/,
+  );
   await expect(
     page.getByRole('checkbox', { name: 'Mit Windows starten' }),
   ).toHaveCount(0);

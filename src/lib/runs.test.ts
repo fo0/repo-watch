@@ -8,6 +8,7 @@ import {
   historyRuns,
   HISTORY_LIMIT,
   isActive,
+  leadingRun,
   openRunFor,
   recentRuns,
   recentSummary,
@@ -113,7 +114,7 @@ describe('activity model', () => {
     expect(visibleRuns(data, '', '', 'all').map((run) => run.id)).toEqual([
       8402, 8401, 8403, 8405, 8404,
     ]);
-    expect(statusLabel(data.runs[1]!)).toBe('In Warteschlange');
+    expect(statusLabel(data.runs[1]!)).toBe('Eingereiht');
     expect(statusLabel(data.runs[3]!)).toBe('Fehlgeschlagen');
     expect(duration(data.runs[0]!)).toBe('1:00 min');
     expect(fullRepo(data.repos[1]!)).toBe('example-org/runner-tools-demo');
@@ -130,7 +131,7 @@ describe('activity model', () => {
     );
   });
   it.each([
-    ['queued', null, 'In Warteschlange'],
+    ['queued', null, 'Eingereiht'],
     ['in_progress', null, 'Läuft'],
     ['waiting', null, 'Wartet'],
     ['completed', 'success', 'Erfolgreich'],
@@ -150,6 +151,11 @@ describe('activity model', () => {
     [0, '0:00 min'],
     [65, '1:05 min'],
     [725, '12:05 min'],
+    [59 * 60 + 59, '59:59 min'],
+    [60 * 60, '1:00 h'],
+    [125 * 60 + 43, '2:05 h'],
+    [24 * 3600 - 1, '23:59 h'],
+    [24 * 3600, '24 h'],
     [-30, '0:00 min'], // updatedAt before createdAt (clock skew) clamps to zero
   ])('formats a run of %i seconds as %s', (seconds, label) => {
     const createdAt = '2026-10-31T09:00:00Z';
@@ -208,7 +214,8 @@ describe('run strip', () => {
     const status = (repoId: string) =>
       repositoryActivity(data, '', '').find(({ repo }) => repo.id === repoId)!
         .status;
-    // One running and one queued: both count, the running tone leads.
+    // One running and one queued: both count, the running tone leads. A single
+    // open run comes along, so the row can name it.
     expect(status('demo-personal-kit')).toEqual({
       tone: 'run',
       label: '2 aktiv',
@@ -216,6 +223,7 @@ describe('run strip', () => {
     expect(status('demo-team-tools')).toEqual({
       tone: 'wait',
       label: 'Wartet',
+      open: data.runs[2],
     });
     expect(status('demo-personal-site')).toEqual({
       tone: 'fail',
@@ -230,7 +238,8 @@ describe('run strip', () => {
     data.runs[4]!.updatedAt = '2026-10-31T10:00:00Z';
     expect(status('demo-personal-kit')).toEqual({
       tone: 'queue',
-      label: 'In Warteschlange',
+      label: 'Eingereiht',
+      open: data.runs[1],
     });
     // Nothing open: the latest update speaks.
     Object.assign(data.runs[1]!, {
@@ -241,7 +250,7 @@ describe('run strip', () => {
       tone: 'ok',
       label: 'Erfolgreich',
     });
-    // Open runs without a running one keep the first one's tone.
+    // Without a running one a waiting run leads, whatever their order.
     const open = (status: Run['status']) => ({
       ...data.runs[0]!,
       status,
@@ -249,7 +258,7 @@ describe('run strip', () => {
     });
     expect(
       repositoryStatus([open('queued'), open('waiting')], undefined),
-    ).toEqual({ tone: 'queue', label: '2 aktiv' });
+    ).toEqual({ tone: 'wait', label: '2 aktiv' });
   });
 
   it('keeps the last runs by start time, not by update, ties by run number', () => {
@@ -315,11 +324,9 @@ describe('run strip', () => {
         run(4, at, { status: 'waiting', conclusion: null }),
         done(5, 'cancelled'),
       ]),
-    ).toBe(
-      'Letzte 5 Runs: 1 abgebrochen, 2 laufen, 1 wartet, 1 in Warteschlange',
-    );
+    ).toBe('Letzte 5 Runs: 1 abgebrochen, 2 laufen, 1 wartet, 1 eingereiht');
     expect(recentSummary(recentRuns(snapshot(), 'demo-personal-kit'))).toBe(
-      'Letzte 3 Runs: 1 erfolgreich, 1 läuft, 1 in Warteschlange',
+      'Letzte 3 Runs: 1 erfolgreich, 1 läuft, 1 eingereiht',
     );
   });
 
@@ -378,5 +385,48 @@ describe('open run for a start target', () => {
     ];
     expect(openRunFor(runs, target)).toBeUndefined();
     expect(openRunFor(runs, { ...target, ref: 'develop' })?.id).toBe(4);
+  });
+});
+
+describe('leading run', () => {
+  const run = (id: number, status: Run['status'], hour = 10): Run => ({
+    id,
+    repoId: 'repo',
+    workflowId: 7,
+    name: 'Release',
+    branch: 'main',
+    status,
+    conclusion: status === 'completed' ? 'success' : null,
+    createdAt: `2026-12-01T${hour}:00:00Z`,
+    updatedAt: `2026-12-01T${hour}:01:00Z`,
+    htmlUrl: '',
+  });
+
+  it('puts running before waiting before queued, whatever is newer', () => {
+    const [running, waiting, queued] = [
+      run(1, 'in_progress', 10),
+      run(2, 'waiting', 11),
+      run(3, 'queued', 12),
+    ];
+    expect(leadingRun([queued, waiting, running])).toBe(running);
+    expect(leadingRun([queued, waiting])).toBe(waiting);
+    expect(leadingRun([queued])).toBe(queued);
+  });
+
+  it('takes the newest of one status, on a tie the higher number', () => {
+    const runs = [
+      run(1, 'queued', 12),
+      run(3, 'queued', 12),
+      run(2, 'queued', 12),
+      run(9, 'queued', 11),
+    ];
+    expect(leadingRun(runs)?.id).toBe(3);
+    // The given list keeps its order.
+    expect(runs.map(({ id }) => id)).toEqual([1, 3, 2, 9]);
+  });
+
+  it('knows none without an open run; a stuck one is not open', () => {
+    expect(leadingRun([])).toBeUndefined();
+    expect(leadingRun([run(1, 'completed'), run(2, 'stuck')])).toBeUndefined();
   });
 });

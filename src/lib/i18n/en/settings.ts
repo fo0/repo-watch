@@ -60,7 +60,7 @@ export const settings: typeof German = {
   },
   startup: {
     heading: 'Autostart',
-    demo: 'The browser demo does not change Windows settings.',
+    demo: 'Not available in the demo',
     withWindows: 'Start with Windows',
     withWindowsHint: 'Starts in the tray after sign-in.',
     checkStatus: 'Check status',

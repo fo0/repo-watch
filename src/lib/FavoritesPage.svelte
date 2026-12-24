@@ -2,10 +2,12 @@
   import EmptyState, { type NextStep } from './EmptyState.svelte';
   import FavoriteTiles from './FavoriteTiles.svelte';
   import Icon from './Icon.svelte';
+  import RunMenu from './RunMenu.svelte';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
-  import { lastRun } from './repoActivity';
+  import { favoriteRun } from './repoActivity';
+  import type { RunAccess } from './runAccess';
   import type { Pin } from './types';
 
   let {
@@ -14,6 +16,7 @@
     pins,
     repoName,
     accountName,
+    access,
     searching,
     setup,
     onClearQuery,
@@ -26,6 +29,7 @@
     pins: Pin[];
     repoName: (repoId: string) => string;
     accountName: (accountId: string) => string;
+    access: RunAccess;
     /** A non-blank search query is active. */
     searching: boolean;
     /** The missing account or repository step, shown instead of the list. */
@@ -34,7 +38,7 @@
   } = $props();
 
   const pinRun = (pin: Pin) =>
-    panel.snapshot ? lastRun(panel.snapshot, pin.repoId, pin.workflowId) : null;
+    panel.snapshot ? favoriteRun(panel.snapshot, pin) : null;
 </script>
 
 {#if setup}<EmptyState icon="heart" iconSize={25} {...setup} />
@@ -49,8 +53,15 @@
     onRemove={panel.favorites.remove}
     onLaunch={modals.launchPin}
     lastRun={pinRun}
+    {access}
     help
     demo={panel.demo}
+  /><RunMenu
+    runs={panel.snapshot?.runs ?? []}
+    {repoName}
+    native={panel.native}
+    demo={panel.demo}
+    onNotice={(text, tone) => panel.showNotice(text, tone)}
   />
 {:else if searching}<EmptyState
     icon="search"

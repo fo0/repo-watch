@@ -6,6 +6,7 @@
     focusLost,
     ignoreHeld,
     neighbourNotice,
+    secondClick,
   } from './focus';
   import { m } from './i18n/index.svelte';
 
@@ -34,7 +35,9 @@
     navigates?: boolean;
     /**
      * Closes after this many milliseconds. A notice with an action waits
-     * while hovered or focused; a plain one closes regardless.
+     * while hovered or focused; a plain one closes regardless, but not under
+     * a pointer that moved onto its ×: the click would land on the row behind
+     * it. One that came up under a resting pointer closes.
      */
     timeout?: number | undefined;
     /** Holds the timeout, e.g. while a dialog hides the notice; restarts in full after. */
@@ -43,13 +46,14 @@
   } = $props();
   let hovered = $state(false);
   let focused = $state(false);
+  let aimed = $state(false);
   /** Only an action is worth holding the notice for. */
   const holds = $derived(!!(actionLabel && onAction));
 
   $effect(() => {
-    if (!timeout || paused || (holds && (hovered || focused))) return;
-    // Starts over once the pointer and focus have left a notice with an
-    // action and no dialog hides it any more.
+    if (!timeout || paused || aimed || (holds && (hovered || focused))) return;
+    // Starts over once the pointer and focus have left and no dialog hides
+    // the notice any more.
     const timer = setTimeout(() => onDismiss(), timeout);
     return () => clearTimeout(timer);
   });
@@ -58,8 +62,7 @@
    * window holds no notice, so none stays forever.
    */
   function release() {
-    hovered = false;
-    focused = false;
+    hovered = focused = aimed = false;
   }
 
   /** Focus target if this notice closes while focused, kept while it is listed. */
@@ -103,6 +106,7 @@
 
   /** Moves focus on first, so closing never drops it to <body>. */
   function close(event: MouseEvent) {
+    if (secondClick(event)) return;
     const self = event.currentTarget;
     if (self instanceof HTMLElement && self === document.activeElement) {
       const banner = self.closest<HTMLElement>('.notice-banner');
@@ -142,6 +146,8 @@
     </button>{/if}<button
     class="icon-button small"
     aria-label={m().shell.closeNotice}
+    onpointermove={() => (aimed = true)}
+    onpointerleave={() => (aimed = false)}
     onclick={close}
     onkeydown={ignoreHeld}
   >

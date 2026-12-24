@@ -54,6 +54,11 @@ Stable project knowledge. **Read at session start.**
 - **Decision (owner, #170):** a re-run changes a finished run's result, so each changed newest run page is read in full; a failure that may pass is retried within 60 s whatever interval is set; update checks go on while an update is known; a start on an older branch or tag leaves out untouched inputs it does not declare, and asks first where their default says something (`leftOut` / `leaveOut`), as a dropped `dry_run` cannot be taken back; a changed one is refused; inputs are not loaded per ref. GitHub answers are requested gzip-compressed (`reqwest` feature `gzip`), the other clients stay without.
 - **How:** every native snapshot carries `Snapshot.revision`, and the panel drops one older than the last it took, so a late answer never overwrites a newer push. Never compare whole snapshots in a test without leaving the revision out.
 
+### Runs show in their own rows, „Läuft gerade“ is gone
+
+- **Date:** 2026-12-24
+- **Decision (owner, #184):** the overview is **Favoriten**, then **Repositories**; a favorite shows the run on its own branch, a repository names its open run, progress is a line on the row and a battery cell in the run strip. Rows stay single lines, and running gives none another place or height; one with an open run shows beyond the caps (6 favorites, 10 repositories). While a favorite's run may be cancelled, its start button is the two-click stop in place; whenever its meaning changes it is off for 1.5 s, rows keep their places while the user is at work in the list, and the first press on a button that came to stand under a mouse at rest only dims it for 1.5 s, so a click never starts or stops something else. The **Verlauf** opens from an app bar button that counts the open runs. Partly supersedes ADR-0002 and ADR-0003: [ADR-0012](docs/adr/0012-running-work-in-its-own-rows.md).
+
 ### The app speaks German or English
 
 - **Date:** 2026-11-04

@@ -101,3 +101,50 @@ test('a menu whose button scrolls away closes and leaves focus on the button', a
   // Focus came back without scrolling the body back to the button.
   expect(await content.evaluate((node) => node.scrollTop)).toBe(0);
 });
+
+test('a menu closes when the window changes its size and leaves focus on its button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 760 });
+  await openNative(page, { more: 8 });
+  const trigger = menuButton(page, 'demo-dev/bulk-07-demo');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', {
+    name: 'Aktionen für demo-dev/bulk-07-demo',
+  });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.setViewportSize({ width: 480, height: 400 });
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});
+
+test('a right or middle press on the „⋯“ of its open menu never leaves it open without focus', async ({
+  page,
+}) => {
+  await openNative(page);
+  await openPage(page, 'repos');
+  const name = 'demo-dev/website-demo';
+  const trigger = menuButton(page, name);
+  const menu = page.getByRole('menu', { name: `Aktionen für ${name}` });
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await trigger.click({ button: 'middle' });
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  // A right click opens it anew at the pointer, as on the rest of the row.
+  await trigger.click();
+  await trigger.click({ button: 'right' });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expectPage(page, 'repos');
+
+  // The primary button still toggles.
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await trigger.click();
+  await expect(menu).toHaveCount(0);
+});

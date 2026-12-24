@@ -17,12 +17,16 @@ type KeyPress = Pick<
 export interface ShortcutActions {
   /** A dialog is open; it owns the keyboard (Escape, focus trap). */
   blocked: () => boolean;
+  /** A popup menu is open; plain keys stay with it. */
+  menuOpen: () => boolean;
   /** Refreshes when the panel's refresh button would be enabled. */
   refresh: () => void;
   /** Maximizes a section, or returns to the overview from its open page. */
   toggleSection: (page: SectionPage) => void;
   /** Focuses the search; `select` also selects its query for retyping. */
   focusSearch: (select?: boolean) => void;
+  /** Focuses the search with the caret at the end of its query. */
+  typeInSearch: () => void;
   /** Opens the settings when the panel's settings button would be enabled. */
   openSettings: () => void;
   /**
@@ -97,16 +101,41 @@ export function isTypingTarget(target: EventTarget | null) {
 }
 
 /**
+ * A character typed outside any text field, which starts the search. Space
+ * presses the focused button or scrolls; Ctrl and Alt combinations are
+ * commands. Chromium on Windows reports a character typed with AltGr, e.g.
+ * „@“, without either flag, so it starts the search like any other.
+ */
+function typesCharacter(event: KeyboardEvent) {
+  return (
+    event.key.length === 1 &&
+    event.key.trim() !== '' &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.isComposing &&
+    !event.defaultPrevented &&
+    !isTypingTarget(event.target)
+  );
+}
+
+/**
  * Window keydown handler for the panel shortcuts. A reload is always
  * suppressed, since it would drop open dialogs and typed input; while a dialog
  * is open nothing else runs. A held refresh key refreshes once. Only `/` types
  * a character, so only it yields to a focused text field; F5, Ctrl+R,
- * Ctrl+1-3, Ctrl+F and Ctrl+, work from the search field too.
+ * Ctrl+1-3, Ctrl+F and Ctrl+, work from the search field too. Any other
+ * character only moves focus to the search: its default is kept, so the
+ * browser types it there.
  */
 export function createShortcuts(actions: ShortcutActions) {
   return (event: KeyboardEvent) => {
     const shortcut = shortcutFor(event);
-    if (!shortcut) return;
+    if (!shortcut) {
+      if (typesCharacter(event) && !actions.blocked() && !actions.menuOpen())
+        actions.typeInSearch();
+      return;
+    }
     const handled = event.defaultPrevented;
     if (shortcut.kind === 'refresh') {
       event.preventDefault();

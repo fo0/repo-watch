@@ -31,13 +31,22 @@ export function launch() {
 
 /**
  * A fresh demo panel in its own context (fresh localStorage), with the OS
- * preferring `theme`. Asserts demo mode and the theme before returning.
+ * preferring `theme`; `fixture` replaces the demo's synthetic data. Asserts
+ * demo mode and the theme before returning.
  * @param {import('@playwright/test').Browser} browser
- * @param {{ theme: Theme; width?: number; height?: number; locale?: string; now?: Date | string | number; timezoneId?: string }} options
+ * @param {{ theme: Theme; width?: number; height?: number; locale?: string; now?: Date | string | number; timezoneId?: string; fixture?: object }} options
  */
 export async function openDemo(
   browser,
-  { theme, width = 480, height = 760, locale = 'de-DE', now, timezoneId },
+  {
+    theme,
+    width = 480,
+    height = 760,
+    locale = 'de-DE',
+    now,
+    timezoneId,
+    fixture,
+  },
 ) {
   const context = await browser.newContext({
     viewport: { width, height },
@@ -49,6 +58,13 @@ export async function openDemo(
   });
   const page = await context.newPage();
   if (now !== undefined) await page.clock.setFixedTime(now);
+  if (fixture)
+    await page.route('**/fixtures/demo.json*', (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `export default ${JSON.stringify(fixture)}`,
+      }),
+    );
   /** @type {string[]} */
   const externalRequests = [];
   page.on('request', (request) => {
@@ -93,7 +109,8 @@ export function assertLocalOnly(requests) {
 
 /**
  * Shows a panel page the way a user gets there: back to the overview (a
- * section page's back arrow), then a section's maximize button.
+ * section page's back arrow), then a section's maximize button or the app
+ * bar's Verlauf button.
  * @param {Page} page
  * @param {PanelPage} name
  */
@@ -107,11 +124,16 @@ export async function openPage(page, name) {
       .getByRole('button', { name: 'Zurück zur Übersicht', exact: true })
       .click();
   const maximize = {
-    runs: 'Läuft gerade maximieren',
     favorites: 'Favoriten maximieren',
     repos: 'Repositories maximieren',
   };
-  if (name !== 'overview')
+  // The Verlauf button's name goes on with the number of open runs.
+  if (name === 'runs')
+    await page
+      .locator('.app-bar')
+      .getByRole('button', { name: /^Verlauf(,|$)/ })
+      .click();
+  else if (name !== 'overview')
     await page
       .getByRole('button', { name: maximize[name], exact: true })
       .click();

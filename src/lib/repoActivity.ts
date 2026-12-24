@@ -1,16 +1,25 @@
 // Repository rows: activity, search reach and when each last ran.
 import { accountState } from './accountState';
+import { MINUTE } from './clock';
 import { isHidden } from './hiddenRepos';
 import { isFilteredOut } from './ownerFilter';
 import { fullRepo } from './model';
-import { isActive, recentRuns, repositoryStatus, runStart } from './runs';
+import {
+  byStart,
+  isActive,
+  leadingRun,
+  recentRuns,
+  repositoryStatus,
+  runStart,
+} from './runs';
 import { matchesTerms, searchTerms } from './search';
-import type { Repo, Run, Snapshot, Workflow } from './types';
+import type { Pin, Repo, Run, Snapshot, Workflow } from './types';
 
 /**
  * The repository browser includes selected repos even before their first
  * run, most recently active first (`lastActivity`), recomputed with every
- * snapshot. A search also reaches the account's other repositories by
+ * snapshot. A search matches a workflow also by the branch of its open runs.
+ * It also reaches the account's other repositories by
  * `owner/name`, after every selected match and newest push first: they carry
  * no workflows or runs until opened (`loaded: false`). A hidden repository
  * shows only in a search (ADR-0008), marked `hidden`; so does one whose
@@ -43,8 +52,15 @@ export function repositoryActivity(
       const all = snapshot.workflows.filter(
         (workflow) => workflow.repoId === repo.id,
       );
+      const branches = (workflow: Workflow) =>
+        runs
+          .filter((run) => run.workflowId === workflow.id && isActive(run))
+          .map((run) => run.branch);
       const workflows = all.filter((workflow) =>
-        matchesTerms(`${fullRepo(repo)} ${workflow.name}`, terms),
+        matchesTerms(
+          [fullRepo(repo), workflow.name, ...branches(workflow)].join(' '),
+          terms,
+        ),
       );
       return {
         repo,
@@ -117,6 +133,8 @@ export interface LastRun {
   at: string;
   /** A run of this scope is open right now. */
   active: boolean;
+  /** That run itself; absent when only `Workflow.lastRunAt` knows of it. */
+  run?: Run;
 }
 
 /**
@@ -135,17 +153,74 @@ export function lastRun(
     (workflowId === undefined || itemWorkflow === workflowId);
   let at: string | null = null;
   let newest = -Infinity;
+  let latest: Run | undefined;
   let active = false;
-  const consider = (value: string | null | undefined) => {
+  const consider = (value: string | null | undefined, run?: Run) => {
     const time = Date.parse(value ?? '');
-    if (time > newest) [newest, at] = [time, value!];
+    // Of two runs that started together the higher number is the last one,
+    // as in the run strip.
+    const later = time === newest && run && latest && run.id > latest.id;
+    if (time > newest || later) [newest, at, latest] = [time, value!, run];
   };
   for (const run of snapshot.runs)
     if (inScope(run.repoId, run.workflowId)) {
-      consider(runStart(run));
+      consider(runStart(run), run);
       active ||= isActive(run);
     }
   for (const workflow of snapshot.workflows)
     if (inScope(workflow.repoId, workflow.id)) consider(workflow.lastRunAt);
-  return at === null ? null : { at, active };
+  if (at === null) return null;
+  return latest ? { at, active, run: latest } : { at, active };
 }
+
+/**
+ * What one workflow does or last did, on any branch: the leading open run and
+ * how many are open, else its last run. Null while no run is known.
+ */
+export function workflowRun(
+  runs: Run[],
+  workflow: Workflow,
+): (LastRun & { open: number }) | null {
+  const open = runs.filter(
+    (run) =>
+      isActive(run) &&
+      run.repoId === workflow.repoId &&
+      run.workflowId === workflow.id,
+  );
+  const run = leadingRun(open);
+  if (run) return { at: runStart(run), active: true, run, open: open.length };
+  const last = lastRun(
+    { runs, workflows: [workflow] },
+    workflow.repoId,
+    workflow.id,
+  );
+  return last && { ...last, open: 0 };
+}
+
+/**
+ * What a favorite's own target, its workflow on its branch or tag, does or
+ * last did: the leading open run, else the newest known one. The bare time of
+ * `Workflow.lastRunAt` names no branch, so it speaks only while no run of the
+ * workflow is known at all. Null when nothing is known of the target.
+ */
+export function favoriteRun(
+  snapshot: Pick<Snapshot, 'runs' | 'workflows'>,
+  pin: Pick<Pin, 'repoId' | 'workflowId' | 'ref'>,
+): LastRun | null {
+  const ofWorkflow = snapshot.runs.filter(
+    (run) => run.repoId === pin.repoId && run.workflowId === pin.workflowId,
+  );
+  if (!ofWorkflow.length) return lastRun(snapshot, pin.repoId, pin.workflowId);
+  const own = ofWorkflow.filter((run) => run.branch === pin.ref);
+  const run =
+    leadingRun(own) ?? own.sort((a, b) => byStart(a, b) || b.id - a.id)[0];
+  return run ? { at: runStart(run), active: isActive(run), run } : null;
+}
+
+/** How long a favorite's result counts as fresh after its run ended. */
+export const FRESH_MS = 10 * MINUTE;
+
+/** The run is open or ended just now; a stuck one is neither. */
+export const isCurrent = ({ active, run }: LastRun, now: number) =>
+  active ||
+  (run?.status === 'completed' && now - Date.parse(run.updatedAt) < FRESH_MS);

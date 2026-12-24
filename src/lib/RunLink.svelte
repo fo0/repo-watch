@@ -60,7 +60,8 @@
   }: {
     /** Already checked with safeGitHubUrl; the shell re-validates it. */
     url: string;
-    /** Visible text and accessible name. */
+    /** Visible text; the button shows „GitHub“ and keeps this as its accessible
+        name and tooltip. */
     label: string;
     native: boolean;
     onError: (message: string) => void;
@@ -80,8 +81,10 @@
     onauxclick={openAux}
     target="_blank"
     rel="noopener noreferrer"
+    aria-label={label}
+    title={label}
   >
-    <Icon name="external" size={13} />{label}
+    <Icon name="external" size={13} />GitHub
   </a>{:else}<a
     class="detail-link"
     href={url}

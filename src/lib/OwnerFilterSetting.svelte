@@ -12,11 +12,15 @@
   const rows = $derived(ownerRows(snapshot));
 </script>
 
-{#if rows.length}<section class="owner-setting" aria-labelledby="owner-heading">
+{#if rows.length}<section
+    class="setting owner-setting"
+    aria-labelledby="owner-heading"
+  >
     <h3 id="owner-heading">{m().settings.owners.heading}</h3>
     {#each rows as row (row.accountId)}
       <div
         class="owner-row"
+        class:setting-wide={rows.length > 1}
         role="group"
         aria-label={m().settings.owners.account(row.login)}
       >
@@ -39,7 +43,11 @@
                 : m().settings.owners.ignored(owner)}
             onclick={() => choice.toggle(row, owner)}
           >
-            {#if watched}<Icon name="check" size={12} />{/if}{owner}
+            {#if watched}<Icon name="check" size={12} />{/if}<span
+              class="owner-name"
+            >
+              {owner}
+            </span>
           </button>
         {/each}
       </div>

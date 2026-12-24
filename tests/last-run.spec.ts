@@ -40,23 +40,23 @@ test.describe('demo', () => {
     page,
   }) => {
     await openDemoAt(page, DEMO_NOW);
-    const tools = card(page, 'example-org/runner-tools-demo');
-    const when = tools.locator('.repository-meta time');
-    await expect(when).toHaveText('vor 3 Tagen');
-    await expect(when).toBeInViewport({ ratio: 1 });
-    await expect(when).toHaveAttribute('datetime', '2026-10-31T09:41:00Z');
-    await expect(when).toHaveAttribute(
-      'title',
-      'Letzter Run: 31.10.2026, 09:41 · Demo-Zeit',
-    );
-    await expect(tools.locator('.repository-status')).toHaveText('Wartet');
-    // Open runs keep leading the status; the time is the latest start.
+    // Open runs lead the status; the time is the latest start.
     const kit = card(page, 'demo-dev/launch-kit-demo');
     await expect(kit.locator('.repository-status')).toHaveText('2 aktiv');
-    await expect(kit.locator('.repository-meta time')).toHaveAttribute(
-      'datetime',
-      '2026-10-31T09:44:00Z',
+    const when = kit.locator('.repository-meta time');
+    await expect(when).toHaveText('vor 3 Tagen');
+    await expect(when).toBeInViewport({ ratio: 1 });
+    await expect(when).toHaveAttribute('datetime', '2026-10-31T09:44:00Z');
+    await expect(when).toHaveAttribute(
+      'title',
+      'Letzter Run: 31.10.2026, 09:44 · Demo-Zeit',
     );
+    // A single one is named instead; its start would say nothing more.
+    const tools = card(page, 'example-org/runner-tools-demo');
+    await expect(tools.locator('.repository-status')).toHaveText(
+      /^Runner health\s*· Wartet$/,
+    );
+    await expect(tools.locator('.repository-meta time')).toHaveCount(0);
     // Status and tag keep their room: on the read-only row the time drops
     // out whole; the row's name still reads it.
     const site = card(page, 'demo-dev/website-demo');
@@ -77,27 +77,26 @@ test.describe('demo', () => {
     );
     expect(shown).not.toContain('cut');
     expect(shown).toContain('whole');
-    // No run known: nothing is added.
+    // Nothing to start and no run known: no status, no time.
     const api = card(page, 'example-org/api-gateway-demo');
-    await expect(api.locator('.repository-status')).toHaveText(
-      'Noch keine Runs',
-    );
+    await expect(api.locator('.repository-none')).toHaveText('Keine Workflows');
+    await expect(api.locator('.repository-status')).toHaveCount(0);
     await expect(api.locator('time')).toHaveCount(0);
     await expectOneLine(page.locator('.repository-meta'), 17);
   });
 
   test('times move with the shared minute clock', async ({ page }) => {
     await openDemoAt(page, Date.parse('2026-10-31T10:00:00Z'));
-    const when = card(page, 'example-org/runner-tools-demo').locator(
+    const when = card(page, 'demo-dev/launch-kit-demo').locator(
       '.repository-meta time',
     );
     // The overview read the clock on load, 5 s before the pause.
-    await expect(when).toHaveText('vor 18 Min.');
+    await expect(when).toHaveText('vor 15 Min.');
     await page.clock.runFor(60_000);
-    await expect(when).toHaveText('vor 19 Min.');
+    await expect(when).toHaveText('vor 16 Min.');
   });
 
-  test('a workflow row adds its last run, or that it runs', async ({
+  test('a workflow row shows its last run, or that it runs', async ({
     page,
   }) => {
     await openDemoAt(page, DEMO_NOW);
@@ -107,41 +106,37 @@ test.describe('demo', () => {
       name: 'Preview site · Nur Lesen',
       exact: true,
     });
-    await expect(preview.locator('small')).toHaveText(
-      'Nur Lesen · vor 3 Tagen',
-    );
-    await expect(preview.locator('time')).toHaveAttribute(
+    await expect(preview.locator('small')).toHaveText('Nur Lesen');
+    const ended = site.locator('.run-state');
+    await expect(ended).toHaveText('vor 3 Tagen');
+    await expect(ended.locator('time')).toHaveAttribute(
       'datetime',
-      '2026-10-31T09:35:00Z',
+      '2026-10-31T09:36:00Z',
     );
-    // The tooltip has the exact time; it is the row's description too.
-    await expect(preview).toHaveAttribute(
+    // Its tooltip has the exact time; the name's does not repeat the run.
+    await expect(ended.locator('.run-state-mark')).toHaveAttribute(
       'title',
-      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit',
+      'Beendet: 31.10.2026, 09:36 · Demo-Zeit · Fehlgeschlagen\nIm Verlauf anzeigen',
     );
-    await expect(preview).toHaveAccessibleDescription(
-      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit',
-    );
+    await expect(preview).toHaveAttribute('title', 'Preview site · Nur Lesen');
 
     const kit = card(page, 'demo-dev/launch-kit-demo');
     await kit.locator('.repository-toggle').click();
-    // The name stays what it was; the running state is in its description.
+    // The name stays what it was; the run state says that it runs.
     const desktop = kit.getByRole('button', {
       name: 'Desktop build · main',
       exact: true,
     });
-    await expect(desktop.locator('small')).toHaveText('main · läuft');
-    await expect(desktop.locator('.action-running')).toHaveAttribute(
-      'data-tone',
-      'run',
+    await expect(desktop.locator('small')).toHaveText('main');
+    const running = kit.locator('.run-state').first();
+    await expect(running).toHaveText('1 min');
+    await expect(running).toHaveAttribute('data-tone', 'run');
+    await expect(running).toHaveCSS('color', 'rgb(108, 182, 255)');
+    await expect(running.locator('.run-state-mark')).toHaveAttribute(
+      'title',
+      'Läuft seit 1 min\nIm Verlauf anzeigen',
     );
-    await expect(desktop.locator('.action-running')).toHaveCSS(
-      'color',
-      'rgb(108, 182, 255)',
-    );
-    await expect(desktop).toHaveAccessibleDescription(
-      'Desktop build · main · Läuft gerade · Letzter Run: 31.10.2026, 09:42 · Demo-Zeit',
-    );
+    await expect(desktop).toHaveAttribute('title', 'Desktop build · main');
     await expectOneLine(page.locator('.action-copy small'));
   });
 
@@ -150,35 +145,41 @@ test.describe('demo', () => {
     for (const where of ['overview', 'favorites'] as const) {
       await openPage(page, where);
       const windows = pinRow(page, 'Windows build');
-      const running = windows.locator('.pin-running');
-      await expect(running).toHaveText('läuft');
+      const running = windows.locator('.run-state');
+      await expect(running.locator('.run-state-mark')).toBeVisible();
       await expect(running).toHaveAttribute('data-tone', 'run');
+      await expect(running).toHaveText('1 min');
+      await expect(running.locator('.run-state-mark')).toHaveAttribute(
+        'title',
+        'Läuft seit 1 min\nIm Verlauf anzeigen',
+      );
       const open = windows.getByRole('button', {
         name: 'launch-kit-demo · Windows build starten…',
         exact: true,
       });
-      const summary =
-        /· main · demo-dev · Läuft gerade · Letzter Run: 31\.10\.2026, 09:42 · Demo-Zeit$/;
-      await expect(open).toHaveAttribute('title', summary);
-      await expect(open).toHaveAccessibleDescription(summary);
+      // The run state says it; the name's tooltip does not repeat it.
+      await expect(open).toHaveAccessibleDescription(/· main · demo-dev$/);
       const height = (await windows.boundingBox())!.height;
       expect(height).toBeLessThanOrEqual(36);
     }
     // The spinner turns; reduced motion keeps the still activity icon.
-    const spinner = pinRow(page, 'Windows build').locator('.pin-spinner');
+    const spinner = pinRow(page, 'Windows build').locator('.run-spinner');
     await expect(spinner).toHaveCSS('animation-name', 'spin');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(spinner).toBeHidden();
     await expect(
-      pinRow(page, 'Windows build').locator('.pin-running svg').nth(1),
+      pinRow(page, 'Windows build').locator('.run-state svg').nth(1),
     ).toBeVisible();
   });
 });
 
-test('native: last runs come from the history or the core’s lookup', async ({
-  page,
-}) => {
-  const now = Date.parse('2026-11-01T09:00:00Z');
+type DemoRun = (typeof fixture.runs)[number];
+/**
+ * The native panel (labelled IPC mock) with the clock paused at `now` and one
+ * known run: the completed Desktop build with `patch`. Preview site ran before
+ * it and is known from the core's lookup alone.
+ */
+async function openNative(page: Page, now: number, patch: Partial<DemoRun>) {
   await page.clock.install({ time: now - 5_000 });
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -186,9 +187,12 @@ test('native: last runs come from the history or the core’s lookup', async ({
       JSON.stringify('demo-personal'),
     ),
   );
-  await installTauriMock<{ fixture: typeof fixture }, object>(
+  await installTauriMock<
+    { fixture: typeof fixture; patch: Partial<DemoRun> },
+    object
+  >(
     page,
-    ({ fixture }) => {
+    ({ fixture, patch }) => {
       const base = structuredClone(fixture);
       const snapshot = {
         ...base,
@@ -196,15 +200,7 @@ test('native: last runs come from the history or the core’s lookup', async ({
         stale: false,
         connectivity: 'online',
         message: undefined,
-        // Only the completed Desktop build is in the history; Preview site
-        // ran before it and is known from the core's lookup alone.
-        runs: [
-          {
-            ...base.runs[4]!,
-            createdAt: '2026-10-29T08:00:00Z',
-            updatedAt: '2026-10-29T08:05:00Z',
-          },
-        ],
+        runs: [{ ...base.runs[4]!, branch: 'main', ...patch }],
         workflows: base.workflows.map((workflow) =>
           workflow.id === 301
             ? { ...workflow, lastRunAt: '2026-10-27T12:00:00Z' }
@@ -216,21 +212,35 @@ test('native: last runs come from the history or the core’s lookup', async ({
           ? structuredClone(snapshot)
           : null;
     },
-    { arg: { fixture }, state: {} },
+    { arg: { fixture, patch }, state: {} },
   );
   await page.goto('/');
   await page.clock.pauseAt(now);
+}
+
+test('native: last runs come from the history or the core’s lookup', async ({
+  page,
+}) => {
+  await openNative(page, Date.parse('2026-11-01T09:00:00Z'), {
+    createdAt: '2026-10-29T08:00:00Z',
+    updatedAt: '2026-10-29T08:05:00Z',
+  });
 
   const windows = pinRow(page, 'Windows build');
-  await expect(windows.locator('.pin-last')).toHaveText('vor 3 Tagen');
-  await expect(windows.locator('.pin-running')).toHaveCount(0);
+  const state = windows.locator('.run-state');
+  await expect(state).toHaveText('vor 3 Tagen');
+  await expect(state).toHaveAttribute('data-tone', 'ok');
+  await expect(state.locator('.run-state-mark')).toHaveAttribute(
+    'title',
+    'Beendet: 29.10.2026, 08:05 · Erfolgreich\nIm Verlauf anzeigen',
+  );
   await expect(
     windows.getByRole('button', {
       name: 'launch-kit-demo · Windows build starten…',
       exact: true,
     }),
   ).toHaveAccessibleDescription(
-    'demo-dev/launch-kit-demo · Windows build · main · demo-dev · Personal · demo · Letzter Run: 29.10.2026, 08:00',
+    'demo-dev/launch-kit-demo · Windows build · main · demo-dev · Personal · demo',
   );
 
   // No run in the history: the lookup speaks, without „Noch keine Runs“.
@@ -238,9 +248,44 @@ test('native: last runs come from the history or the core’s lookup', async ({
   await expect(site.locator('.repository-meta time')).toHaveText('vor 5 Tagen');
   await expect(site.locator('.repository-status')).toHaveCount(0);
   await site.locator('.repository-toggle').click();
-  await expect(
-    site.getByRole('button', { name: 'Preview site · Nur Lesen', exact: true }),
-  ).toHaveAccessibleDescription(
-    'Preview site · Nur Lesen · Letzter Run: 27.10.2026, 12:00',
+  await expect(site.locator('.run-state')).toHaveText('vor 5 Tagen');
+  await expect(site.locator('.run-state-text')).toHaveAttribute(
+    'title',
+    'Letzter Run: 27.10.2026, 12:00',
+  );
+});
+
+test('a long run that just ended says so in every row, as in the Verlauf', async ({
+  page,
+}) => {
+  await openNative(page, Date.parse('2026-11-01T12:00:00Z'), {
+    createdAt: '2026-11-01T10:25:00Z',
+    updatedAt: '2026-11-01T11:59:30Z',
+  });
+  const kit = card(page, 'demo-dev/launch-kit-demo');
+  await kit.locator('.repository-toggle').click();
+  const ended = 'Beendet: 01.11.2026, 11:59';
+  const [favorite, workflow] = [
+    pinRow(page, 'Windows build').locator('.run-state-text'),
+    kit.locator('.run-state-text'),
+  ];
+  const status = kit.locator('.repository-last time');
+  for (const time of [
+    favorite.locator('time'),
+    workflow.locator('time'),
+    status,
+  ]) {
+    await expect(time).toHaveText('gerade eben');
+    await expect(time).toHaveAttribute('datetime', '2026-11-01T11:59:30Z');
+  }
+  for (const text of [favorite, workflow])
+    await expect(text).toHaveAttribute(
+      'title',
+      `${ended} · Erfolgreich\nIm Verlauf anzeigen`,
+    );
+  await expect(status).toHaveAttribute('title', ended);
+  await openPage(page, 'runs');
+  await expect(page.locator('article.run time').first()).toHaveText(
+    'gerade eben',
   );
 });

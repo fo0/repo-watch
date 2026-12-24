@@ -1,0 +1,195 @@
+/*
+ * What every row that shows a run shares: its progress, its state and the
+ * two-click stop. Where they stand is up to the file that owns the row.
+ * Tokens from 00-tokens.css only.
+ */
+
+/* Elapsed against usual time, on the lower edge of the positioned row: the
+   list's rounded corner clips it, and it leaves the row's height alone. The
+   track alone stands for an unknown usual time. */
+.run-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--run) 22%, transparent);
+  pointer-events: none;
+}
+/* The share at the last minute; RunProgress moves it on from there. */
+.run-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--run);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+}
+.run-progress.upright {
+  inset: 0;
+  height: auto;
+}
+.run-progress.upright > .run-progress-fill {
+  transform: scaleY(var(--fill));
+  transform-origin: bottom;
+}
+
+/* A row's name and what its run does, on one line that wraps: icon or dot stay
+   beside the name, the text fits whole or drops onto the clipped second line,
+   and the name takes the room. The name asks for what it wants to show before
+   the text goes. The padding is the mark's hit area only, the margin takes it
+   back. */
+.run-line {
+  --mark: 7px;
+  --gap: 6px;
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  align-items: center;
+  column-gap: var(--gap);
+  min-width: 0;
+  margin-right: -6px;
+  padding-right: 6px;
+  overflow: hidden;
+}
+/* The icon of an open run, else a dot. */
+.run-line:has(> .run-state.open) {
+  --mark: 12px;
+}
+.run-line:has(.run-state-mark) > :first-child {
+  max-width: calc(100% - var(--gap) - var(--mark));
+}
+/* Icon and text are items of the line; above a name whose hit area covers the
+   row, and its focus ring. */
+.run-state {
+  display: contents;
+  font-size: var(--font-size-meta);
+  line-height: 28px;
+  white-space: nowrap;
+}
+.run-state-mark,
+.run-state-text {
+  position: relative;
+  z-index: 1;
+}
+/* 24 px of hit area around the place of icon or dot on the line: 6 px to its
+   right, the rest to its left. */
+.run-state-mark {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: flex-end;
+  width: 24px;
+  height: 28px;
+  margin: 0 -6px 0 calc(var(--mark) + 6px - 24px);
+  padding: 0 6px 0 0;
+  background: transparent;
+}
+/* The ring stands around icon or dot, a pixel off both and off the text. */
+.run-state-mark:focus-visible {
+  outline: none;
+}
+.run-state-mark:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: 4px 3px 4px auto;
+  width: calc(var(--mark) + 6px);
+  border-radius: 6px;
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.run-state-text {
+  flex: none;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.run-state-mark + .run-state-text {
+  margin-left: calc(4px - var(--gap));
+}
+.run-state.open > .run-state-text {
+  color: inherit;
+  font-weight: 600;
+}
+label.run-state > .run-state-text {
+  cursor: pointer;
+}
+label.run-state:hover > .run-state-text {
+  color: var(--text);
+}
+/* Running: the spinner turns, unless reduced motion keeps the still icon. */
+.run-spinner {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .run-spinner {
+    display: block;
+    animation: spin 1.6s linear infinite;
+  }
+  .run-spinner + svg {
+    display: none;
+  }
+}
+
+/* One click arms „Abbrechen?“, the second cancels. The slot never changes its
+   size; the armed button grows out of it to the left, on an opaque base over
+   what stands there. */
+.run-stop-slot {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+.run-stop-slot > button {
+  position: absolute;
+  top: 0;
+  right: 0;
+}
+.run-stop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--run);
+  font-size: var(--font-size-meta);
+  font-weight: 650;
+  white-space: nowrap;
+}
+/* Filled: an outlined square would read like an empty checkbox. */
+.run-stop > svg:not(.cancel-spinner) {
+  fill: currentColor;
+  stroke: none;
+}
+.run-stop:hover:not([aria-disabled='true']) {
+  background: var(--fail-soft);
+  color: var(--fail);
+}
+.run-stop.armed {
+  padding: 0 10px;
+}
+.run-stop.armed,
+.run-stop.armed:hover:not([aria-disabled='true']) {
+  border-color: var(--fail-line);
+  background:
+    linear-gradient(var(--fail-soft), var(--fail-soft)), var(--raised);
+  color: var(--fail);
+}
+/* A cancel on its way is news, not an unavailable button: no dimming. */
+.run-stop:has(> .cancel-spinner) {
+  opacity: 1;
+  color: var(--text-3);
+  cursor: progress;
+}
+/* The list's frame would cut a wider ring, the start's as well. */
+.run-stop-slot > button:focus-visible {
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cancel-spinner {
+    animation: spin 1.6s linear infinite;
+  }
+}

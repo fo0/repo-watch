@@ -13,7 +13,6 @@ export const favorites = {
     uncertain: (name: string) => `Startstatus ungeklärt: ${name}`,
   },
   tiles: {
-    running: 'läuft',
     edit: 'Standardwerte bearbeiten',
     remove: 'Favorit entfernen',
     start: 'Starten',

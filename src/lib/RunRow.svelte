@@ -2,8 +2,9 @@
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import RunLink, { copyLink } from './RunLink.svelte';
+  import RunProgress from './RunProgress.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
-  import { dayTime, runDuration, runMoment } from './format';
+  import { dayTime, runDuration, runMoment, runningTime } from './format';
   import { m } from './i18n/index.svelte';
   import {
     isActive,
@@ -26,6 +27,7 @@
     demo,
     native,
     now,
+    usual = null,
     canCancel = false,
     cancelling = false,
     onCancel,
@@ -42,6 +44,8 @@
     native: boolean;
     /** Shared minute clock (ms) for relative times and running durations. */
     now: number;
+    /** How long the workflow usually takes (ms); null while unknown. */
+    usual?: number | null;
     /** Open, with write access: the details offer „Run abbrechen“. */
     canCancel?: boolean;
     /** A cancel request is pending or accepted; the run is still open. */
@@ -59,7 +63,7 @@
 
   const copy = () => runUrl && copyLink(runUrl, onNotice, text.copyFailed);
 
-  // One status icon and colour per tone everywhere, as in „Läuft gerade“.
+  // One status icon and colour per tone everywhere, as in the repository rows.
   const tone = $derived(runTone(run));
   const open = $derived(isActive(run));
   /** A stuck run explains itself in a tooltip on its status. */
@@ -94,7 +98,8 @@
       <span class="run-repo" title={repo}>{shortRepo(repo)}</span><span
         class="run-meta"
       >
-        <span class="run-workflow" title={run.name}>
+        <!-- The number drops out at the minimum width. -->
+        <span class="run-workflow" title={`${run.name} #${run.id}`}>
           {run.name}<span class="run-number">#{run.id}</span>
         </span><span class="branch-chip" title={run.branch}>
           <Icon name="branch" size={11} /><span>{run.branch}</span>
@@ -119,6 +124,7 @@
         {open ? text.since(elapsed) : moment.relative}
       </time>
     </span>
+    <RunProgress {run} {usual} {demo} />
   </button>
   {#if expanded}<div class="run-details">
       <div class="run-fact">
@@ -134,11 +140,11 @@
           {dayTime(run.updatedAt, now)}{demo ? m().common.demoTime : ''}
         </strong>
       </div>
-      <div class="run-fact">
-        <span>{text.status}</span><strong title={hint}>
-          {statusLabel(run)}
-        </strong>
-      </div>
+      {#if open && usual}<div class="run-fact">
+          <span>{m().runs.usual.fact}</span><strong>
+            {runningTime(usual)}
+          </strong>
+        </div>{/if}
       <!-- The actions of a run appear with its details, never on the row. -->
       <div class="run-links">
         {#if runUrl}<RunLink
@@ -150,16 +156,18 @@
           />{:else}<button
             class="secondary-button compact"
             disabled
+            aria-label={text.open}
             title={noLink}
           >
-            <Icon name="external" size={13} />{text.open}
+            <Icon name="external" size={13} />GitHub
           </button>{/if}<button
-          class="secondary-button compact"
+          class="secondary-button compact run-copy"
           disabled={!runUrl}
-          title={runUrl ? undefined : noLink}
+          aria-label={text.copy}
+          title={runUrl ? text.copy : noLink}
           onclick={() => void copy()}
         >
-          <Icon name="copy" size={13} />{text.copy}
+          <Icon name="copy" size={13} /><span>{text.copy}</span>
         </button>{#if canCancel}<button
             class="secondary-button compact run-cancel"
             class:armed={confirm.is(true)}
@@ -171,13 +179,14 @@
             onblur={confirm.disarm}
             onkeydown={(event) => confirm.keydown(event, true)}
           >
-            <Icon name="stop" size={13} />{cancelling
-              ? cancelText.pendingTitle
-              : confirm.is(true)
-                ? cancelText.armedLong
-                : cancelText.run}
+            <!-- The longer texts stand without the icon, as on a row’s stop:
+                 the actions stay in one row. -->
+            {#if cancelling}{cancelText.pendingTitle}{:else if confirm.is(true)}{cancelText.armedLong}{:else}<Icon
+                name="stop"
+                size={17}
+              />{cancelText.run}{/if}
           </button>{/if}
-        {#if !runUrl}<span class="run-link-note">{noLink}.</span>{/if}
       </div>
+      {#if !runUrl}<p class="run-link-note">{noLink}.</p>{/if}
     </div>{/if}
 </article>

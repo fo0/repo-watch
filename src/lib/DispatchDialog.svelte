@@ -205,12 +205,7 @@
   }
 </script>
 
-<Modal
-  title={m().dispatch.dialog.title}
-  eyebrow={`REPOWATCH · ${demo ? 'DEMO' : 'GITHUB'}`}
-  {returnFocus}
-  {onClose}
->
+<Modal title={m().dispatch.dialog.title} {returnFocus} {onClose}>
   <form
     onsubmit={(event) => {
       event.preventDefault();

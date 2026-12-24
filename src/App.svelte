@@ -17,11 +17,13 @@
   import { m } from './lib/i18n/index.svelte';
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
+  import { visibleRuns } from './lib/runs';
   import { createShortcuts } from './lib/shortcuts';
   import type { Snapshot } from './lib/types';
   import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
   import { PanelView } from './lib/view.svelte';
+  import { closeWebMenu } from './lib/webMenu';
 
   const appVersion = appPackage.version;
   const panel = new Panel({ bridge, native, observe: observeSnapshots });
@@ -44,6 +46,13 @@
   /** Footer and account dot follow the active account, not every account. */
   const health = $derived(snapshot && accountState(snapshot, accountId));
 
+  /** The Verlauf button counts every open run, whatever the search says. */
+  const openRuns = $derived(
+    panel.viewSnapshot
+      ? visibleRuns(panel.viewSnapshot, accountId, '', 'active')
+      : [],
+  );
+
   let demoAccountConnected = $state(false);
   let searchField = $state<ReturnType<typeof SearchField>>();
   let appBar = $state<ReturnType<typeof AppBar>>();
@@ -64,8 +73,8 @@
   };
   const warn = (value: string) => panel.showNotice(value, 'warning');
   /**
-   * The brand leads home: the overview from its top, without a search. From
-   * a maximized page focus returns to its opener; on the overview it stays.
+   * The brand leads home: the overview without a search, back from a page as
+   * with its back arrow; on the overview itself to its top, focus stays.
    */
   function goHome() {
     view.query = '';
@@ -127,9 +136,12 @@
   }
   const shortcuts = createShortcuts({
     blocked: () => modals.kind !== null,
+    // Each menu keeps its own state; it is in the page only while open.
+    menuOpen: () => !!document.querySelector('[role="menu"]'),
     refresh: () => void (canRefresh && refreshPanel()),
     toggleSection: view.toggle,
     focusSearch: (select) => searchField?.focus(select),
+    typeInSearch: () => searchField?.focusEnd(),
     // Like the settings button: only once a snapshot is loaded.
     openSettings: () => void (snapshot && openSettings()),
     // Search first, then the open page; menus handle their own Escape.
@@ -137,7 +149,10 @@
   });
 </script>
 
-<svelte:window onkeydown={shortcuts} />
+<svelte:window
+  onkeydown={shortcuts}
+  oncontextmenu={native ? closeWebMenu : undefined}
+/>
 
 <!-- `inert` already hides the page from assistive tech while a dialog is
      open; aria-hidden states it for tools that do not model `inert`. -->
@@ -160,8 +175,11 @@
       ready={!!snapshot}
       {canRefresh}
       busy={panel.settingsBusy}
+      {openRuns}
+      historyOpen={view.page === 'runs'}
       onAccountChange={changeAccount}
       onHome={goHome}
+      onHistory={(opener) => view.toggleHistory(openRuns.length > 0, opener)}
       onConnect={() => modals.show('connect')}
       onManageAccounts={() => openSettings('accounts')}
       onRefresh={() => void refreshPanel()}
@@ -184,20 +202,22 @@
           page={view.page}
           bind:query={view.query}
         />
-        <StatusBanners
-          update={updater.info}
-          {demo}
-          {snapshot}
-          error={panel.error}
-          notices={panel.notices.items}
-          showsAccount={panel.showsAccount}
-          paused={modals.kind !== null}
-          onShowUpdate={() => openSettings('updates')}
-          onShowRun={modals.showRun}
-          onDismissNotice={(id) => panel.notices.dismiss(id)}
-        />
       {/snippet}
     </PanelBody>
+
+    <StatusBanners
+      page={view.page}
+      update={updater.info}
+      {demo}
+      {snapshot}
+      error={panel.error}
+      notices={panel.notices.items}
+      showsAccount={panel.showsAccount}
+      paused={modals.kind !== null}
+      onShowUpdate={() => openSettings('updates')}
+      onShowRun={modals.showRun}
+      onDismissNotice={(id) => panel.notices.dismiss(id)}
+    />
 
     <AppFooter
       stale={!!health?.stale}
@@ -238,7 +258,6 @@
 {:else if modals.kind === 'connect'}
   <Modal
     title={m().shell.connect.title}
-    eyebrow={`REPOWATCH · ${demo ? 'DEMO' : 'GITHUB'}`}
     returnFocus={modals.returnFocus}
     onClose={modals.close}
   >

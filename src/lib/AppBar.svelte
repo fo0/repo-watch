@@ -1,8 +1,9 @@
 <script lang="ts">
   import AccountMenu from './AccountMenu.svelte';
+  import HistoryButton from './HistoryButton.svelte';
   import Icon from './Icon.svelte';
   import { m } from './i18n/index.svelte';
-  import type { Account, Snapshot } from './types';
+  import type { Account, Run, Snapshot } from './types';
 
   let {
     native,
@@ -16,8 +17,11 @@
     ready,
     canRefresh,
     busy,
+    openRuns,
+    historyOpen,
     onAccountChange,
     onHome,
+    onHistory,
     onConnect,
     onManageAccounts,
     onRefresh,
@@ -33,15 +37,21 @@
     /** The snapshot's reason for a stale or refused state. */
     message: string | undefined;
     refreshing: boolean;
-    /** A snapshot is loaded; settings and the account menu wait for it. */
+    /** A snapshot is loaded; settings, Verlauf and the account menu wait for it. */
     ready: boolean;
     /** A snapshot is loaded or a load error invites a retry. */
     canRefresh: boolean;
     /** A settings change is running; the account stays as it is meanwhile. */
     busy: boolean;
+    /** The account's open runs; the Verlauf button counts them. */
+    openRuns: readonly Run[];
+    /** The Verlauf is the shown page. */
+    historyOpen: boolean;
     onAccountChange: (id: string) => void;
     /** The brand: back to the overview, without a search. */
     onHome: () => void;
+    /** The Verlauf button: opens the page or goes back; gets the button. */
+    onHistory: (opener: HTMLElement) => void;
     onConnect: () => void;
     onManageAccounts: () => void;
     onRefresh: () => void;
@@ -93,6 +103,11 @@
       onChange={onAccountChange}
       {onConnect}
       onManage={onManageAccounts}
+    /><HistoryButton
+      runs={openRuns}
+      open={historyOpen}
+      disabled={!ready}
+      onToggle={onHistory}
     /><button
       class:spinning={refreshing}
       class="icon-button"

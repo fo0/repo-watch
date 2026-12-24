@@ -46,27 +46,27 @@ export const repos = {
     },
     favorites: {
       label: 'Favoriten durchsuchen',
-      placeholder: 'Favorit oder Repository suchen …',
+      placeholder: 'Favorit, Repository oder Branch suchen …',
     },
     repos: {
       label: 'Repositories durchsuchen',
-      placeholder: 'Repository oder Workflow suchen …',
+      placeholder: 'Repository, Workflow oder Branch suchen …',
     },
   },
   list: {
     repoUncertain: 'Startstatus ungeklärt in diesem Repository',
     uncertain: 'Startstatus ungeklärt',
-    lastRun: 'Letzter Run',
     workflows: (count: number) =>
       count === 1 ? '1 Workflow' : `${count} Workflows`,
     noRunsYet: 'Noch keine Runs',
+    /** The whole status of a repository with nothing to start and no run. */
+    noWorkflows: 'Keine Workflows',
     /** A listed repository whose workflows and runs were never read. */
     loading: 'Wird geladen …',
     readOnly: 'Nur Lesen',
     noAccess: 'Kein Zugriff',
     loadingWorkflows: 'Workflows werden geladen …',
     noManualStart: 'Kein manueller Start',
-    running: 'läuft',
     removeFavorite: (workflow: string) => `${workflow} aus Favoriten entfernen`,
     saveFavorite: (workflow: string) => `${workflow} als Favorit speichern`,
     favoriteUnavailable:
@@ -76,6 +76,5 @@ export const repos = {
     startLabel: (workflow: string) => `${workflow} starten…`,
     startTitle: 'Branch oder Tag und Eingaben wählen',
     start: 'Starten…',
-    noMatchingWorkflows: 'Keine passenden Workflows.',
   },
 };

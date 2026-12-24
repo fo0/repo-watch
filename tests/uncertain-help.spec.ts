@@ -4,6 +4,7 @@ import {
   openDemoActivity,
   openPage,
   scenario,
+  startableFavorite,
   templateCard,
 } from './support/demo';
 
@@ -12,6 +13,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function uncertainTemplate(page: Page) {
+  await startableFavorite(page);
   await chooseAccount(page, 'demo-dev');
   await openPage(page, 'favorites');
   const card = templateCard(page, 'Windows build');

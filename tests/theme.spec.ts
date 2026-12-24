@@ -130,6 +130,10 @@ test('the theme radios work with the arrow keys', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await expect(option(group, 'Hell')).toBeChecked();
   await expect(option(group, 'Hell')).toBeFocused();
+  // The radio is invisible: its segment shows the ring.
+  await expect(
+    group.locator('.theme-option').filter({ hasText: 'Hell' }),
+  ).toHaveCSS('outline-style', 'solid');
   await expectTheme(page, 'light');
 });
 

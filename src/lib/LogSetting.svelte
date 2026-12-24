@@ -17,9 +17,16 @@
   onMount(() => void choice.read());
 </script>
 
-<section class="log-setting" aria-labelledby="log-heading">
+<section class="setting" aria-labelledby="log-heading">
   <h3 id="log-heading">{m().settings.log.heading}</h3>
   <div class="log-row">
+    {#if native}<button
+        type="button"
+        class="secondary-button compact"
+        onclick={onOpenFolder}
+      >
+        {m().settings.log.openFolder}
+      </button>{/if}
     <div class="theme-options" role="radiogroup" aria-labelledby="log-heading">
       {#each LOG_LEVELS as level (level)}
         <label class="theme-option">
@@ -35,12 +42,5 @@
         </label>
       {/each}
     </div>
-    {#if native}<button
-        type="button"
-        class="secondary-button"
-        onclick={onOpenFolder}
-      >
-        {m().settings.log.openFolder}
-      </button>{/if}
   </div>
 </section>

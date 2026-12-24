@@ -76,25 +76,32 @@ describe('PanelView', () => {
     expect(view.filter).toBe('failed');
   });
 
-  it('„+N weitere“ under the runs keeps a filter that lists open runs', async () => {
+  it('the Verlauf button toggles the page and lists the open runs it counts', async () => {
     const { view } = setup();
-    for (const [before, after] of [
-      ['all', 'all'],
-      ['active', 'active'],
-      ['failed', 'active'],
-      ['recent', 'active'],
+    const opener = {} as HTMLElement;
+    for (const [before, openRuns, after] of [
+      ['all', true, 'all'],
+      ['active', true, 'active'],
+      ['failed', true, 'all'],
+      ['recent', true, 'all'],
+      ['failed', false, 'failed'],
+      ['recent', false, 'recent'],
     ] as const) {
       view.filter = before;
-      await view.showMore('runs');
+      view.toggleHistory(openRuns, opener);
       expect(view.page).toBe('runs');
+      expect(view.opener).toBe(opener);
       expect(view.filter).toBe(after);
-      view.back();
+      // Going back leaves a filter chosen meanwhile alone.
+      view.filter = 'failed';
+      view.toggleHistory(openRuns, opener);
+      expect(view.page).toBe('overview');
+      expect(view.filter).toBe('failed');
     }
-    // Other sections leave the Verlauf filter alone.
-    view.filter = 'failed';
-    await view.showMore('favorites');
-    expect(view.page).toBe('favorites');
-    expect(view.filter).toBe('failed');
+    // From another page it opens the Verlauf, not the overview.
+    await view.open('repos');
+    view.toggleHistory(false, opener);
+    expect(view.page).toBe('runs');
   });
 
   it('shows a run in the unfiltered Verlauf with its details open', async () => {

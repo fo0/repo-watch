@@ -4,7 +4,7 @@ import type { RunTone } from '../../runs';
 export const runs = {
   status: {
     in_progress: 'Läuft',
-    queued: 'In Warteschlange',
+    queued: 'Eingereiht',
     waiting: 'Wartet',
     success: 'Erfolgreich',
     failure: 'Fehlgeschlagen',
@@ -25,7 +25,7 @@ export const runs = {
       cancel: ['abgebrochen', 'abgebrochen'],
       run: ['läuft', 'laufen'],
       wait: ['wartet', 'warten'],
-      queue: ['in Warteschlange', 'in Warteschlange'],
+      queue: ['eingereiht', 'eingereiht'],
       stuck: ['hängt', 'hängen'],
     } as Record<RunTone, [one: string, many: string]>,
   },
@@ -46,6 +46,12 @@ export const runs = {
     noneForFilter: 'Für diesen Filter gibt es keine Runs.',
     showAll: 'Alle anzeigen',
   },
+  /** How long a workflow usually runs: tooltip, end of a row's name, fact. */
+  usual: {
+    title: (time: string) => `Meist ${time}`,
+    spoken: (time: string) => `meist ${time}`,
+    fact: 'Übliche Dauer',
+  },
   cancel: {
     run: 'Run abbrechen',
     pending: 'Wird abgebrochen',
@@ -61,10 +67,9 @@ export const runs = {
     since: (elapsed: string) => `seit ${elapsed}`,
     account: 'Konto',
     updated: 'Aktualisiert',
-    status: 'Status',
     /** Tooltip on a stuck run's status: why it stays and what to do. */
     stuckHint:
-      'Seit über 24 h in der Warteschlange – GitHub startet den Run nicht und nimmt keinen Abbruch an. Auf GitHub löschen.',
+      'Seit über 24 h eingereiht – GitHub startet den Run nicht und nimmt keinen Abbruch an. Auf GitHub löschen.',
     open: 'Auf GitHub öffnen',
     copy: 'Link kopieren',
     noLinkDemo: 'Demo-Runs haben keinen GitHub-Link',

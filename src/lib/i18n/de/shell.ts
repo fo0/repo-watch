@@ -6,6 +6,10 @@ export const shell = {
     refreshTitle: (demo: boolean) =>
       `${demo ? 'Demo' : 'GitHub'}-Status aktualisieren (F5)`,
     settings: 'Einstellungen',
+    /** The Verlauf button's accessible name: „Verlauf, 4 aktive Runs“. */
+    activeRuns: (n: number) => (n === 1 ? '1 aktiver Run' : `${n} aktive Runs`),
+    /** Ends its tooltip: „Verlauf · 4 aktiv · Strg+2“. */
+    historyKey: (key: number) => `Strg+${key}`,
   },
   footer: {
     stamp: (time: string) => `Stand ${time}`,
@@ -41,33 +45,27 @@ export const shell = {
     demoUnavailable: 'Demo-Status nicht verfügbar.',
     stale: 'GitHub-Daten sind nicht aktuell. Klicke auf Aktualisieren.',
   },
-  /** Titles of the maximized pages; the runs section reads „Läuft gerade“. */
+  /** Titles of the pages. */
   pages: {
     runs: 'Verlauf',
     favorites: 'Favoriten',
     repos: 'Repositories',
   },
   sections: {
-    runs: 'Läuft gerade',
     back: 'Zurück zur Übersicht',
     backTitle: 'Zurück · Esc',
     maximize: (title: string) => `${title} maximieren`,
     maximizeTitle: (key: number) => `Maximieren · Strg+${key}`,
-    /** „+3 weitere“; the accessible name names what. */
+    /** „+3 weitere“, 2 at least (`capped`); the accessible name names what. */
     more: (n: number) => `+${n} weitere`,
     moreLabel: {
-      runs: (n: number) => `+${n} weitere Runs anzeigen`,
       favorites: (n: number) => `+${n} weitere Favoriten anzeigen`,
       repos: (n: number) => `+${n} weitere Repositories anzeigen`,
     },
   },
   overview: {
     noMatches: 'Keine Treffer',
-    noLiveMatches: 'Keine passenden laufenden Runs.',
-    nothingRunning: 'Gerade läuft nichts.',
-    noFavoriteMatches: 'Keine passenden Favoriten.',
     noFavorites: 'Noch keine Favoriten.',
-    noRepoMatches: 'Keine passenden Repositories.',
     noRepos: 'Keine Repositories gefunden.',
     startWorkflow: 'Workflow starten …',
     /** Tooltip while „Workflow starten …“ is off. */
@@ -110,7 +108,7 @@ export const shell = {
   /** The „Tastenkürzel“ tooltip, one shortcut per line. */
   shortcuts: [
     'Tastenkürzel',
-    '/ oder Strg+F – Suche',
+    'Tippen, / oder Strg+F – Suche',
     '↓ / ↑ – nächster / vorheriger Treffer',
     'F5 oder Strg+R – Aktualisieren',
     'Strg+1, 2, 3 – Repositories, Verlauf, Favoriten maximieren; nochmal zurück',

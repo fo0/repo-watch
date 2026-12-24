@@ -79,14 +79,14 @@ async function walk(theme) {
     'uebersicht',
     'Alles Wichtige auf einen Blick',
     'App öffnen.',
-    'Läuft gerade, Favoriten und Repositories mit Run-Streifen. Ausschließlich Beispieldaten.',
+    'Favoriten, darunter Repositories mit Run-Streifen; der Verlauf zählt die offenen Runs. Ausschließlich Beispieldaten.',
   );
 
   await openPage(page, 'runs');
   await capture(
     'verlauf',
     'Alle Repositories im Verlauf',
-    '„Läuft gerade“ maximieren.',
+    'Verlauf in der App-Leiste öffnen.',
     'Run-Verlauf: Repository zuerst, dann Workflow mit Run-ID, Branch und Status; Filter Alle.',
   );
 
@@ -122,8 +122,8 @@ async function walk(theme) {
   await capture(
     'favoriten',
     'Häufige Starts als Favoriten',
-    'Verkleinern → „Favoriten“ maximieren.',
-    'Windows build ist gespeichert. Der runde Start startet sofort; das Zahnrad bearbeitet die Standardwerte.',
+    'Zurück zur Übersicht → „Favoriten“ maximieren.',
+    'Windows build ist gespeichert. Solange sein Run läuft, stoppt der runde Knopf ihn, sonst startet er sofort; das Zahnrad bearbeitet die Standardwerte.',
   );
 
   let dialog = await openFavorite(page, 'Windows build');

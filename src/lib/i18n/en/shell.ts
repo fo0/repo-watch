@@ -8,6 +8,8 @@ export const shell: typeof German = {
     refreshTitle: (demo: boolean) =>
       `Refresh ${demo ? 'demo' : 'GitHub'} status (F5)`,
     settings: 'Settings',
+    activeRuns: (n: number) => (n === 1 ? '1 active run' : `${n} active runs`),
+    historyKey: (key: number) => `Ctrl+${key}`,
   },
   footer: {
     stamp: (time: string) => `As of ${time}`,
@@ -49,28 +51,19 @@ export const shell: typeof German = {
     repos: 'Repositories',
   },
   sections: {
-    runs: 'Running now',
     back: 'Back to overview',
     backTitle: 'Back · Esc',
     maximize: (title: string) => `Maximize ${title}`,
     maximizeTitle: (key: number) => `Maximize · Ctrl+${key}`,
     more: (n: number) => `+${n} more`,
     moreLabel: {
-      runs: (n: number) =>
-        n === 1 ? 'Show 1 more run' : `Show ${n} more runs`,
-      favorites: (n: number) =>
-        n === 1 ? 'Show 1 more favorite' : `Show ${n} more favorites`,
-      repos: (n: number) =>
-        n === 1 ? 'Show 1 more repository' : `Show ${n} more repositories`,
+      favorites: (n: number) => `Show ${n} more favorites`,
+      repos: (n: number) => `Show ${n} more repositories`,
     },
   },
   overview: {
     noMatches: 'No matches',
-    noLiveMatches: 'No matching running runs.',
-    nothingRunning: 'Nothing running.',
-    noFavoriteMatches: 'No matching favorites.',
     noFavorites: 'No favorites yet.',
-    noRepoMatches: 'No matching repositories.',
     noRepos: 'No repositories found.',
     startWorkflow: 'Start workflow…',
     /** Tooltip while „Start workflow…“ is off. */
@@ -108,7 +101,7 @@ export const shell: typeof German = {
     n === 0 ? 'No results' : n === 1 ? '1 result' : `${n} results`,
   shortcuts: [
     'Keyboard shortcuts',
-    '/ or Ctrl+F – Search',
+    'Type, / or Ctrl+F – Search',
     '↓ / ↑ – Next / previous result',
     'F5 or Ctrl+R – Refresh',
     'Ctrl+1, 2, 3 – Maximize Repositories, History, Favorites; again to go back',

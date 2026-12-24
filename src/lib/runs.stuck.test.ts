@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/demo.json';
-import { runDuration, runMoment } from './format';
+import { lastRunMoment, runDuration, runMoment } from './format';
 import { m, setLocale } from './i18n/index.svelte';
 import {
   historyRuns,
@@ -67,6 +67,7 @@ describe('stuck runs', () => {
     expect(repositoryStatus([stuck(queued), running], running)).toEqual({
       tone: 'run',
       label: 'Läuft',
+      open: running,
     });
   });
 
@@ -90,6 +91,9 @@ describe('stuck runs', () => {
     const moment = runMoment(run, now);
     expect(moment.datetime).toBe(run.createdAt);
     expect(moment.title.startsWith('Gestartet: ')).toBe(true);
+    expect(
+      lastRunMoment({ at: run.createdAt, active: false, run }, now),
+    ).toEqual(moment);
     expect(runDuration(run, now, true)).toBe('0:00 min');
   });
 });

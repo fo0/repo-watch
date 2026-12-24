@@ -44,26 +44,25 @@ export const repos: typeof German = {
     },
     favorites: {
       label: 'Search favorites',
-      placeholder: 'Search favorite or repository…',
+      placeholder: 'Search favorite, repository or branch…',
     },
     repos: {
       label: 'Search repositories',
-      placeholder: 'Search repository or workflow…',
+      placeholder: 'Search repository, workflow or branch…',
     },
   },
   list: {
     repoUncertain: 'Start status uncertain in this repository',
     uncertain: 'Start status uncertain',
-    lastRun: 'Last run',
     workflows: (count: number) =>
       count === 1 ? '1 workflow' : `${count} workflows`,
     noRunsYet: 'No runs yet',
+    noWorkflows: 'No workflows',
     loading: 'Loading…',
     readOnly: 'Read only',
     noAccess: 'No access',
     loadingWorkflows: 'Loading workflows…',
     noManualStart: 'No manual start',
-    running: 'running',
     removeFavorite: (workflow: string) => `Remove ${workflow} from favorites`,
     saveFavorite: (workflow: string) => `Save ${workflow} as favorite`,
     favoriteUnavailable:
@@ -73,6 +72,5 @@ export const repos: typeof German = {
     startLabel: (workflow: string) => `Start ${workflow}…`,
     startTitle: 'Choose branch or tag and inputs',
     start: 'Start…',
-    noMatchingWorkflows: 'No matching workflows.',
   },
 };

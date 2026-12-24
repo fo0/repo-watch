@@ -30,6 +30,12 @@
     if (select) input?.select();
   }
 
+  /** Target of a character typed elsewhere: it continues the query. */
+  export function focusEnd() {
+    input?.focus();
+    input?.setSelectionRange(query.length, query.length);
+  }
+
   /** A plain arrow key: no modifier, no IME composition. */
   const plain = (event: KeyboardEvent) =>
     !event.isComposing &&

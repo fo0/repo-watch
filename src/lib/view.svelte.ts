@@ -1,17 +1,17 @@
 import { tick } from 'svelte';
-import { focusRevealedRun, hasDom, landing, usable } from './focus';
+import { focusRevealedRun, hasDom, inView, landing, usable } from './focus';
 import { m } from './i18n/index.svelte';
 import type { Notices } from './notices.svelte';
 import type { ActivityFilter } from './runs';
 
-/** A section of the overview, which can be maximized to fill the panel body. */
+/** The Verlauf, or a section of the overview maximized to fill the panel body. */
 export type SectionPage = 'runs' | 'favorites' | 'repos';
-/** The overview or a maximized section. */
+/** The overview or a page. */
 export type Page = 'overview' | SectionPage;
 /** Every page with its own header and way back. */
 export type SubPage = Exclude<Page, 'overview'>;
 
-/** A page's title in the language in effect; the runs section reads „Läuft gerade“. */
+/** A page's title in the language in effect. */
 export const pageTitle = (page: SubPage) => m().shell.pages[page];
 
 /** The panel state „Im Verlauf anzeigen“ changes: expanded run and notices. */
@@ -33,22 +33,28 @@ function focused() {
  */
 const focusKey = (opener: HTMLElement | null) =>
   opener?.closest<HTMLElement>('[data-focus-key]')?.dataset.focusKey ?? null;
-/** The opener, else its rebuilt twin, else the section's maximize button. */
+/**
+ * The opener, else its rebuilt twin, else the button that opens the page. An
+ * overview that came back at its place (`kept`) stays there, unless the opener
+ * was `seen` when the page opened and its row moved out of sight meanwhile.
+ */
 function focusBack(
   opener: HTMLElement | null,
   key: string | null,
   page: SubPage,
+  { kept, seen }: { kept: boolean; seen: boolean },
 ) {
   const twin = key
     ? document.querySelector<HTMLElement>(
         `[data-focus-key="${CSS.escape(key)}"]`,
       )
     : null;
-  (
+  const target =
     [opener, twin].find(usable) ??
     document.querySelector<HTMLElement>(`[data-maximize="${page}"]`) ??
-    landing()
-  )?.focus();
+    landing();
+  const gone = seen && !!target && !inView(target);
+  target?.focus({ preventScroll: kept && !gone });
 }
 
 /**
@@ -63,7 +69,10 @@ export class PanelView {
   query = $state('');
   /** Element that opened the current page; not reactive, focus only. */
   opener: HTMLElement | null = null;
+  /** Set by the body: the overview is back at the place it was left at. */
+  placeKept = false;
   #openerKey: string | null = null;
+  #openerSeen = false;
   #panel: RunReveal;
 
   constructor(panel: RunReveal) {
@@ -84,34 +93,43 @@ export class PanelView {
     landing()?.focus();
   };
 
-  /**
-   * „+N weitere“ under a capped section: its full page. Under „Läuft gerade“
-   * a Verlauf filter that hides open runs („Fehlgeschlagen“, „Abgeschlossen“)
-   * gives way to „Aktiv“, so the promised runs are listed.
-   */
-  showMore = (page: SectionPage) => {
-    if (
-      page === 'runs' &&
-      (this.filter === 'failed' || this.filter === 'recent')
-    )
-      this.filter = 'active';
-    return this.open(page);
-  };
-
   /** Ctrl+1/2/3: opens the page, or returns to the overview when it is open. */
   toggle = (page: SectionPage) => {
     if (this.page === page) this.back();
     else void this.open(page);
   };
 
+  /**
+   * The app bar's Verlauf button: opens the Verlauf, or goes back from it.
+   * With open runs a filter that hides them („Fehlgeschlagen“,
+   * „Abgeschlossen“) gives way to „Alle“, so the runs its badge counts are
+   * listed.
+   */
+  toggleHistory = (openRuns: boolean, opener: HTMLElement) => {
+    if (this.page === 'runs') {
+      this.back();
+      return;
+    }
+    if (openRuns && (this.filter === 'failed' || this.filter === 'recent'))
+      this.filter = 'all';
+    void this.open('runs', { opener });
+  };
+
   /** Returns to the overview; false when it is already shown (Esc chain). */
   back = () => {
     if (this.page === 'overview') return false;
     const left = this.page;
-    const [opener, key] = [this.opener, this.#openerKey];
+    const [opener, key, seen] = [
+      this.opener,
+      this.#openerKey,
+      this.#openerSeen,
+    ];
     this.page = 'overview';
     this.#remember(null);
-    if (hasDom()) void tick().then(() => focusBack(opener, key, left));
+    if (hasDom())
+      void tick().then(() =>
+        focusBack(opener, key, left, { kept: this.placeKept, seen }),
+      );
     return true;
   };
 
@@ -147,6 +165,7 @@ export class PanelView {
     const dom = hasDom();
     this.opener = opener !== undefined ? opener : dom ? focused() : null;
     this.#openerKey = dom ? focusKey(this.opener) : null;
+    this.#openerSeen = dom && !!this.opener && inView(this.opener);
   }
 
   /** A changed account starts with an empty search. */

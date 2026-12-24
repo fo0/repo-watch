@@ -1,6 +1,12 @@
+import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test } from './support/test';
 import { chooseAccount, openPage } from './support/demo';
-import { NOW, openNativeActivity, row } from './support/nativeActivity';
+import {
+  NOW,
+  openMeasuredActivity,
+  openNativeActivity,
+  row,
+} from './support/nativeActivity';
 
 // Relative and absolute times are asserted; a fixed zone keeps them stable.
 test.use({ timezoneId: 'UTC' });
@@ -116,6 +122,51 @@ test('the filter chips keep their names and counts; the chosen one is filled', a
   await expect(active).toHaveCSS('background-color', 'rgb(241, 241, 244)');
 });
 
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(`filter chips (${locale})`, () => {
+    test.use({ locale });
+    test('fit in one row at every width with two-digit counts', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 560 });
+      // 12 running and 12 failed runs; the counts' digits are all equally wide.
+      const copies = (run: object, from: number) =>
+        Array.from({ length: 12 }, (_, index) => ({
+          ...run,
+          id: from + index,
+        }));
+      await openMeasuredActivity(page, [
+        ...copies(fixture.runs[0]!, 1000),
+        ...copies(
+          { ...fixture.runs[0]!, status: 'completed', conclusion: 'failure' },
+          2000,
+        ),
+      ]);
+      const chips = page.locator('.filters > button');
+      await expect(chips.locator('b')).toHaveText(['12', '12']);
+      const measure = () =>
+        chips.evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { left, right, top, height } = node.getBoundingClientRect();
+            return { left, right, top, height };
+          }),
+        );
+      const boxes = await measure();
+      expect(boxes).toHaveLength(4);
+      expect(boxes[3]!.right - boxes[0]!.left).toBeLessThanOrEqual(326);
+      // Below the default width the chips are tighter and drop their dots.
+      for (const width of [360, 470, 471, 480]) {
+        await page.setViewportSize({ width, height: 760 });
+        await expect(chips.locator('.tone-dot').first()).toBeVisible({
+          visible: width > 470,
+        });
+        const row = await measure();
+        expect(new Set(row.map((box) => box.top)).size, `${width}px`).toBe(1);
+        expect(row.map((box) => box.height)).toEqual([30, 30, 30, 30]);
+      }
+    });
+  });
+
 test('a row leads with the repository without its owner, which stays in its title and name', async ({
   page,
 }) => {
@@ -133,6 +184,13 @@ test('a row leads with the repository without its owner, which stays in its titl
     'Runner health#8403',
   );
   await expect(run.locator('.run-workflow .run-number')).toHaveText('#8403');
+  // The tooltip keeps what a narrow row drops.
+  await page.setViewportSize({ width: 360, height: 560 });
+  await expect(run.locator('.run-number')).toBeHidden();
+  await expect(run.locator('.run-workflow')).toHaveAttribute(
+    'title',
+    'Runner health #8403',
+  );
   await expect(run.locator('.branch-chip')).toHaveText('main');
   await expect(run.getByRole('button')).toHaveAccessibleName(
     /^example-org\/runner-tools-demo · Runner health #8403 · Wartet · /,

@@ -36,9 +36,11 @@ export function neighbourNotice(node: HTMLElement) {
 /**
  * Where focus goes when the notice holding it closes: the neighbour found
  * while it was still listed, if it is still there, else the page's landing.
+ * The search field scrolls with the list: focus alone never pulls the list up.
  */
 export function focusAfterNotice(neighbour: HTMLElement | null) {
-  (neighbour?.isConnected ? neighbour : landing())?.focus();
+  if (neighbour?.isConnected) neighbour.focus();
+  else landing()?.focus({ preventScroll: true });
 }
 
 /** For a notice's buttons: a held key that closed another one leaves this alone. */
@@ -46,6 +48,13 @@ export function ignoreHeld(event: KeyboardEvent) {
   if (event.repeat && (event.key === 'Enter' || event.key === ' '))
     event.preventDefault();
 }
+
+/**
+ * The second click of a double-click on a button that takes its row away (a
+ * notice's ×, a favorite's heart): the next row stands there by then. Only
+ * that one, so clicking on still takes them all.
+ */
+export const secondClick = (event: MouseEvent) => event.detail === 2;
 
 /** The repository listed after (else before) a repository, by its id. */
 export function neighbourRow(repoId: string) {
@@ -68,7 +77,7 @@ export const rowToggle = (repoId: string | null) =>
 export const hasDom = () => typeof document !== 'undefined';
 
 /** Removed or disabled elements cannot take focus back. */
-export function usable(target: HTMLElement | null | undefined) {
+export function usable(target: Element | null | undefined) {
   return (
     !!target?.isConnected &&
     !(target instanceof HTMLButtonElement && target.disabled)
@@ -76,18 +85,19 @@ export function usable(target: HTMLElement | null | undefined) {
 }
 
 /** Whether any part of a control shows in the scrolling page body. */
-function inView(node: HTMLElement) {
+export function inView(node: HTMLElement) {
   const view = node.closest('.content')?.getBoundingClientRect();
   const box = node.getBoundingClientRect();
   return !view || (box.bottom > view.top && box.top < view.bottom);
 }
 
 /**
- * Keeps focus in a list whose rows change their place: a row that moves
- * leaves the page for a moment, which drops focus to the page. Called before
- * the update; the result runs after it and focuses what `find` answered with
- * for the focused control. The list scrolls along only if that control was
- * in view: a row the user scrolled away from never pulls the list to it.
+ * Keeps focus in a list whose rows change: a row that moves leaves the page
+ * for a moment, which drops focus to the page, and a button that is switched
+ * off drops it a frame later. Called before the update; the result runs after
+ * it and focuses what `find` answered with for the focused control. The list
+ * scrolls along only if that control was in view: a row the user scrolled away
+ * from never pulls the list to it.
  */
 export function holdFocus(
   find: (
@@ -99,7 +109,38 @@ export function holdFocus(
   if (!target) return () => {};
   const follow = inView(active as HTMLElement);
   return () => {
-    if (focusLost()) target()?.focus({ preventScroll: !follow });
+    if (focusLost() || !usable(document.activeElement))
+      target()?.focus({ preventScroll: !follow });
+  };
+}
+
+/**
+ * For `holdFocus` in a list whose rows carry `key`, as a row's open menu does:
+ * the focused control while it can take focus, else `control` of its row, also
+ * when that is drawn anew, else of the nearest row left, the next ones first,
+ * else the page's landing. Undefined while focus is in none of the rows.
+ */
+export function nearestRow(
+  active: HTMLElement,
+  key: 'data-run' | 'data-repo-id' | 'data-pin-id',
+  control: string,
+) {
+  const id = (row: Element) => row.getAttribute(key);
+  // Another list may show the same run: only rows with this control count.
+  const listed = () =>
+    [...document.querySelectorAll(`[${key}]`)].filter((row) =>
+      row.querySelector(control),
+    );
+  const own = active.closest(`[${key}]`);
+  const ids = listed().map(id);
+  const at = own ? ids.indexOf(id(own)) : -1;
+  if (at < 0) return undefined;
+  const near = [...ids.slice(at), ...ids.slice(0, at).reverse()];
+  return () => {
+    if (usable(active)) return active;
+    const left = new Map(listed().map((row) => [id(row), row]));
+    const next = near.find((id) => left.has(id)) ?? null;
+    return left.get(next)?.querySelector<HTMLElement>(control) ?? landing();
   };
 }
 
@@ -126,13 +167,15 @@ function restoreFocus(target: HTMLElement | null | undefined, frames = 3) {
 
 /**
  * After „Im Verlauf anzeigen“: focuses the expanded run's toggle, or the
- * page's landing while the run is not listed yet.
+ * page's landing while the run is not listed yet. Its details and actions,
+ * below the toggle, come into view too.
  */
 export function focusRevealedRun() {
-  (
-    document.querySelector<HTMLElement>('.run button[aria-expanded="true"]') ??
-    landing()
-  )?.focus();
+  const toggle = document.querySelector<HTMLElement>(
+    '.run button[aria-expanded="true"]',
+  );
+  (toggle ?? landing())?.focus();
+  toggle?.closest('.run')?.scrollIntoView({ block: 'nearest' });
 }
 
 /** A small modal focus loop, including focus restoration when the dialog closes. */

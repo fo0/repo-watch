@@ -1,7 +1,9 @@
+import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
 import { openPage } from './support/demo';
 import {
   NOW,
+  openMeasuredActivity,
   openNativeActivity,
   row,
   RUN_URL,
@@ -191,6 +193,100 @@ for (const width of [360, 480]) {
   });
 }
 
+for (const { locale, open, copy, states } of [
+  {
+    locale: 'de-DE',
+    open: 'Auf GitHub öffnen',
+    copy: 'Link kopieren',
+    states: ['Run abbrechen', 'Wirklich abbrechen?', 'Wird abgebrochen …'],
+  },
+  {
+    locale: 'en-US',
+    open: 'Open on GitHub',
+    copy: 'Copy link',
+    states: ['Cancel run', 'Really cancel?', 'Cancelling…'],
+  },
+])
+  test.describe(`actions of an open run (${locale})`, () => {
+    test.use({ locale });
+    for (const width of [360, 401, 470, 471, 480])
+      for (const link of [true, false])
+        test(`stay in one row at ${width}px ${link ? 'with' : 'without'} a link, whatever the cancel button says`, async ({
+          page,
+        }) => {
+          await page.setViewportSize({ width, height: 760 });
+          await openMeasuredActivity(page, [
+            { ...fixture.runs[0], htmlUrl: link ? RUN_URL : '' },
+          ]);
+          const run = row(page, 8401);
+          await run.locator('.run-button').click();
+
+          const github = run.getByRole(link ? 'link' : 'button', {
+            name: open,
+            exact: true,
+          });
+          await expect(github).toHaveText('GitHub');
+          const copyLink = run.getByRole('button', { name: copy, exact: true });
+          if (link) {
+            await expect(github).toHaveAttribute('title', open);
+            await expect(copyLink).toHaveAttribute('title', copy);
+          }
+          // Below the default width only the icon is left of „Link kopieren“.
+          await expect(copyLink.getByText(copy)).toBeVisible({
+            visible: width > 470,
+          });
+
+          const cancel = run.locator('.run-cancel');
+          for (const [index, text] of states.entries()) {
+            if (index === 2) await page.clock.runFor(500);
+            if (index) await cancel.click();
+            await expect(cancel).toHaveText(text);
+            const layout = await run.evaluate((node) => {
+              const box = (element: Element) => element.getBoundingClientRect();
+              const links = node.querySelector('.run-links')!;
+              const actions = [...links.children];
+              return {
+                boxes: actions.map((action) => {
+                  const { left, right, top, width, height } = box(action);
+                  return { left, right, top, width, height };
+                }),
+                cut: actions.some(
+                  (action) => action.scrollWidth > action.clientWidth,
+                ),
+                left: box(links).left,
+                right: box(links).right,
+                card: box(node).right,
+              };
+            });
+            const { boxes } = layout;
+            expect(boxes).toHaveLength(3);
+            expect(new Set(boxes.map((item) => item.top)).size).toBe(1);
+            expect(layout.cut).toBe(false);
+            expect(boxes[0]!.left).toBeCloseTo(layout.left, 0);
+            expect(boxes[1]!.left).toBeGreaterThan(boxes[0]!.right);
+            expect(boxes[2]!.left).toBeGreaterThan(boxes[1]!.right);
+            // „Run abbrechen“ sits at the right end, inside the card.
+            expect(boxes[2]!.right).toBeCloseTo(layout.right, 0);
+            expect(layout.right).toBeLessThan(layout.card);
+            for (const item of boxes) {
+              expect(item.width).toBeGreaterThanOrEqual(24);
+              expect(item.height).toBeGreaterThanOrEqual(24);
+            }
+          }
+        });
+  });
+
+test('a row drops its run number at 360px and keeps it in its name', async ({
+  page,
+}) => {
+  await openNativeActivity(page);
+  const run = row(page, 8401);
+  await expect(run.locator('.run-number')).toBeVisible();
+  await page.setViewportSize({ width: 360, height: 560 });
+  await expect(run.locator('.run-number')).toBeHidden();
+  await expect(run.locator('.run-button')).toHaveAccessibleName(/ #8401 · /);
+});
+
 test('the details show when the run started beside its last update', async ({
   page,
 }) => {
@@ -203,7 +299,6 @@ test('the details show when the run started beside its last update', async ({
     /^Konto\s*\S/,
     /^Gestartet\s*06:55$/,
     /^Aktualisiert\s*07:00$/,
-    /^Status\s*Erfolgreich$/,
   ]);
 });
 
@@ -224,5 +319,6 @@ test('a re-run reads from its own start, not from the first attempt days ago', a
   ).toContainText('08:56');
   // The overview counts from the same start.
   await page.keyboard.press('Control+2');
-  await expect(page.locator('.live-elapsed')).toHaveText('4 min');
+  await expect(page.locator('.pin-row .run-state')).toHaveText('4 min');
+  await expect(page.locator('.repository-open').first()).toHaveText(/4 min$/);
 });

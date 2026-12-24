@@ -10,6 +10,8 @@
   z-index: 20;
 }
 .modal {
+  /* The one left and right edge of title, tab strip, body and actions. */
+  --gutter: 20px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: 13px;
@@ -24,31 +26,25 @@
 }
 .modal-heading {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 19px 20px 16px;
+  padding: 11px var(--gutter);
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
-.eyebrow {
-  font-size: var(--font-size-meta);
-  font-weight: 600;
-  letter-spacing: 1.8px;
-  color: var(--text-3);
-}
 .modal-heading h2 {
-  font-size: 19px;
-  letter-spacing: -0.5px;
-  font-weight: 550;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  font-weight: 650;
   color: var(--text);
-  margin-top: 7px;
 }
+/* The glyph, not its padded hit area, ends at the dialog's right edge. */
 .modal-heading > .icon-button {
-  margin-top: 1px;
+  margin-right: -10px;
 }
 .modal-body {
-  padding: 18px 20px;
+  padding: 18px var(--gutter);
   overflow: auto;
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar) transparent;
@@ -59,7 +55,7 @@
   flex-direction: column;
 }
 .modal-actions {
-  padding: 14px 20px;
+  padding: 14px var(--gutter);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -88,6 +84,13 @@
 }
 .primary-button:hover:not(:disabled):not([aria-disabled='true']) {
   background: var(--accent-hover);
+}
+/* Off reads as off: no washed-out accent. */
+.primary-button:is(:disabled, [aria-disabled='true']) {
+  opacity: 1;
+  background: var(--raised);
+  border-color: var(--border);
+  color: var(--text-3);
 }
 .secondary-button {
   color: var(--text);

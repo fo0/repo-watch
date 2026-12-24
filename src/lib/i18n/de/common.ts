@@ -41,7 +41,6 @@ export const common = {
     spoken: (verb: string, relative: string, isDate: boolean) =>
       `${verb.toLowerCase()} ${isDate ? 'am ' : ''}${relative}`,
     lastRun: (at: string) => `Letzter Run: ${at}`,
-    runningNow: (title: string) => `Läuft gerade · ${title}`,
   },
   /** Why a start or favorite is not valid (shared by dialog, favorites and demo). */
   validation: {

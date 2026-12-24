@@ -1,6 +1,7 @@
-import type { Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import fixture from '../../fixtures/demo.json' with { type: 'json' };
 import { openPage } from './demo';
+import { useMeasuredFont } from './font';
 import { installTauriMock } from './tauriMock';
 
 export const NOW = Date.parse('2026-11-01T09:00:00Z');
@@ -68,6 +69,46 @@ export async function openNativeActivity(page: Page, running: object = {}) {
   await page.clock.pauseAt(NOW);
   await openPage(page, 'runs');
   return mock;
+}
+
+/**
+ * Native Verlauf with exactly `runs`, in the context's language, for specs
+ * that measure what fits in a row; a cancel request is never answered.
+ */
+export async function openMeasuredActivity(page: Page, runs: object[]) {
+  await page.clock.install({ time: NOW - 5_000 });
+  await page.addInitScript(() =>
+    localStorage.setItem(
+      'repowatch.activeAccount.v1',
+      JSON.stringify('demo-personal'),
+    ),
+  );
+  await installTauriMock(
+    page,
+    ({ fixture, runs }) => {
+      const snapshot = {
+        ...structuredClone(fixture),
+        mode: 'live',
+        stale: false,
+        connectivity: 'online',
+        message: undefined,
+        runs,
+      };
+      return (cmd) => {
+        if (cmd === 'cancel_run') return new Promise(() => {});
+        return cmd === 'snapshot' || cmd === 'refresh_snapshot'
+          ? structuredClone(snapshot)
+          : null;
+      };
+    },
+    { arg: { fixture, runs }, state: {} },
+  );
+  await page.goto('/');
+  await useMeasuredFont(page);
+  await page.clock.pauseAt(NOW);
+  // By key: the maximize button is named in the panel's language.
+  await page.keyboard.press('Control+2');
+  await expect(page.locator('.tray')).toHaveAttribute('data-page', 'runs');
 }
 
 export const row = (page: Page, id: number) =>

@@ -6,9 +6,11 @@
   /** A section's spoken count, e.g. „3 Runs“, in the language in effect. */
   export const sectionCount = (page: SectionPage, count: number) =>
     m().common.count[page](count);
-  /** The icon before a section's title, where it has one. */
-  export const SECTION_ICONS: Partial<Record<SectionPage, IconName>> = {
+  /** The icon before a section's title; equal widths align the titles. */
+  export const SECTION_ICONS: Record<SectionPage, IconName> = {
+    runs: 'activity',
     favorites: 'heart',
+    repos: 'repo',
   };
 </script>
 
@@ -23,7 +25,6 @@
     title,
     count,
     icon,
-    live = false,
     onMaximize,
     onMinimize,
     children,
@@ -36,8 +37,6 @@
     /** Left out, the header shows no count; spoken with the page's noun. */
     count?: number | undefined;
     icon?: IconName | undefined;
-    /** Marks the section of running work with the live dot. */
-    live?: boolean;
     onMaximize?: () => void;
     /**
      * Makes this the header of the maximized page: its title is the page's
@@ -52,7 +51,7 @@
   const maximized = $derived(!!onMinimize);
 </script>
 
-{#snippet heading()}{#if live}<span class="live-dot"></span>{:else if icon}<Icon
+{#snippet heading()}{#if icon}<Icon
       name={icon}
       size={13}
     />{/if}{title}{/snippet}
@@ -67,8 +66,8 @@
       </span>
     </span>{/if}
   <!-- One toggle in one place: the overview's maximize button becomes the
-       page's back arrow. Only the overview's carries `data-maximize`, where
-       focus returns when a page closes. -->
+       page's back arrow. Only the overview's carries `data-maximize`, as the
+       app bar's Verlauf button does: where focus returns when a page closes. -->
   <span class="section-actions">
     {@render children?.()}{#if onMinimize}<button
         class="icon-button section-maximize"

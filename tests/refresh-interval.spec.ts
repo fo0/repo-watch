@@ -29,6 +29,8 @@ test('the refresh interval stages on the slider or as an own value and applies o
   await expect(custom(page)).toHaveValue('60');
   // The unit „s“ is hidden from assistive tech; the name carries it.
   await expect(custom(page)).toHaveAccessibleName('Eigener Wert in Sekunden');
+  // Its words are a tooltip, not visible text.
+  await expect(dialog(page).getByTitle('Eigener Wert')).toHaveText('s');
   await expect(save(page)).toBeDisabled();
   // One stop up is staged, then dropped by „Abbrechen“.
   await slider(page).focus();
@@ -50,6 +52,8 @@ test('the refresh interval stages on the slider or as an own value and applies o
     'Aktualisierung muss zwischen 15 s und 60 min liegen.',
   );
   await expect(custom(page)).toBeFocused();
+  // The focus ring stays red like the border it covers.
+  await expect(custom(page)).toHaveCSS('outline-color', 'rgb(248, 113, 113)');
   await expect(save(page)).toBeDisabled();
   // From another tab, the App tab's marker and the tooltip name the cause.
   const app = dialog(page).getByRole('tab', { name: 'App' });
@@ -86,6 +90,34 @@ test('Enter in the own value saves like „Speichern“, never with an invalid v
   await expect(dialog(page)).toHaveCount(0);
   expect(await stored(page)).toBe('45');
 });
+
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(locale, () => {
+    test.use({ locale });
+
+    test('a six-digit own value is read whole, in one line at 360px', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 360, height: 760 });
+      await page.goto('/');
+      await page.keyboard.press('Control+,');
+      await page.getByRole('tab', { name: 'App' }).click();
+      const field = page.locator('.refresh-custom input');
+      await field.fill('100000');
+      expect(
+        await field.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(0);
+      const middles = await page
+        .locator('.refresh-setting')
+        .evaluate((setting) =>
+          ['h3', '.refresh-track', '.refresh-custom'].map((part) => {
+            const box = setting.querySelector(part)!.getBoundingClientRect();
+            return box.top + box.height / 2;
+          }),
+        );
+      expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(3);
+    });
+  });
 
 test('the native shell reads the interval and receives the saved value', async ({
   page,
