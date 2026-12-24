@@ -59,42 +59,17 @@ test('a focused run that completes out of sight does not scroll the Verlauf', as
   expect(await scrollTop(page)).toBeGreaterThanOrEqual(before);
 });
 
-for (const [ends, stays] of [
-  [8402, 8401],
-  [8401, 8402],
-])
-  test(`focus on a running row that ends moves to the row ${ends === 8402 ? 'below' : 'above'} it, then to the search field`, async ({
-    page,
-  }) => {
-    const mock = await openNative(page);
-    const live = (id: number) =>
-      page.locator('.live-row').filter({ hasText: `#${id}` });
-    await expect(page.locator('.live-row')).toHaveCount(2);
-    await live(ends!)
-      .getByRole('button', { name: /abbrechen/ })
-      .focus();
-    await mock.configure({ completed: ends! });
-    await page.keyboard.press('F5');
-    await expect(live(ends!)).toHaveCount(0);
-    await expect(live(stays!).locator('.live-run')).toBeFocused();
-    // The only row ends: no neighbour is left.
-    await mock.configure({ completed: stays! });
-    await page.keyboard.press('F5');
-    await expect(live(stays!)).toHaveCount(0);
-    await expect(page.getByLabel('Übersicht durchsuchen')).toBeFocused();
-  });
-
 /** What the next refresh reports about the three open runs. */
-type LiveState = { ended: number[]; restarted: number; readOnly: boolean };
-/** Three open runs, 9001 on top (labelled native IPC mock). */
-async function openLiveRuns(page: Page) {
+type OpenState = { ended: number[]; restarted: number; readOnly: boolean };
+/** The Verlauf with three open runs, 9001 on top (labelled native IPC mock). */
+async function openRuns(page: Page) {
   await page.addInitScript(() =>
     localStorage.setItem(
       'repowatch.activeAccount.v1',
       JSON.stringify('demo-personal'),
     ),
   );
-  const mock = await installTauriMock<{ fixture: typeof fixture }, LiveState>(
+  const mock = await installTauriMock<{ fixture: typeof fixture }, OpenState>(
     page,
     ({ fixture }, state) =>
       (cmd) =>
@@ -127,64 +102,73 @@ async function openLiveRuns(page: Page) {
     },
   );
   await page.goto('/');
-  await expectLive(page, [9001, 9002, 9003]);
+  await openPage(page, 'runs');
+  await expectOpen(page, [9001, 9002, 9003]);
   return mock;
 }
-const liveRow = (page: Page, id: number) =>
-  page.locator('.live-row').filter({ hasText: `#${id}` });
-const expectLive = (page: Page, ids: number[]) =>
-  expect(page.locator('.live-number')).toHaveText(ids.map((id) => `#${id}`));
+const openRun = (page: Page, id: number) =>
+  page.locator('article.run').filter({ hasText: `#${id}` });
+/** The runs under „Jetzt“, from top to bottom. */
+const expectOpen = (page: Page, ids: number[]) =>
+  expect(
+    page.getByRole('group', { name: 'Jetzt' }).locator('article.run'),
+  ).toContainText(ids.map((id) => `#${id}`));
+/** The run's details, whose „Run abbrechen“ takes focus. */
+async function focusCancel(page: Page, id: number) {
+  await openRun(page, id).locator('.run-button').click();
+  await openRun(page, id).locator('.run-cancel').focus();
+}
 
 for (const [what, control] of [
-  ['row', '.live-run'],
-  ['stop button', '.run-stop'],
+  ['row', '.run-button'],
+  ['„Run abbrechen“', '.run-cancel'],
 ] as const)
   test(`the focused ${what} of a run that starts anew moves up with it`, async ({
     page,
   }) => {
-    const mock = await openLiveRuns(page);
-    await liveRow(page, 9003).locator(control).focus();
+    const mock = await openRuns(page);
+    await focusCancel(page, 9003);
+    await openRun(page, 9003).locator(control).focus();
     await mock.configure({ restarted: 9003 });
     await page.keyboard.press('F5');
-    await expectLive(page, [9003, 9001, 9002]);
-    await expect(liveRow(page, 9003).locator(control)).toBeFocused();
+    await expectOpen(page, [9003, 9001, 9002]);
+    await expect(openRun(page, 9003).locator(control)).toBeFocused();
   });
 
-test('a focused stop button that goes with the write access leaves focus on its row', async ({
+test('a focused „Run abbrechen“ that goes with the write access leaves focus on its row', async ({
   page,
 }) => {
-  const mock = await openLiveRuns(page);
-  await liveRow(page, 9001).locator('.run-stop').focus();
+  const mock = await openRuns(page);
+  await focusCancel(page, 9001);
   await mock.configure({ readOnly: true });
   await page.keyboard.press('F5');
-  await expect(page.locator('.run-stop')).toHaveCount(0);
-  await expect(liveRow(page, 9001).locator('.live-run')).toBeFocused();
+  await expect(page.locator('.run-cancel')).toHaveCount(0);
+  await expect(openRun(page, 9001).locator('.run-button')).toBeFocused();
 });
 
 for (const [focused, stays] of [
   [9001, 9003],
   [9003, 9001],
 ] as const)
-  test(`focus on #${focused} goes to #${stays} when its row and #9002 end at once`, async ({
+  test(`under „Aktiv“ focus on #${focused} goes to #${stays} when its row and #9002 end at once`, async ({
     page,
   }) => {
-    const mock = await openLiveRuns(page);
-    await liveRow(page, focused).locator('.live-run').focus();
+    const mock = await openRuns(page);
+    await page.getByRole('button', { name: /^Aktiv/ }).click();
+    await openRun(page, focused).locator('.run-button').focus();
     await mock.configure({ ended: [focused, 9002] });
     await page.keyboard.press('F5');
-    await expectLive(page, [stays]);
-    await expect(liveRow(page, stays).locator('.live-run')).toBeFocused();
+    await expectOpen(page, [stays]);
+    await expect(openRun(page, stays).locator('.run-button')).toBeFocused();
   });
 
 test('in the Verlauf under „Aktiv“ the focus of an ended run goes to the nearest row, then to the title', async ({
   page,
 }) => {
-  const mock = await openLiveRuns(page);
-  await openPage(page, 'runs');
+  const mock = await openRuns(page);
   const chip = page.getByRole('button', { name: /^Aktiv/ });
   await chip.click();
-  const run = (id: number) =>
-    page.locator('article.run').filter({ hasText: `#${id}` });
+  const run = (id: number) => openRun(page, id);
   const end = async (ended: number[]) => {
     await mock.configure({ ended });
     await page.keyboard.press('F5');

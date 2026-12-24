@@ -229,6 +229,25 @@ describe('repository search', () => {
     ]);
   });
 
+  it('matches a workflow by the branch of its open runs, its repository with it', () => {
+    const found = (query: string, data = snapshot()) =>
+      repositoryActivity(data, '', query).map(({ repo, workflows }) => [
+        repo.id,
+        workflows.map((workflow) => workflow.name),
+      ]);
+    // Checks #8402 is queued on develop.
+    expect(found('develop')).toEqual([['demo-personal-kit', ['Checks']]]);
+    expect(found('DEVELOP kit checks')).toEqual([
+      ['demo-personal-kit', ['Checks']],
+    ]);
+    expect(found('develop build')).toEqual([]);
+    // Desktop build ran on v0.1.0, but no longer does.
+    expect(found('v0.1.0')).toEqual([]);
+    const ended = snapshot();
+    for (const run of ended.runs) run.status = 'completed';
+    expect(found('develop', ended)).toEqual([]);
+  });
+
   it('keeps the account filter and never lists them without a query', () => {
     const data = snapshot();
     expect(repositoryActivity(data, 'demo-personal', 'sandbox')).toEqual([]);

@@ -1,5 +1,6 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Locator, type Page } from './support/test';
+import { startableFavorite } from './support/demo';
 import { installTauriMock } from './support/tauriMock';
 
 /**
@@ -54,7 +55,7 @@ const RUNNING = run(9001, BUILD, 6, 5, status('in_progress'));
 const LATE = run(9002, PREVIEW, 9, 8, status('in_progress'));
 const UNKNOWN = run(9003, RELEASE, 11, 10, status('in_progress'));
 const QUEUED = run(9004, CHECKS, 12, 11, status('queued'));
-const WAITING = run(9005, CHECKS, 13, 12, status('waiting'));
+const WAITING = run(9005, NIGHTLY, 13, 12, status('waiting'));
 const OPEN = [RUNNING, LATE, UNKNOWN, QUEUED, WAITING];
 
 const workflow = ([repoId, id, name]: Scope) => ({
@@ -127,8 +128,9 @@ async function openPanel(
   return mock;
 }
 
+/** The favorite that shows a run. */
 const live = (page: Page, id: number) =>
-  page.locator('.live-row').filter({ hasText: `#${id}` });
+  page.locator(`.pin-row[data-run$=":${id}"]`);
 const line = (page: Page, id: number) =>
   live(page, id).locator('.run-progress-fill');
 const track = (page: Page, id: number) =>
@@ -140,16 +142,16 @@ const pinRow = (page: Page, label: string) =>
     .filter({ has: page.locator('.pin-label', { hasText: label }) });
 
 for (const width of [480, 360])
-  test.describe(`a running row at ${width}px`, () => {
+  test.describe(`a running favorite at ${width}px`, () => {
     test('draws elapsed against usual time on its bottom edge, only while it runs and the time is known', async ({
       page,
     }) => {
       // Lines that stand can be measured to the pixel.
       await page.emulateMedia({ reducedMotion: 'reduce' });
-      await openPanel(page, [...OPEN, ...history], { width });
-      // A search lifts the cap of three rows.
-      await page.locator('.search-field input').fill('demo');
-      await expect(page.locator('.live-row')).toHaveCount(5);
+      await openPanel(page, [...OPEN, ...history], {
+        width,
+        pins: [BUILD, PREVIEW, RELEASE, CHECKS, NIGHTLY],
+      });
 
       const row = await box(live(page, 9001));
       const half = await box(line(page, 9001));
@@ -169,18 +171,18 @@ for (const width of [480, 360])
       for (const id of [9004, 9005])
         await expect(track(page, id)).toHaveCount(0);
 
-      // Rows with and without a line are equally high but for the separator.
+      // Rows with and without a line are equally high.
       const heights = await page
-        .locator('.live-run')
+        .locator('.pin-row')
         .evaluateAll((rows) =>
           rows.map((row) => row.getBoundingClientRect().height),
         );
+      expect(heights).toHaveLength(5);
       expect(new Set(heights).size).toBe(1);
-      expect(row.height).toBe(heights[0]!);
     });
   });
 
-/** How far the line of a running row is, on the next frame. */
+/** How far the line of a running favorite is, on the next frame. */
 const share = (page: Page, id: number) =>
   live(page, id).evaluate(
     (row) =>
@@ -224,7 +226,7 @@ test('the line moves on by itself and is right at once when the panel is back', 
     ...slow,
   ]);
   expect(await share(page, 9001)).toBeCloseTo(0.25, 2);
-  // On the row and on its favorite.
+  // On the favorite and in the run strip of its repository.
   const steady = { easing: 'linear', fill: 'forwards', playState: 'running' };
   expect(await moving(page)).toEqual(
     Array(2).fill({ duration: 120 * 60_000, ...steady }),
@@ -246,7 +248,7 @@ test('the line moves on by itself and is right at once when the panel is back', 
   await back(page, 180);
   expect(await share(page, 9001)).toBeCloseTo(1, 5);
   // The card's rounded corner cuts the full line of its last row.
-  await expect(page.locator('.live-runs')).toHaveCSS('overflow', 'hidden');
+  await expect(page.locator('.pin-rows')).toHaveCSS('overflow', 'hidden');
 
   // Another attempt keeps the run's number and starts over.
   const startedAt = new Date(NOW + 180 * 60_000).toISOString();
@@ -263,7 +265,6 @@ test('the line moves on by itself and is right at once when the panel is back', 
   // Its end leaves nothing that moves.
   await mock.configure({ runs: [run(9001, BUILD, 30, 29), ...slow] });
   await page.keyboard.press('F5');
-  await expect(page.locator('.live-row')).toHaveCount(0);
   await expect(page.locator('.run-progress')).toHaveCount(0);
   expect(await moving(page)).toEqual([]);
 });
@@ -312,51 +313,73 @@ test('with reduced motion the line stands and follows the minute', async ({
   await expect.poll(() => moving(page)).toEqual([]);
 });
 
-test('an upright fill rises from the bottom of its box; in the demo it stands', async ({
-  page,
-}) => {
-  await openPanel(page, []);
-  /** Draws the component alone, 6 of 12 min gone, in a box of 10 × 100 px. */
-  const draw = (demo: boolean) =>
-    page.evaluate(
-      async ([run, demo]) => {
-        // The copy of Svelte that the panel itself runs on.
-        const main = await (await fetch('/src/main.ts')).text();
-        const svelte = await import(
-          /"([^"]*\/deps\/svelte\.js[^"]*)"/.exec(main)![1]!
-        );
-        const path = '/src/lib/RunProgress.svelte';
-        const { default: RunProgress } = await import(path);
-        const target = document.createElement('div');
-        target.style.cssText =
-          'position: fixed; left: 0; top: 0; width: 10px; height: 100px';
-        document.body.append(target);
-        const props = { run, usual: 12 * 60_000, demo, upright: true };
-        const component = svelte.mount(RunProgress, { target, props });
-        svelte.flushSync();
-        const fill = target.querySelector('.run-progress-fill')!;
-        const { x, y, width, height } = fill.getBoundingClientRect();
-        const animations = fill.getAnimations().length;
-        await svelte.unmount(component);
-        target.remove();
-        return { x, y, width, height, animations };
-      },
-      [RUNNING, demo] as const,
+test('the fill of a running strip cell rises by itself', async ({ page }) => {
+  await openPanel(page, [RUNNING, ...history]);
+  const cell = page.locator(
+    `[data-repo-id="${KIT}"] .strip-cell[data-tone="run"]`,
+  );
+  /** Filled share and its distance from the cell's bottom, on the next frame. */
+  const filled = () =>
+    cell.evaluate(
+      (node) =>
+        new Promise<{ share: number; below: number }>((done) =>
+          requestAnimationFrame(() => {
+            const [box, fill] = [
+              node.getBoundingClientRect(),
+              node.querySelector('.run-progress-fill')!.getBoundingClientRect(),
+            ];
+            done({
+              share: fill.height / box.height,
+              below: box.bottom - fill.bottom,
+            });
+          }),
+        ),
     );
-  const live = await draw(false);
-  expect(live).toMatchObject({ x: 0, width: 10, animations: 1 });
-  expect(live.height).toBeCloseTo(50, 0);
-  expect(live.y + live.height).toBeCloseTo(100, 1);
-  // The demo's time is the run's last update, 5 min after its start.
-  const demo = await draw(true);
-  expect(demo.animations).toBe(0);
-  expect(demo.height).toBeCloseTo(500 / 12, 1);
+  const animations = () =>
+    cell
+      .locator('.run-progress-fill')
+      .evaluate((fill) =>
+        fill.getAnimations().map(({ effect }) => effect!.getTiming().duration),
+      );
+  expect((await filled()).share).toBeCloseTo(0.5, 1);
+  expect((await filled()).below).toBeCloseTo(0, 1);
+  expect(await animations()).toEqual([12 * 60_000]);
+  await back(page, 3);
+  expect((await filled()).share).toBeCloseTo(0.75, 1);
+  expect((await filled()).below).toBeCloseTo(0, 1);
+});
+
+test('in the demo every fill stands', async ({ page }) => {
+  await page.clock.install();
+  await page.goto('/');
+  await startableFavorite(page);
+  await page.clock.pauseAt(Date.now() + 60_000);
+  const row = page.locator('.pin-row');
+  // Three simulated runs of 2 s make the usual time of the fourth.
+  for (let start = 1; start <= 4; start++) {
+    await row.locator('.pin-start').click();
+    await expect(async () => {
+      await page.clock.runFor(200);
+      await expect(row.locator('.run-state')).toHaveAttribute(
+        'data-tone',
+        'run',
+        { timeout: 100 },
+      );
+    }).toPass({ intervals: [20] });
+    if (start === 4) break;
+    await page.clock.runFor(10_000);
+    await expect(row.locator('.run-state')).toHaveAttribute('data-tone', 'ok');
+  }
+  // On the favorite and in the strip cells of this run and of #8401.
+  await expect(page.locator('.run-progress-fill')).toHaveCount(3);
+  expect(await moving(page)).toEqual([]);
 });
 
 for (const text of [
   {
     locale: 'de-DE',
-    tooltip: 'Meist 12 min',
+    tooltip: 'Läuft seit 6 min · Meist 12 min\nIm Verlauf anzeigen',
+    usually: /Meist/,
     name: 'demo-dev/launch-kit-demo · Desktop build #9001 · Läuft · 6 min · meist 12 min',
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Läuft · 11 min',
     history: 'Im Verlauf anzeigen',
@@ -370,7 +393,8 @@ for (const text of [
   },
   {
     locale: 'en-US',
-    tooltip: 'Usually 12 min',
+    tooltip: 'Running for 6 min · Usually 12 min\nShow in history',
+    usually: /Usually/,
     name: 'demo-dev/launch-kit-demo · Desktop build #9001 · Running · 6 min · usually 12 min',
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Running · 11 min',
     history: 'Show in history',
@@ -386,23 +410,19 @@ for (const text of [
   test.describe(text.locale, () => {
     test.use({ locale: text.locale });
 
-    test('a running row names its usual time in tooltip, name and details', async ({
+    test('a running favorite names its usual time in tooltip, name and details', async ({
       page,
     }) => {
-      await openPanel(page, [RUNNING, UNKNOWN, QUEUED, ...history]);
-      const button = live(page, 9001).locator('.live-run');
+      await openPanel(page, [RUNNING, UNKNOWN, QUEUED, ...history], {
+        pins: [BUILD, RELEASE, CHECKS],
+      });
+      const state = (id: number) => live(page, id).locator('.run-state');
+      const button = state(9001);
       await expect(button).toHaveAccessibleName(text.name);
-      await expect(button).toHaveAttribute('title', text.history);
-      await expect(button.locator('.live-elapsed')).toHaveAttribute(
-        'title',
-        text.tooltip,
-      );
-      const unknown = live(page, 9003).locator('.live-run');
-      await expect(unknown).toHaveAccessibleName(text.plain);
+      await expect(button).toHaveAttribute('title', text.tooltip);
+      await expect(state(9003)).toHaveAccessibleName(text.plain);
       for (const id of [9003, 9004])
-        await expect(
-          live(page, id).locator('.live-elapsed'),
-        ).not.toHaveAttribute('title');
+        await expect(state(id)).not.toHaveAttribute('title', text.usually);
 
       // The Verlauf adds one fact to an open run whose usual time is known.
       await button.click();

@@ -63,7 +63,7 @@
 
   const copy = () => runUrl && copyLink(runUrl, onNotice, text.copyFailed);
 
-  // One status icon and colour per tone everywhere, as in „Läuft gerade“.
+  // One status icon and colour per tone everywhere, as in the repository rows.
   const tone = $derived(runTone(run));
   const open = $derived(isActive(run));
   /** A stuck run explains itself in a tooltip on its status. */
@@ -179,7 +179,7 @@
             onblur={confirm.disarm}
             onkeydown={(event) => confirm.keydown(event, true)}
           >
-            <!-- The longer texts stand without the icon, as in „Läuft gerade“:
+            <!-- The longer texts stand without the icon, as on a row’s stop:
                  the actions stay in one row. -->
             {#if cancelling}{cancelText.pendingTitle}{:else if confirm.is(true)}{cancelText.armedLong}{:else}<Icon
                 name="stop"

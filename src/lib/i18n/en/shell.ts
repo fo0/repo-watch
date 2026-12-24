@@ -51,15 +51,12 @@ export const shell: typeof German = {
     repos: 'Repositories',
   },
   sections: {
-    runs: 'Running now',
     back: 'Back to overview',
     backTitle: 'Back · Esc',
     maximize: (title: string) => `Maximize ${title}`,
     maximizeTitle: (key: number) => `Maximize · Ctrl+${key}`,
     more: (n: number) => `+${n} more`,
     moreLabel: {
-      runs: (n: number) =>
-        n === 1 ? 'Show 1 more run' : `Show ${n} more runs`,
       favorites: (n: number) =>
         n === 1 ? 'Show 1 more favorite' : `Show ${n} more favorites`,
       repos: (n: number) =>
@@ -68,7 +65,6 @@ export const shell: typeof German = {
   },
   overview: {
     noMatches: 'No matches',
-    nothingRunning: 'Nothing running.',
     noFavorites: 'No favorites yet.',
     noRepos: 'No repositories found.',
     startWorkflow: 'Start workflow…',

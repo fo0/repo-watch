@@ -13,7 +13,7 @@
   import type { Panel } from './panel.svelte';
   import { repositoryActivity } from './repoActivity';
   import { runAccess } from './runAccess';
-  import { historyRuns, visibleRuns } from './runs';
+  import { historyRuns } from './runs';
   import { matchesTerms, searchTerms } from './search';
   import { pageTitle, type PanelView } from './view.svelte';
 
@@ -50,9 +50,6 @@
   const query = $derived(view.query);
   /** Whitespace alone filters nothing, so it is no search on any page. */
   const searching = $derived(query.trim() !== '');
-  const live = $derived(
-    data ? visibleRuns(data, accountId, query, 'active') : [],
-  );
   const runs = $derived(
     data ? historyRuns(data, accountId, query, view.filter) : [],
   );
@@ -73,7 +70,10 @@
       snapshot?.pins.filter(
         (pin) =>
           panel.repos.some((repo) => repo.id === pin.repoId) &&
-          matchesTerms(`${pin.label} ${repoName(pin.repoId)}`, terms),
+          matchesTerms(
+            `${pin.label} ${repoName(pin.repoId)} ${pin.ref}`,
+            terms,
+          ),
       ) ?? []
     );
   });
@@ -154,7 +154,6 @@
       {panel}
       {modals}
       {view}
-      {live}
       {pins}
       {groups}
       {repoName}
@@ -218,7 +217,7 @@
     ? `${view.page}|${view.filter}|${query.trim()}`
     : ''}
   count={view.page === 'overview'
-    ? live.length + pins.length + groups.length
+    ? pins.length + groups.length
     : view.page === 'runs'
       ? runs.length
       : view.page === 'favorites'

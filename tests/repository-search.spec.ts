@@ -1,6 +1,6 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
-import { chooseAccount, openPage } from './support/demo';
+import { chooseAccount, openPage, startableFavorite } from './support/demo';
 import { installTauriMock } from './support/tauriMock';
 
 // The last push is asserted as a date; a fixed zone keeps it stable.
@@ -30,6 +30,40 @@ test.describe('demo', () => {
     // A word that matches nothing empties the list.
     await search.fill('health website');
     await expect(page.locator('.repository-card')).toHaveCount(0);
+  });
+
+  test('a search finds a favorite by its branch, a repository by the branch of an open run', async ({
+    page,
+  }) => {
+    const kit = card(page, 'demo-dev/launch-kit-demo');
+    const pins = page.locator('.pin-row');
+    const search = page.locator('.search-field input');
+    // Checks #8402 is queued on develop; the favorite starts on main.
+    await expect(search).toHaveAttribute('placeholder', /Branch/);
+    await search.fill('develop');
+    await expect(page.locator('.repository-card')).toHaveCount(1);
+    await expect(pins).toHaveCount(0);
+    await kit.locator('.repository-toggle').click();
+    await expect(kit.locator('.repository-action strong')).toHaveText([
+      'Checks',
+    ]);
+    await openPage(page, 'repos');
+    await expect(kit.locator('.repository-action strong')).toHaveText([
+      'Checks',
+    ]);
+
+    await startableFavorite(page, 'v0.1.0');
+    for (const where of ['overview', 'favorites'] as const) {
+      await openPage(page, where);
+      for (const query of ['v0.1.0', '0.1 kit windows']) {
+        await search.fill(query);
+        await expect(pins).toHaveCount(1);
+        await expect(page.locator('.repository-card')).toHaveCount(0);
+      }
+      await search.fill('main');
+      await expect(pins).toHaveCount(0);
+      await search.fill('');
+    }
   });
 
   test('a search finds a repository outside the automatic ones; opening it loads its workflows for a favorite', async ({

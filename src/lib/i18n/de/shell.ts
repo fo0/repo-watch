@@ -45,14 +45,13 @@ export const shell = {
     demoUnavailable: 'Demo-Status nicht verfügbar.',
     stale: 'GitHub-Daten sind nicht aktuell. Klicke auf Aktualisieren.',
   },
-  /** Titles of the maximized pages; the runs section reads „Läuft gerade“. */
+  /** Titles of the pages. */
   pages: {
     runs: 'Verlauf',
     favorites: 'Favoriten',
     repos: 'Repositories',
   },
   sections: {
-    runs: 'Läuft gerade',
     back: 'Zurück zur Übersicht',
     backTitle: 'Zurück · Esc',
     maximize: (title: string) => `${title} maximieren`,
@@ -60,14 +59,12 @@ export const shell = {
     /** „+3 weitere“; the accessible name names what. */
     more: (n: number) => `+${n} weitere`,
     moreLabel: {
-      runs: (n: number) => `+${n} weitere Runs anzeigen`,
       favorites: (n: number) => `+${n} weitere Favoriten anzeigen`,
       repos: (n: number) => `+${n} weitere Repositories anzeigen`,
     },
   },
   overview: {
     noMatches: 'Keine Treffer',
-    nothingRunning: 'Gerade läuft nichts.',
     noFavorites: 'Noch keine Favoriten.',
     noRepos: 'Keine Repositories gefunden.',
     startWorkflow: 'Workflow starten …',

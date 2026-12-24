@@ -1,36 +1,25 @@
-<script module lang="ts">
-  import type { SectionPage } from './view.svelte';
-
-  /** Rows per section before „+N weitere“ leads to the maximized page. */
-  export const CAPS: Record<SectionPage, number> = {
-    runs: 3,
-    favorites: 4,
-    repos: 10,
-  };
-</script>
-
 <script lang="ts">
   import EmptyState, { type NextStep } from './EmptyState.svelte';
   import FavoriteTiles from './FavoriteTiles.svelte';
   import Icon from './Icon.svelte';
-  import LiveRuns from './LiveRuns.svelte';
   import RepositoryList from './RepositoryList.svelte';
   import RunMenu from './RunMenu.svelte';
   import SectionHeader, { SECTION_ICONS } from './SectionHeader.svelte';
+  import { CAPS, capped } from './caps';
   import { holdFocus, landing, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
   import { favoriteRun, type repositoryActivity } from './repoActivity';
   import type { RunAccess } from './runAccess';
-  import type { Pin, Run } from './types';
+  import { isActive } from './runs';
+  import type { Pin } from './types';
   import type { PanelView } from './view.svelte';
 
   let {
     panel,
     modals,
     view,
-    live,
     pins,
     groups,
     repoName,
@@ -44,8 +33,6 @@
     panel: Panel;
     modals: Modals;
     view: PanelView;
-    /** Open runs matching the search. */
-    live: Run[];
     /** Favorites matching the search. */
     pins: Pin[];
     groups: ReturnType<typeof repositoryActivity>;
@@ -59,63 +46,65 @@
     onClearQuery: () => void;
   } = $props();
 
-  const capped = <T,>(items: T[], page: SectionPage) =>
-    searching ? items : items.slice(0, CAPS[page]);
-  const shownLive = $derived(capped(live, 'runs'));
-  const shownPins = $derived(capped(pins, 'favorites'));
-  const shownGroups = $derived(capped(groups, 'repos'));
-  /** A search lists only the sections with a match. */
-  const showsRuns = $derived(!searching || live.length > 0);
-  const showsFavorites = $derived(!searching || pins.length > 0);
-  const showsRepos = $derived(!searching || groups.length > 0);
   const pinRun = (pin: Pin) =>
     panel.snapshot ? favoriteRun(panel.snapshot, pin) : null;
+  const shownPins = $derived(
+    searching
+      ? pins
+      : capped(pins, CAPS.favorites, (pin) => !!pinRun(pin)?.active),
+  );
+  const shownGroups = $derived(
+    searching
+      ? groups
+      : capped(groups, CAPS.repos, ({ runs }) => runs.some(isActive)),
+  );
+  /** A search lists only the sections with a match. */
+  const showsFavorites = $derived(!searching || pins.length > 0);
+  const showsRepos = $derived(!searching || groups.length > 0);
 
-  // A refresh may move the focused row, take it or its stop button away, or
-  // several rows at once, and during a search the whole section: focus stays
-  // with the run, else goes to the nearest row left, else to the search field,
-  // instead of dropping to the page. A repository row that stays or leaves is
-  // up to its list.
+  // A refresh may take a favorite beyond the cap away with its run, „+N
+  // weitere“ with the last hidden row, and during a search a whole section:
+  // focus goes to the nearest favorite, the section's maximize button or the
+  // search field instead of dropping to the page. A repository row that leaves
+  // is up to its list, a favorite that is removed to who removes it.
   let restoreFocus = () => {};
   $effect.pre(() => {
-    void [shownLive, showsRuns, showsFavorites, showsRepos];
+    void [shownPins, showsFavorites, showsRepos];
     restoreFocus = holdFocus((active) => {
-      // Also from a run's open menu, which lies outside the sections. A
-      // favorite names its run too, but its row stays when that ends.
-      const row = active.closest('.pin-rows')
-        ? undefined
-        : nearestRow(active, 'data-run', '.live-run');
-      if (row) return row;
       const section = active.closest('.overview-section');
       if (!section) return undefined;
-      // „+N weitere“ opens the same page as its section's maximize button.
       const maximize = active.matches('.more-button')
         ? section.querySelector<HTMLElement>('[data-maximize]')
         : null;
-      return () =>
-        [active, maximize].find((target) => target?.isConnected) ??
-        (section.isConnected ? null : landing());
+      const pinId = active.closest('.pin-row')?.getAttribute('data-pin-id');
+      const nearest = nearestRow(active, 'data-pin-id', '.pin-open');
+      return () => {
+        const kept = [active, maximize].find((target) => target?.isConnected);
+        if (kept) return kept;
+        if (!section.isConnected) return landing();
+        return pins.some(({ id }) => id === pinId) ? nearest?.() : null;
+      };
     });
   });
   $effect(() => {
-    void [shownLive, showsRuns, showsFavorites, showsRepos];
+    void [shownPins, showsFavorites, showsRepos];
     restoreFocus();
   });
 </script>
 
-{#snippet more(page: SectionPage, hidden: number)}
+{#snippet more(page: keyof typeof CAPS, hidden: number)}
   {#if hidden > 0}<button
       class="text-button more-button"
       data-focus-key={`more:${page}`}
       aria-label={m().shell.sections.moreLabel[page](hidden)}
-      onclick={() => void view.showMore(page)}
+      onclick={() => void view.open(page)}
     >
       {m().shell.sections.more(hidden)}<Icon name="maximize" size={12} />
     </button>{/if}
 {/snippet}
 
 {#if setup}<EmptyState icon="tray" iconSize={25} {...setup} />
-{:else if searching && !live.length && !pins.length && !groups.length}
+{:else if searching && !pins.length && !groups.length}
   <EmptyState
     icon="search"
     iconSize={25}
@@ -128,30 +117,6 @@
     }}
   />
 {:else}
-  {#if showsRuns}<section
-      class="overview-section"
-      aria-labelledby="section-runs"
-    >
-      <SectionHeader
-        page="runs"
-        id="section-runs"
-        title={m().shell.sections.runs}
-        count={live.length}
-        icon={SECTION_ICONS.runs}
-        live={live.length > 0}
-        onMaximize={() => void view.open('runs')}
-      />
-      {#if live.length}<LiveRuns
-          runs={shownLive}
-          demo={panel.demo}
-          {repoName}
-          {access}
-        />{:else}<p class="section-empty">
-          {m().shell.overview.nothingRunning}
-        </p>{/if}
-      {@render more('runs', live.length - shownLive.length)}
-    </section>{/if}
-
   {#if showsFavorites}<section
       class="overview-section"
       aria-labelledby="section-favorites"

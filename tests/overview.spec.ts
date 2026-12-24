@@ -1,3 +1,4 @@
+import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
 import { openNative, repoRow } from './support/nativeRepos';
 import {
@@ -6,17 +7,26 @@ import {
   accountMenuButton,
   backButton,
   expectPage,
+  historyButton,
   maximizeButton,
   openPage,
   scenario,
+  templateCard,
 } from './support/demo';
 
 type SectionName = keyof typeof SECTION_TITLES;
-const SECTIONS = ['runs', 'favorites', 'repos'] as const;
+type PageName = keyof typeof PAGE_TITLES;
+const SECTIONS = ['favorites', 'repos'] as const;
+/** What the header of each page counts in the demo. */
+const COUNTS = {
+  runs: '5 Runs',
+  favorites: '1 Favorit',
+  repos: '12 Repositories',
+} as const;
 
 const section = (page: Page, name: SectionName) =>
   page.getByRole('region', { name: SECTION_TITLES[name], exact: true });
-const pageTitle = (page: Page, name: SectionName) =>
+const pageTitle = (page: Page, name: PageName) =>
   page.getByRole('heading', { level: 2, name: PAGE_TITLES[name], exact: true });
 const more = (page: Page) => page.getByRole('button', { name: /weitere/ });
 const menuOf = (page: Page, name: string) =>
@@ -25,7 +35,7 @@ const menuOf = (page: Page, name: string) =>
 test.describe('demo overview', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/');
-    await expect(maximizeButton(page, 'runs')).toBeVisible();
+    await expect(maximizeButton(page, 'favorites')).toBeVisible();
   });
 
   test('the brand leads home: back to the overview, without a search', async ({
@@ -53,41 +63,28 @@ test.describe('demo overview', () => {
     await expect(search).toHaveValue('');
   });
 
-  test('shows what runs, the favorites and the repositories, in that order', async ({
+  test('shows the favorites and the repositories, in that order', async ({
     page,
   }) => {
     await expect(page.getByRole('main')).toHaveCount(1);
     await expect(page.locator('.overview-section h2')).toHaveText([
-      SECTION_TITLES.runs,
       SECTION_TITLES.favorites,
       SECTION_TITLES.repos,
     ]);
     // Each section is a region named by its heading, with a spoken count.
-    await expect(section(page, 'runs')).toContainText('3 Runs');
     await expect(section(page, 'favorites')).toContainText('1 Favorit');
     await expect(section(page, 'repos')).toContainText('12 Repositories');
-    const live = section(page, 'runs').getByRole('listitem');
-    await expect(live).toHaveCount(3);
-    // The repository leads in bold, the workflow and its number follow.
-    await expect(live.first().locator('strong')).toHaveText('launch-kit-demo');
-    await expect(live.first().locator('.live-workflow')).toHaveText(
-      '· Checks#8402',
-    );
-    await expect(live.first().locator('.live-workflow')).toHaveAttribute(
-      'title',
-      'Checks #8402',
-    );
-    await expect(live.first()).toContainText('develop');
     // The demo polls every second: the rows are no live region.
-    await expect(section(page, 'runs').locator('[aria-live]')).toHaveCount(0);
-    await expect(section(page, 'runs').getByRole('status')).toHaveCount(0);
+    for (const name of SECTIONS) {
+      await expect(section(page, name).locator('[aria-live]')).toHaveCount(0);
+      await expect(section(page, name).getByRole('status')).toHaveCount(0);
+    }
     // Only the repositories exceed their cap at the demo's sizes.
     await expect(more(page)).toHaveCount(1);
     await expect(
       section(page, 'repos').getByRole('button', { name: /weitere/ }),
     ).toHaveText('+2 weitere');
     for (const [name, key] of [
-      ['runs', 2],
       ['favorites', 3],
       ['repos', 1],
     ] as const) {
@@ -112,7 +109,7 @@ test.describe('demo overview', () => {
       await expect(
         page.getByRole('region', { name: PAGE_TITLES[name], exact: true }),
       ).toBeVisible();
-      await expect(section(page, 'runs')).toHaveCount(0);
+      await expect(page.locator('.overview-section')).toHaveCount(0);
       // One toggle: the back arrow takes the maximize button's place and
       // size; no second back button on the left.
       const back = backButton(page, name);
@@ -126,11 +123,7 @@ test.describe('demo overview', () => {
       // The page header reads like the section header, count included.
       await expect(
         page.locator('.page-header .section-count .sr-only'),
-      ).toHaveText(
-        { runs: '5 Runs', favorites: '1 Favorit', repos: '12 Repositories' }[
-          name
-        ],
-      );
+      ).toHaveText(COUNTS[name]);
       await back.click();
       await expectPage(page, 'overview');
       await expect(maximizeButton(page, name)).toBeFocused();
@@ -143,7 +136,7 @@ test.describe('demo overview', () => {
     });
   }
 
-  test('Ctrl+1/2/3 open a page and the same key goes back to its section', async ({
+  test('Ctrl+1/2/3 open a page and the same key goes back to its button', async ({
     page,
   }) => {
     for (const [name, key] of [
@@ -154,10 +147,15 @@ test.describe('demo overview', () => {
       await page.keyboard.press(key);
       await expectPage(page, name);
       await expect(pageTitle(page, name)).toBeFocused();
+      await expect(
+        page.locator('.page-header .section-count .sr-only'),
+      ).toHaveText(COUNTS[name]);
       await page.keyboard.press(key);
       await expectPage(page, 'overview');
-      // Opened with nothing focused: focus goes to the section's button.
-      await expect(maximizeButton(page, name)).toBeFocused();
+      // Opened with nothing focused: focus goes to the button that opens it.
+      await expect(
+        name === 'runs' ? historyButton(page) : maximizeButton(page, name),
+      ).toBeFocused();
       await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     }
   });
@@ -219,26 +217,26 @@ test.describe('demo overview', () => {
     await expect(maximizeButton(page, 'repos')).toBeFocused();
   });
 
-  test('a running row opens the Verlauf with that run expanded, and back returns to the row', async ({
+  test('a run opens in the unsearched, unfiltered Verlauf; back returns to its row', async ({
     page,
   }) => {
-    const row = section(page, 'runs').getByRole('button', {
-      name: /^example-org\/runner-tools-demo · Runner health #8403 · /,
-    });
-    await expect(row).toHaveAccessibleDescription('Im Verlauf anzeigen');
-    await page.getByLabel('Übersicht durchsuchen').fill('runner');
-    await row.click();
+    await openPage(page, 'runs');
+    await page.getByRole('button', { name: /^Fehlgeschlagen/ }).click();
+    await openPage(page, 'overview');
+    const state = templateCard(page, 'Windows build').locator('.run-state');
+    await page.getByLabel('Übersicht durchsuchen').fill('windows');
+    await state.click();
     await expectPage(page, 'runs');
     // Unfiltered and unsearched, like „Im Verlauf anzeigen“ in a notice.
     await expect(page.getByLabel('Verlauf durchsuchen')).toHaveValue('');
     await expect(
       page.getByRole('button', { name: 'Alle', exact: true }),
     ).toHaveAttribute('aria-pressed', 'true');
-    const run = page.locator('article.run').filter({ hasText: '#8403' });
+    const run = page.locator('article.run').filter({ hasText: '#8401' });
     await expect(run.getByRole('button', { expanded: true })).toBeFocused();
     await expect(page.locator('article.run .run-details')).toHaveCount(1);
     await backButton(page, 'runs').click();
-    await expect(row).toBeFocused();
+    await expect(state).toBeFocused();
   });
 
   test('the search shows only sections with a match and names a miss once', async ({
@@ -273,7 +271,7 @@ test.describe('demo overview', () => {
     ).toBeVisible();
     // Without a search every section is back.
     await search.fill('');
-    await expect(sections).toHaveCount(3);
+    await expect(sections).toHaveCount(2);
     await search.fill('unmatched-query');
     // The query stays with the panel when a page opens.
     await page.keyboard.press('Control+3');
@@ -314,7 +312,7 @@ test.describe('demo overview', () => {
       page,
     }) => {
       await page.setViewportSize({ width, height: 560 });
-      for (const name of ['overview', ...SECTIONS] as const) {
+      for (const name of ['overview', 'runs', ...SECTIONS] as const) {
         await openPage(page, name);
         // The search field spans the body, whether or not it scrolls.
         const field = (await page.locator('.search-field').boundingBox())!;
@@ -324,9 +322,7 @@ test.describe('demo overview', () => {
     });
   }
 
-  test('section titles start at the same place, with the live dot too', async ({
-    page,
-  }) => {
+  test('section titles start at the same place', async ({ page }) => {
     const starts = await page
       .locator('.section-header h2')
       .evaluateAll((titles) =>
@@ -340,7 +336,7 @@ test.describe('demo overview', () => {
           return text.getBoundingClientRect().left;
         }),
       );
-    expect(starts).toHaveLength(3);
+    expect(starts).toHaveLength(2);
     expect(Math.min(...starts)).toBeGreaterThan(0);
     expect(new Set(starts).size).toBe(1);
   });
@@ -360,46 +356,55 @@ test.describe('demo overview', () => {
 
 // A labelled native IPC mock: a refresh (F5) reports the only match's end.
 test.describe('a section that vanishes during a search', () => {
-  test('hands its focus to the search field', async ({ page }) => {
+  const kit = (page: Page) =>
+    repoRow(page, 'demo-dev/launch-kit-demo').locator('.repository-toggle');
+  /** Only the branch of its queued run matches the repository. */
+  const search = async (page: Page, favoriteRef = 'main') => {
     const mock = await openNative(page);
-    const search = page.getByLabel('Übersicht durchsuchen');
-    await search.fill('desktop');
-    await expect(section(page, 'runs').locator('.live-run')).toHaveCount(1);
-    await search.press('Enter');
-    await expect(page.locator('.live-run')).toBeFocused();
-    await mock.configure({ completed: 8401 });
+    await mock.configure({
+      patch: { pins: [{ ...fixture.pins[0]!, ref: favoriteRef }] },
+    });
     await page.keyboard.press('F5');
-    await expect(section(page, 'runs')).toHaveCount(0);
-    await expect(section(page, 'repos')).toBeVisible();
-    await expect(search).toBeFocused();
-    await expect(search).toHaveValue('desktop');
+    await expect(templateCard(page, 'Windows build')).toContainText(
+      favoriteRef,
+    );
+    await page.getByLabel('Übersicht durchsuchen').fill('develop');
+    await expect(kit(page)).toBeVisible();
+    return mock;
+  };
+
+  test('hands its focus to the search field', async ({ page }) => {
+    const mock = await search(page, 'develop');
+    await kit(page).focus();
+    await mock.configure({ completed: 8402 });
+    await page.keyboard.press('F5');
+    await expect(section(page, 'repos')).toHaveCount(0);
+    await expect(section(page, 'favorites')).toBeVisible();
+    await expect(page.getByLabel('Übersicht durchsuchen')).toBeFocused();
+    await expect(page.getByLabel('Übersicht durchsuchen')).toHaveValue(
+      'develop',
+    );
   });
 
   test('hands it over for the last match of all, too', async ({ page }) => {
-    const mock = await openNative(page);
-    const search = page.getByLabel('Übersicht durchsuchen');
-    // Only the queued run's branch matches.
-    await search.fill('develop');
+    const mock = await search(page);
     await expect(page.locator('.overview-section')).toHaveCount(1);
-    await maximizeButton(page, 'runs').focus();
+    await maximizeButton(page, 'repos').focus();
     await mock.configure({ completed: 8402 });
     await page.keyboard.press('F5');
     await expect(
       page.getByRole('heading', { name: 'Keine Treffer', exact: true }),
     ).toBeVisible();
-    await expect(search).toBeFocused();
+    await expect(page.getByLabel('Übersicht durchsuchen')).toBeFocused();
   });
 
   test('leaves focus in another section alone', async ({ page }) => {
-    const mock = await openNative(page);
-    await page.getByLabel('Übersicht durchsuchen').fill('desktop');
-    const toggle = repoRow(page, 'demo-dev/launch-kit-demo').locator(
-      '.repository-toggle',
-    );
-    await toggle.focus();
-    await mock.configure({ completed: 8401 });
+    const mock = await search(page, 'develop');
+    const name = templateCard(page, 'Windows build').locator('.pin-open');
+    await name.focus();
+    await mock.configure({ completed: 8402 });
     await page.keyboard.press('F5');
-    await expect(section(page, 'runs')).toHaveCount(0);
-    await expect(toggle).toBeFocused();
+    await expect(section(page, 'repos')).toHaveCount(0);
+    await expect(name).toBeFocused();
   });
 });

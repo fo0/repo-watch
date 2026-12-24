@@ -76,27 +76,6 @@ describe('PanelView', () => {
     expect(view.filter).toBe('failed');
   });
 
-  it('„+N weitere“ under the runs keeps a filter that lists open runs', async () => {
-    const { view } = setup();
-    for (const [before, after] of [
-      ['all', 'all'],
-      ['active', 'active'],
-      ['failed', 'active'],
-      ['recent', 'active'],
-    ] as const) {
-      view.filter = before;
-      await view.showMore('runs');
-      expect(view.page).toBe('runs');
-      expect(view.filter).toBe(after);
-      view.back();
-    }
-    // Other sections leave the Verlauf filter alone.
-    view.filter = 'failed';
-    await view.showMore('favorites');
-    expect(view.page).toBe('favorites');
-    expect(view.filter).toBe('failed');
-  });
-
   it('the Verlauf button toggles the page and lists the open runs it counts', async () => {
     const { view } = setup();
     const opener = {} as HTMLElement;

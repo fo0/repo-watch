@@ -29,11 +29,9 @@ async function openApp(page: Page) {
     .click();
   await dialog(page).getByRole('tab', { name: 'App' }).click();
 }
-/** Its open run in „Läuft gerade“. */
-const liveRun = (page: Page) =>
-  page.getByRole('button', {
-    name: /^example-org\/runner-tools-demo · Runner health #8403 · /,
-  });
+/** Its open run, as its row on the overview names it. */
+const openRun = (page: Page) =>
+  repoRow(page, FILTERED).getByText('Runner health', { exact: true });
 const runsOf = (page: Page, repoId: string) =>
   page.locator(`[data-run^="${repoId}:"]`);
 
@@ -89,7 +87,7 @@ test('„Speichern“ leaves an owner out of the lists, also after a reload; the
   page,
 }) => {
   await page.goto('/');
-  await expect(liveRun(page)).toBeVisible();
+  await expect(openRun(page)).toBeVisible();
   await openPage(page, 'repos');
   await expect(repoRow(page, FILTERED)).toBeVisible();
   await expect(repoRow(page, NEXT)).toHaveCount(0);
@@ -105,7 +103,8 @@ test('„Speichern“ leaves an owner out of the lists, also after a reload; the
 
   await page.reload();
   await openPage(page, 'overview');
-  await expect(liveRun(page)).toHaveCount(0);
+  await expect(repoRow(page, 'demo-dev/launch-kit-demo')).toBeVisible();
+  await expect(repoRow(page, FILTERED)).toHaveCount(0);
   await openPage(page, 'runs');
   await expect(runsOf(page, 'demo-personal-kit')).not.toHaveCount(0);
   await expect(runsOf(page, 'demo-team-tools')).toHaveCount(0);

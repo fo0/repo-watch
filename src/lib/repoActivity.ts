@@ -17,7 +17,8 @@ import type { Pin, Repo, Run, Snapshot, Workflow } from './types';
 /**
  * The repository browser includes selected repos even before their first
  * run, most recently active first (`lastActivity`), recomputed with every
- * snapshot. A search also reaches the account's other repositories by
+ * snapshot. A search matches a workflow also by the branch of its open runs.
+ * It also reaches the account's other repositories by
  * `owner/name`, after every selected match and newest push first: they carry
  * no workflows or runs until opened (`loaded: false`). A hidden repository
  * shows only in a search (ADR-0008), marked `hidden`; so does one whose
@@ -50,8 +51,15 @@ export function repositoryActivity(
       const all = snapshot.workflows.filter(
         (workflow) => workflow.repoId === repo.id,
       );
+      const branches = (workflow: Workflow) =>
+        runs
+          .filter((run) => run.workflowId === workflow.id && isActive(run))
+          .map((run) => run.branch);
       const workflows = all.filter((workflow) =>
-        matchesTerms(`${fullRepo(repo)} ${workflow.name}`, terms),
+        matchesTerms(
+          [fullRepo(repo), workflow.name, ...branches(workflow)].join(' '),
+          terms,
+        ),
       );
       return {
         repo,

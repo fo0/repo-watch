@@ -1,5 +1,5 @@
 /*
- * Verlauf, the maximized „Läuft gerade“ section: filter chips, the „Jetzt“
+ * Verlauf: filter chips, the „Jetzt“
  * and „Abgeschlossen“ cards and their run rows. Tone colours, status tiles,
  * status dots and branch chips are shared (19-tiles-strip.css), the group
  * heads are the overview's section headers (18-overview.css). Tokens only.

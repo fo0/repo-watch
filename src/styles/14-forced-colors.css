@@ -64,15 +64,7 @@
     color: GrayText;
   }
 
-  /* The live dot of „Läuft gerade“ is a background fill (the header outranks
-     the later fill in 18-overview.css). */
-  .section-header .live-dot {
-    forced-color-adjust: none;
-    background: Highlight;
-    box-shadow: none;
-  }
-
-  /* So is a run's progress: a thin grey track and a Highlight fill of twice
+  /* A run's progress is a fill: a thin grey track and a Highlight fill of twice
      its height, as both may be equally bright (the element outranks the later
      fills in 22-run-parts.css). */
   span.run-progress {

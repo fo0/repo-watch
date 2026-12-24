@@ -28,9 +28,12 @@ export const menuButton = (page: Page, name: string) =>
  * Native panel (labelled IPC mock) on the demo fixture with demo-dev active;
  * its runs carry GitHub links. `more` adds that many synthetic, run-less
  * repositories of demo-dev, `demo-dev/bulk-00-demo` on; `history` that many
- * older completed runs.
+ * older completed runs; `pins` are the favorites.
  */
-export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
+export async function openNative(
+  page: Page,
+  { more = 0, history = 0, pins = fixture.pins as object[] } = {},
+) {
   await page.addInitScript(() =>
     localStorage.setItem(
       'repowatch.activeAccount.v1',
@@ -38,7 +41,11 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
     ),
   );
   const mock = await installTauriMock<
-    { fixture: typeof fixture; more: number; history: number },
+    {
+      fixture: Omit<typeof fixture, 'pins'> & { pins: object[] };
+      more: number;
+      history: number;
+    },
     ReposMock
   >(
     page,
@@ -88,7 +95,7 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
       };
     },
     {
-      arg: { fixture, more, history },
+      arg: { fixture: { ...fixture, pins }, more, history },
       state: { pushed: '', completed: 0, gone: '', patch: {} },
     },
   );

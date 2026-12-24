@@ -27,10 +27,12 @@
 </script>
 
 <!-- The badge hangs in the corner without a place in the layout: a run that
-     starts or ends moves nothing in the bar. -->
+     starts or ends moves nothing in the bar. Where the Verlauf was opened from
+     may be gone when it closes: focus then lands here (`data-maximize`). -->
 <button
   type="button"
   class="icon-button history-button"
+  data-maximize="runs"
   data-tone={tone}
   aria-label={count ? `${name}, ${m().shell.appBar.activeRuns(count)}` : name}
   aria-pressed={open}

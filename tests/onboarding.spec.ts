@@ -1,4 +1,4 @@
-import { expect, test, type Page } from './support/test';
+import { expect, test, type Locator, type Page } from './support/test';
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { connectToken as connectWith } from './support/connect';
 import { SECTION_TITLES, expectPage } from './support/demo';
@@ -97,6 +97,21 @@ test('the first-launch action opens the connect dialog directly and a first conn
   await expect(
     page.getByRole('status', { name: 'Aktives Konto', exact: true }),
   ).toContainText('fixture-new · Token');
+  // Without a favorite one short line, the repositories right below it.
+  const [favorites, repos] = [
+    SECTION_TITLES.favorites,
+    SECTION_TITLES.repos,
+  ].map((name) => page.getByRole('region', { name, exact: true })) as [
+    Locator,
+    Locator,
+  ];
+  const hint = favorites.getByText('Noch keine Favoriten.', { exact: true });
+  await expect(hint).toBeVisible();
+  const line = (await hint.boundingBox())!;
+  expect(line.height).toBeLessThan(40);
+  const gap = (await repos.boundingBox())!.y - (line.y + line.height);
+  expect(gap).toBeGreaterThanOrEqual(0);
+  expect(gap).toBeLessThan(24);
   // The service picked the repositories; nothing is left to choose.
   for (const name of ['alpha', 'beta'])
     await expect(

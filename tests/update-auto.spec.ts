@@ -133,7 +133,7 @@ test('an accepted cancel whose run stays open does not hold it back', async ({
   await page.clock.install();
   await start(page, { shown: true, connected: true });
   await expect(page.getByText(`Update ${VERSION} verfügbar`)).toBeVisible();
-  const stop = page.locator('.live-row [data-cancel-run="8401"]');
+  const stop = page.locator('.pin-row [data-cancel-run="8401"]');
   await stop.click();
   // The confirming click counts from 500 ms on.
   await page.clock.runFor(500);

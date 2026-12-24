@@ -319,5 +319,6 @@ test('a re-run reads from its own start, not from the first attempt days ago', a
   ).toContainText('08:56');
   // The overview counts from the same start.
   await page.keyboard.press('Control+2');
-  await expect(page.locator('.live-elapsed')).toHaveText('4 min');
+  await expect(page.locator('.pin-row .run-state')).toHaveText('4 min');
+  await expect(page.locator('.repository-open').first()).toHaveText(/4 min$/);
 });

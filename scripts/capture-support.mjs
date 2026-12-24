@@ -93,7 +93,8 @@ export function assertLocalOnly(requests) {
 
 /**
  * Shows a panel page the way a user gets there: back to the overview (a
- * section page's back arrow), then a section's maximize button.
+ * section page's back arrow), then a section's maximize button or the app
+ * bar's Verlauf button.
  * @param {Page} page
  * @param {PanelPage} name
  */
@@ -107,11 +108,16 @@ export async function openPage(page, name) {
       .getByRole('button', { name: 'Zurück zur Übersicht', exact: true })
       .click();
   const maximize = {
-    runs: 'Läuft gerade maximieren',
     favorites: 'Favoriten maximieren',
     repos: 'Repositories maximieren',
   };
-  if (name !== 'overview')
+  // The Verlauf button's name goes on with the number of open runs.
+  if (name === 'runs')
+    await page
+      .locator('.app-bar')
+      .getByRole('button', { name: /^Verlauf(,|$)/ })
+      .click();
+  else if (name !== 'overview')
     await page
       .getByRole('button', { name: maximize[name], exact: true })
       .click();

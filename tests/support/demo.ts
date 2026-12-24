@@ -1,13 +1,11 @@
 import { expect, type Page } from '@playwright/test';
 import fixture from '../../fixtures/demo.json' with { type: 'json' };
 
-/** The overview or one of its sections maximized. */
+/** The overview, the Verlauf or a maximized section. */
 export type PanelPage = 'overview' | 'runs' | 'favorites' | 'repos';
-type Section = keyof typeof SECTION_TITLES;
 
 /** Section titles on the overview; their maximize buttons are named after them. */
 export const SECTION_TITLES = {
-  runs: 'Läuft gerade',
   favorites: 'Favoriten',
   repos: 'Repositories',
 } as const;
@@ -19,7 +17,7 @@ export const PAGE_TITLES = {
 } as const;
 
 /** The maximize button in a section header of the overview. */
-export function maximizeButton(page: Page, name: Section) {
+export function maximizeButton(page: Page, name: keyof typeof SECTION_TITLES) {
   return page.getByRole('button', {
     name: `${SECTION_TITLES[name]} maximieren`,
     exact: true,
@@ -34,10 +32,10 @@ export function historyButton(page: Page) {
 }
 
 /**
- * The back arrow of a maximized page, in the header where the overview
- * section has its maximize button. Only the page named `name` has one.
+ * The back arrow of a page, in the header where a section of the overview has
+ * its maximize button. Only the page named `name` has one.
  */
-export function backButton(page: Page, name: Section) {
+export function backButton(page: Page, name: keyof typeof PAGE_TITLES) {
   return page
     .locator(`.tray[data-page="${name}"] .page-header`)
     .getByRole('button', { name: 'Zurück zur Übersicht', exact: true });
@@ -53,7 +51,7 @@ export async function openPage(page: Page, name: PanelPage) {
   const current = await tray.getAttribute('data-page');
   if (current === name) return;
   if (current !== 'overview')
-    await backButton(page, current as Section).click();
+    await backButton(page, current as keyof typeof PAGE_TITLES).click();
   if (name === 'runs') await historyButton(page).click();
   else if (name !== 'overview') await maximizeButton(page, name).click();
   await expect(tray).toHaveAttribute('data-page', name);

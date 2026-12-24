@@ -3,6 +3,7 @@ import { connectToken } from './support/connect';
 import {
   PAGE_TITLES,
   accountMenuButton,
+  historyButton,
   maximizeButton,
   openConnection,
   openPage,
@@ -70,15 +71,12 @@ test('Ctrl+1/2/3 maximize a section; its own key returns to the overview', async
   await page.keyboard.press('Control+1');
   await expect(pageTitle(page)).toHaveCount(0);
   await expect(maximizeButton(page, 'repos')).toBeFocused();
-  for (const [name, key] of [
-    ['repos', 'Control+1'],
-    ['runs', 'Control+2'],
-    ['favorites', 'Control+3'],
+  for (const [button, key] of [
+    [maximizeButton(page, 'repos'), 'Control+1'],
+    [historyButton(page), 'Control+2'],
+    [maximizeButton(page, 'favorites'), 'Control+3'],
   ] as const)
-    await expect(maximizeButton(page, name)).toHaveAttribute(
-      'aria-keyshortcuts',
-      key,
-    );
+    await expect(button).toHaveAttribute('aria-keyshortcuts', key);
 });
 
 test('/ focuses the search; typing keeps plain keys, Escape clears then leaves', async ({
@@ -250,10 +248,10 @@ test('ArrowDown in the search moves focus to the first result', async ({
   page,
 }) => {
   const search = page.getByLabel('Übersicht durchsuchen');
-  // On the overview the first result is the first run under „Läuft gerade“.
+  // On the overview the first result is the first favorite.
   await search.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.live-run').first()).toBeFocused();
+  await expect(page.locator('.pin-open').first()).toBeFocused();
   // A search narrows it down to the one matching repository.
   await search.fill('sandbox');
   await expect(page.locator('.repository-card')).toHaveCount(1);
@@ -306,7 +304,7 @@ test('ArrowDown and ArrowUp move between the results in page order', async ({
 }) => {
   const search = page.getByLabel('Übersicht durchsuchen');
   const results = page.locator(
-    '.content :is(.live-run, .pin-open, .repository-toggle, .run-button)',
+    '.content :is(.pin-open, .repository-toggle, .run-button)',
   );
   await expect(results.nth(1)).toBeVisible();
   await search.focus();
@@ -319,11 +317,10 @@ test('ArrowDown and ArrowUp move between the results in page order', async ({
   // ArrowUp on the first result returns to the search field.
   await page.keyboard.press('ArrowUp');
   await expect(search).toBeFocused();
-  // The step crosses sections: the last live run leads to the first favorite.
-  const lastLive = page.locator('.live-run').last();
-  await lastLive.focus();
+  // The step crosses sections: the last favorite leads to the first repository.
+  await page.locator('.pin-open').last().focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('.pin-open').first()).toBeFocused();
+  await expect(page.locator('.repository-toggle').first()).toBeFocused();
   // On the last result the key keeps its default and focus stays.
   const last = results.last();
   await last.focus();

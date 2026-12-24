@@ -1,9 +1,9 @@
 /**
- * The main button of each listed result: a live run, a favorite, a
- * repository row or a Verlauf run, in the order the page shows them.
+ * The main button of each listed result: a favorite, a repository row or a
+ * Verlauf run, in the order the page shows them.
  */
 export const RESULT =
-  '.content :is(.live-run, .pin-open, .repository-toggle, .run-button)';
+  '.content :is(.pin-open, .repository-toggle, .run-button)';
 
 /**
  * Where ArrowDown or ArrowUp on the result at `index` (of `count`) moves

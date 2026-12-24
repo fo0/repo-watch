@@ -4,14 +4,14 @@ import { m } from './i18n/index.svelte';
 import type { Notices } from './notices.svelte';
 import type { ActivityFilter } from './runs';
 
-/** A section of the overview, which can be maximized to fill the panel body. */
+/** The Verlauf, or a section of the overview maximized to fill the panel body. */
 export type SectionPage = 'runs' | 'favorites' | 'repos';
-/** The overview or a maximized section. */
+/** The overview or a page. */
 export type Page = 'overview' | SectionPage;
 /** Every page with its own header and way back. */
 export type SubPage = Exclude<Page, 'overview'>;
 
-/** A page's title in the language in effect; the runs section reads „Läuft gerade“. */
+/** A page's title in the language in effect. */
 export const pageTitle = (page: SubPage) => m().shell.pages[page];
 
 /** The panel state „Im Verlauf anzeigen“ changes: expanded run and notices. */
@@ -33,7 +33,7 @@ function focused() {
  */
 const focusKey = (opener: HTMLElement | null) =>
   opener?.closest<HTMLElement>('[data-focus-key]')?.dataset.focusKey ?? null;
-/** The opener, else its rebuilt twin, else the section's maximize button. */
+/** The opener, else its rebuilt twin, else the button that opens the page. */
 function focusBack(
   opener: HTMLElement | null,
   key: string | null,
@@ -82,20 +82,6 @@ export class PanelView {
     if (!hasDom()) return;
     await tick();
     landing()?.focus();
-  };
-
-  /**
-   * „+N weitere“ under a capped section: its full page. Under „Läuft gerade“
-   * a Verlauf filter that hides open runs („Fehlgeschlagen“, „Abgeschlossen“)
-   * gives way to „Aktiv“, so the promised runs are listed.
-   */
-  showMore = (page: SectionPage) => {
-    if (
-      page === 'runs' &&
-      (this.filter === 'failed' || this.filter === 'recent')
-    )
-      this.filter = 'active';
-    return this.open(page);
   };
 
   /** Ctrl+1/2/3: opens the page, or returns to the overview when it is open. */

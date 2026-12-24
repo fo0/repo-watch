@@ -153,7 +153,7 @@ try {
       'overview',
     );
     await expect(
-      page.getByRole('heading', { name: 'Running now', level: 2 }),
+      page.getByRole('heading', { name: 'Favorites', level: 2 }),
     ).toBeVisible();
     await expect(
       page.locator('.app-footer').getByText(/^As of /),

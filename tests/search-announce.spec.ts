@@ -44,17 +44,15 @@ test('a settled search announces its result count politely, once', async ({
   await expect(region(page)).toHaveText('');
 });
 
-test('the overview announces the matches of all three sections', async ({
+test('the overview announces the matches of both sections', async ({
   page,
 }) => {
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 2000);
   await search(page).fill('launch-kit');
   await page.clock.runFor(800);
-  // Live runs, favorites and repositories: a search shows every match.
-  const rows = await page
-    .locator('.live-row, .pin-row, .repository-card')
-    .count();
-  expect(rows).toBeGreaterThan(1);
-  await expect(region(page)).toHaveText(`${rows} Treffer`);
+  // Favorites and repositories; the open runs they show count no more.
+  await expect(page.locator('.pin-row')).toHaveCount(1);
+  await expect(page.locator('.repository-card')).toHaveCount(1);
+  await expect(region(page)).toHaveText('2 Treffer');
 });

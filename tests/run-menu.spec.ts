@@ -1,3 +1,4 @@
+import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
 import { openConnection, openDemoActivity, openPage } from './support/demo';
 import { row } from './support/nativeActivity';
@@ -6,8 +7,29 @@ import { readCalls } from './support/tauriMock';
 
 const url = (id: number) =>
   `https://github.com/demo-dev/launch-kit-demo/actions/runs/${id}`;
-const liveRow = (page: Page, id: number) =>
-  page.locator('.live-row').filter({ hasText: `#${id}` });
+type Point = { x: number; y: number };
+/** Favorites that show the open runs #8401 and #8402. */
+const PINS = [
+  fixture.pins[0]!,
+  {
+    ...fixture.pins[0]!,
+    id: 'pin-checks',
+    label: 'Checks',
+    workflowId: 102,
+    ref: 'develop',
+  },
+];
+/** The favorite that shows a run. */
+const favorite = (page: Page, id: number) =>
+  page.locator(`.pin-row[data-run$=":${id}"]`);
+/** A run on the overview or in the Verlauf: its row and the button it is. */
+const listed = (page: Page, list: 'overview' | 'runs', id: number) => {
+  const target = list === 'overview' ? favorite(page, id) : row(page, id);
+  const button = target.locator(
+    list === 'overview' ? '.run-state' : '.run-button',
+  );
+  return { target, button };
+};
 const runMenu = (page: Page) => page.locator('[role="menu"][data-run]');
 const item = (page: Page, name: string) =>
   runMenu(page).getByRole('menuitem', { name, exact: true });
@@ -15,7 +37,7 @@ const scrollBody = (page: Page, top: number) =>
   page.locator('.content').evaluate((node, top) => (node.scrollTop = top), top);
 
 /** Presses `button` 6 px inside the bottom right corner of the row's button. */
-async function pressCorner(page: Page, target: ReturnType<typeof liveRow>) {
+async function pressCorner(page: Page, target: ReturnType<typeof row>) {
   const box = (await target.locator('button').first().boundingBox())!;
   const at = { x: box.x + box.width - 6, y: box.y + box.height - 6 };
   await page.mouse.click(at.x, at.y, { button: 'right' });
@@ -42,7 +64,7 @@ async function watchWebMenu(page: Page) {
 const webMenuClosed = (page: Page) =>
   page.evaluate(() => (window as { __closed?: boolean }).__closed);
 /** Drags across an element from its left to its right edge. */
-async function dragAcross(page: Page, target: ReturnType<typeof liveRow>) {
+async function dragAcross(page: Page, target: ReturnType<typeof row>) {
   const box = (await target.boundingBox())!;
   const y = box.y + box.height / 2;
   await page.mouse.move(box.x + 1, y);
@@ -60,8 +82,7 @@ test.describe('demo', () => {
     await page.goto('/');
     for (const list of ['overview', 'runs'] as const) {
       await openPage(page, list);
-      const run = list === 'overview' ? liveRow(page, 8401) : row(page, 8401);
-      const button = run.locator('button').first();
+      const { button } = listed(page, list, 8401);
       await button.click({ button: 'right' });
       const menu = page.getByRole('menu', {
         name: 'demo-dev/launch-kit-demo · Desktop build #8401',
@@ -153,8 +174,7 @@ test('opens the run through the shell and copies its link, on both lists', async
   for (const [index, list] of (['overview', 'runs'] as const).entries()) {
     await openPage(page, list);
     const id = 8401 + index;
-    const run = list === 'overview' ? liveRow(page, id) : row(page, id);
-    const button = run.locator('button').first();
+    const { button } = listed(page, list, id);
     await button.focus();
     await page.keyboard.press('Shift+F10');
     await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
@@ -189,9 +209,9 @@ test('a middle click opens the run once and leaves its row as it is', async ({
       if (event.button === 1) presses.push(event.defaultPrevented);
     });
   });
-  await liveRow(page, 8402).locator('.live-run').click({ button: 'middle' });
+  await favorite(page, 8401).locator('.run-state').click({ button: 'middle' });
   // The stop button is not part of the link.
-  await liveRow(page, 8402).locator('.run-stop').click({ button: 'middle' });
+  await favorite(page, 8401).locator('.run-stop').click({ button: 'middle' });
   await expect(page.locator('.tray')).toHaveAttribute('data-page', 'overview');
 
   await openPage(page, 'runs');
@@ -212,7 +232,7 @@ test('a middle click opens the run once and leaves its row as it is', async ({
     'true',
   );
   expect((await readCalls(page, 'open_run')).map((call) => call.args)).toEqual(
-    [8402, 8401, 8401, 8401].map((id) => ({ url: url(id) })),
+    Array(4).fill({ url: url(8401) }),
   );
   // No press started the browser's autoscroll.
   expect(
@@ -226,9 +246,9 @@ test('a middle click opens the run once and leaves its row as it is', async ({
 test('letters stay with the open menu; a click elsewhere closes it, a right click moves it', async ({
   page,
 }) => {
-  await openNative(page);
+  await openNative(page, { pins: PINS });
   const search = page.locator('.search-field input');
-  await liveRow(page, 8401).locator('.live-run').click({ button: 'right' });
+  await favorite(page, 8402).locator('.pin-open').click({ button: 'right' });
   await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
   await page.keyboard.press('w');
   await expect(search).toHaveValue('');
@@ -241,9 +261,9 @@ test('letters stay with the open menu; a click elsewhere closes it, a right clic
   await item(page, 'Link kopieren').click({ button: 'right' });
   expect(await menuBox(page)).toEqual(before);
 
-  await pressCorner(page, liveRow(page, 8402));
+  await pressCorner(page, favorite(page, 8401));
   await expect(runMenu(page)).toHaveCount(1);
-  await expect(runMenu(page)).toHaveAccessibleName(/#8402$/);
+  await expect(runMenu(page)).toHaveAccessibleName(/#8401$/);
   await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
 
   // The repository's menu takes over from it.
@@ -256,7 +276,7 @@ test('letters stay with the open menu; a click elsewhere closes it, a right clic
     'aria-expanded',
     'true',
   );
-  await liveRow(page, 8401).locator('.live-run').click({ button: 'right' });
+  await favorite(page, 8401).locator('.pin-open').click({ button: 'right' });
   await expect(runMenu(page)).toBeVisible();
   await page.locator('#section-repos').click();
   await expect(page.getByRole('menu')).toHaveCount(0);
@@ -270,37 +290,43 @@ for (const list of ['overview', 'runs'] as const)
   }) => {
     await openNative(page);
     await openPage(page, list);
-    const target = list === 'overview' ? liveRow(page, 8402) : row(page, 8402);
-    const button = target.locator('button').first();
-    const at = (await button.boundingBox())!;
+    const { button } = listed(page, list, 8401);
+    const box = (await button.boundingBox())!;
+    // The menu opens below the pointer: every next press is above the last.
+    const [low, middle, high] = [box.height - 3, box.height / 2, 3].map(
+      (y) => ({ x: box.x + 9, y: box.y + y }),
+    ) as [Point, Point, Point];
 
     // A second right click opens it anew, where the pointer is now.
-    await page.mouse.click(at.x + 60, at.y + 6, { button: 'right' });
+    await page.mouse.click(low.x, low.y, { button: 'right' });
     await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await page.mouse.click(at.x + 20, at.y + 20, { button: 'right' });
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
     await expect(runMenu(page)).toHaveCount(1);
     await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
-    const box = await menuBox(page);
-    expect(box.x).toBeCloseTo(at.x + 20, 0);
-    expect(box.y).toBeCloseTo(at.y + 20, 0);
+    const menu = await menuBox(page);
+    // At the pointer, as far as the panel's right edge leaves room.
+    const panel = (await page.locator('.tray').boundingBox())!;
+    const right = panel.x + panel.width - 8 - menu.width;
+    expect(menu.x).toBeCloseTo(Math.min(middle.x, right), 0);
+    expect(menu.y).toBeCloseTo(middle.y, 0);
 
     // A middle click opens the run and leaves focus on the row.
-    await page.mouse.click(at.x + 10, at.y + 10, { button: 'middle' });
+    await page.mouse.click(high.x, high.y, { button: 'middle' });
     await expect(runMenu(page)).toHaveCount(0);
     await expect(button).toBeFocused();
     await expect
       .poll(() => readCalls(page, 'open_run'))
-      .toEqual([{ cmd: 'open_run', args: { url: url(8402) } }]);
+      .toEqual([{ cmd: 'open_run', args: { url: url(8401) } }]);
     await expect(page.locator('.run.expanded')).toHaveCount(0);
 
     // A left click shows the run's details, from the overview in the Verlauf.
-    await page.mouse.click(at.x + 60, at.y + 6, { button: 'right' });
+    await page.mouse.click(middle.x, middle.y, { button: 'right' });
     await expect(runMenu(page)).toBeVisible();
-    await page.mouse.click(at.x + 10, at.y + 10);
+    await page.mouse.click(high.x, high.y);
     await expect(runMenu(page)).toHaveCount(0);
     await expect(page.locator('.tray')).toHaveAttribute('data-page', 'runs');
-    const details = row(page, 8402).locator('.run-button');
+    const details = row(page, 8401).locator('.run-button');
     await expect(details).toHaveAttribute('aria-expanded', 'true');
     await expect(details).toBeFocused();
     await page.keyboard.press('w');
@@ -312,8 +338,8 @@ test('an open menu closes when the window changes its size', async ({
 }) => {
   await page.setViewportSize({ width: 700, height: 760 });
   await openNative(page);
-  const button = liveRow(page, 8401).locator('.live-run');
-  await pressCorner(page, liveRow(page, 8401));
+  const button = favorite(page, 8401).locator('.pin-open');
+  await pressCorner(page, favorite(page, 8401));
   await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
   await page.setViewportSize({ width: 360, height: 760 });
   await expect(runMenu(page)).toHaveCount(0);
@@ -327,14 +353,14 @@ test('the menu stays inside the panel and follows its row', async ({
   await openNative(page, { history: 12 });
 
   // By key: under the row, right edges aligned.
-  const live = liveRow(page, 8401);
-  await live.locator('.live-run').focus();
+  const pin = favorite(page, 8401);
+  await pin.locator('.run-state').focus();
   await page.keyboard.press('Shift+F10');
   await expect(runMenu(page)).toBeVisible();
-  const liveBox = (await live.boundingBox())!;
+  const pinBox = (await pin.boundingBox())!;
   let box = await menuBox(page);
-  expect(box.y).toBeCloseTo(liveBox.y + liveBox.height + 4, 0);
-  expect(box.x + box.width).toBeCloseTo(liveBox.x + liveBox.width, 0);
+  expect(box.y).toBeCloseTo(pinBox.y + pinBox.height + 4, 0);
+  expect(box.x + box.width).toBeCloseTo(pinBox.x + pinBox.width, 0);
   await page.keyboard.press('Escape');
 
   await openPage(page, 'runs');
@@ -369,11 +395,13 @@ test('the menu stays inside the panel and follows its row', async ({
   expect(box.y + box.height).toBeCloseTo(at.y, 0);
 });
 
-test('a run that ends takes its open menu along and keeps the focus', async ({
+test('a run that leaves the list takes its open menu along; focus goes to the neighbour, then to the title', async ({
   page,
 }) => {
   const mock = await openNative(page);
-  await liveRow(page, 8401).locator('.live-run').click({ button: 'right' });
+  await openPage(page, 'runs');
+  await page.getByRole('button', { name: /^Aktiv/ }).click();
+  await row(page, 8401).locator('.run-button').click({ button: 'right' });
   await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
   // An unchanged refresh leaves the menu open.
   await page.keyboard.press('F5');
@@ -383,24 +411,17 @@ test('a run that ends takes its open menu along and keeps the focus', async ({
   await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
   await mock.configure({ completed: 8401 });
   await page.keyboard.press('F5');
-  await expect(liveRow(page, 8401)).toHaveCount(0);
+  await expect(row(page, 8401)).toHaveCount(0);
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(liveRow(page, 8402).locator('.live-run')).toBeFocused();
-});
+  await expect(row(page, 8402).locator('.run-button')).toBeFocused();
 
-test('without a neighbour the focus of an ended run goes to the search', async ({
-  page,
-}) => {
-  const mock = await openNative(page);
-  await page.keyboard.type('desktop');
-  await expect(page.locator('.live-row')).toHaveCount(1);
-  await liveRow(page, 8401).locator('.live-run').click({ button: 'right' });
+  await page.keyboard.press('Shift+F10');
   await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
-  await mock.configure({ completed: 8401 });
+  await mock.configure({ patch: { runs: [] } });
   await page.keyboard.press('F5');
-  await expect(page.locator('.live-row')).toHaveCount(0);
+  await expect(page.locator('article.run')).toHaveCount(0);
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(page.locator('.search-field input')).toBeFocused();
+  await expect(page.locator('.page-title')).toBeFocused();
 });
 
 test('in the Verlauf the focus follows an ended run to its new row', async ({

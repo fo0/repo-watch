@@ -58,19 +58,6 @@ test('run strip cells stay apart in forced colors', async ({ page }) => {
   expect(none.border).not.toBe(queued.border);
 });
 
-test('the live dot of „Läuft gerade“ stays visible in forced colors', async ({
-  page,
-}) => {
-  await page.emulateMedia({ forcedColors: 'active' });
-  await page.goto('/');
-  const dot = page.locator('.live-dot');
-  await expect(dot).toHaveCSS(
-    'background-color',
-    await systemColor(page, 'Highlight'),
-  );
-  await expect(dot).toHaveCSS('box-shadow', 'none');
-});
-
 test('the Verlauf button keeps badge and pressed state in forced colors', async ({
   page,
 }) => {
@@ -99,7 +86,7 @@ test('a stop button whose cancel is on its way is grey in forced colors', async 
   await page.goto('/');
   await page.clock.pauseAt(Date.now() + 2000);
   const grey = await systemColor(page, 'GrayText');
-  const stop = page.locator('.live-row [data-cancel-run="8401"]');
+  const stop = page.locator('.pin-row [data-cancel-run="8401"]');
   await stop.click();
   await page.clock.runFor(500);
   await stop.click();
