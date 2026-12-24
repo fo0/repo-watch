@@ -58,7 +58,12 @@ const RUNS = [
 ];
 const FLOWS = [101, 102, 103, 104, 105, 106, 107, 108, 109];
 
-type State = { runs: object[]; hidden: object[] };
+type State = {
+  runs: object[];
+  hidden: object[];
+  /** A favorite that is no longer there. */
+  unpinned: string;
+};
 async function openPanel(
   page: Page,
   {
@@ -99,7 +104,7 @@ async function openPanel(
       inputs: {},
     })),
   };
-  const mock = await installTauriMock<{ snapshot: object }, State>(
+  const mock = await installTauriMock<{ snapshot: typeof snapshot }, State>(
     page,
     ({ snapshot }, state) =>
       (cmd) =>
@@ -108,9 +113,10 @@ async function openPanel(
               ...snapshot,
               runs: state.runs,
               hiddenRepos: state.hidden,
+              pins: snapshot.pins.filter(({ id }) => id !== state.unpinned),
             })
           : null,
-    { arg: { snapshot }, state: { runs, hidden } },
+    { arg: { snapshot }, state: { runs, hidden, unpinned: '' } },
   );
   await page.goto('/');
   // One known font: what fits must not depend on the machine's own.
@@ -221,6 +227,8 @@ for (const text of [
 test('the progress line is half, full, its track alone or not there', async ({
   page,
 }) => {
+  // Lines that stand can be measured to the pixel.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openPanel(page);
   const share = (flow: number) =>
     row(page, flow).evaluate((item) => {
@@ -241,12 +249,6 @@ test('the progress line is half, full, its track alone or not there', async ({
   expect(await share(103)).toEqual([1, 0]);
   for (const flow of [104, 105, 106, 107, 108, 109])
     expect(await share(flow)).toBeNull();
-  // It moves steadily: one transition takes one tick of its clock.
-  const fill = row(page, 101).locator('.run-progress-fill');
-  await expect(fill).toHaveCSS('transition-duration', '5s');
-  await expect(fill).toHaveCSS('transition-timing-function', 'linear');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(fill).toHaveCSS('transition-property', 'none');
 });
 
 test('a click opens the run in the Verlauf; Esc returns to the run state, also of a newer run', async ({
@@ -344,6 +346,92 @@ for (const where of ['overview', 'favorites'] as const)
     await expect(state(page, 101)).toHaveAttribute('data-tone', 'ok');
     await expect(menu(page)).toHaveCount(0);
     await expect(row(page, 101).locator('.pin-heart')).toBeFocused();
+  });
+
+/** Newer runs of another workflow: they push all others out of the Verlauf. */
+const NEWER = Array.from({ length: 50 }, (_, i) => run(9500 + i, 110, 5, 4));
+const HIDDEN = [{ accountId: 'demo-personal', repoId: KIT }];
+for (const where of ['overview', 'favorites'] as const)
+  test.describe(`a run menu whose run state is gone (${where})`, () => {
+    const items = (page: Page) => menu(page).getByRole('menuitem');
+    const name = (page: Page) => row(page, 106).locator('.pin-open');
+    const openMenu = async (page: Page, alone = false) => {
+      const mock = await openPanel(page, { flows: [101, 106] });
+      await openPage(page, where);
+      // A row may leave it to its run state alone to name the run.
+      if (alone)
+        await row(page, 106).evaluate((item) =>
+          item.removeAttribute('data-run'),
+        );
+      await state(page, 106).focus();
+      await page.keyboard.press('Shift+F10');
+      await expect(items(page).first()).toBeFocused();
+      return mock;
+    };
+
+    for (const [what, change] of [
+      ['hides its repository', { hidden: HIDDEN }],
+      ['fills the Verlauf with newer runs', { runs: [...RUNS, ...NEWER] }],
+    ] as [string, Partial<State>][])
+      test(`a refresh ${what}: Esc, Tab and an entry leave focus on the row`, async ({
+        page,
+      }) => {
+        const mock = await openMenu(page);
+        for (const close of ['Escape', 'Tab', 'Enter']) {
+          await mock.configure(change);
+          await refresh(page);
+          await expect(row(page, 106).locator('button.run-state')).toHaveCount(
+            0,
+          );
+          await expect(items(page).first()).toBeFocused();
+          await page.keyboard.press(close);
+          await expect(menu(page)).toHaveCount(0);
+          // Tab goes on from the name to the next control.
+          await expect(
+            close === 'Tab'
+              ? row(page, 106).locator('button').nth(1)
+              : name(page),
+          ).toBeFocused();
+          await mock.configure({ runs: RUNS, hidden: [] });
+          await refresh(page);
+          await state(page, 106).and(page.locator('button')).focus();
+          await page.keyboard.press('Shift+F10');
+          await expect(items(page).first()).toBeFocused();
+        }
+      });
+
+    test('a run that is dropped takes its menu along; focus stays on the row', async ({
+      page,
+    }) => {
+      const mock = await openMenu(page);
+      await mock.configure({ runs: [RUNS[0]!] });
+      await refresh(page);
+      await expect(state(page, 106)).toHaveCount(0);
+      await expect(menu(page)).toHaveCount(0);
+      await expect(name(page)).toBeFocused();
+    });
+
+    test('a run state that is itself the menu’s row hands focus to the name beside it', async ({
+      page,
+    }) => {
+      const mock = await openMenu(page, true);
+      await mock.configure({ hidden: HIDDEN });
+      await refresh(page);
+      await expect(page.locator('button.run-state')).toHaveCount(0);
+      await expect(menu(page)).toHaveCount(0);
+      await expect(name(page)).toBeFocused();
+    });
+
+    test('a row that goes with its run hands focus to the page’s landing', async ({
+      page,
+    }) => {
+      const mock = await openMenu(page);
+      await mock.configure({ runs: [RUNS[0]!], unpinned: 'pin-106' });
+      await refresh(page);
+      await expect(row(page, 106)).toHaveCount(0);
+      await expect(menu(page)).toHaveCount(0);
+      await expect(page.locator('[data-focus-landing]')).toBeFocused();
+    });
   });
 
 for (const width of [480, 360])

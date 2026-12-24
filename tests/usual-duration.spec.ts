@@ -108,16 +108,15 @@ async function openPanel(
       { ...workflow(ARCHIVE), lastRunAt: ago(3 * 24 * 60) },
     ],
     pins: pins.map(pin),
-    runs,
   };
-  await installTauriMock(
+  const mock = await installTauriMock<{ snapshot: object }, { runs: object[] }>(
     page,
-    ({ snapshot }) =>
+    ({ snapshot }, state) =>
       (cmd) =>
         cmd === 'snapshot' || cmd === 'refresh_snapshot'
-          ? structuredClone(snapshot)
+          ? structuredClone({ ...snapshot, runs: state.runs })
           : null,
-    { arg: { snapshot }, state: {} },
+    { arg: { snapshot }, state: { runs } },
   );
   await page.goto('/');
   // One known font: what fits must not depend on the machine's own.
@@ -125,6 +124,7 @@ async function openPanel(
     content: ":root { font-family: Inter, 'Liberation Sans', sans-serif; }",
   });
   await expect(page.locator('.pin-row')).toHaveCount(pins.length);
+  return mock;
 }
 
 const live = (page: Page, id: number) =>
@@ -144,6 +144,8 @@ for (const width of [480, 360])
     test('draws elapsed against usual time on its bottom edge, only while it runs and the time is known', async ({
       page,
     }) => {
+      // Lines that stand can be measured to the pixel.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await openPanel(page, [...OPEN, ...history], { width });
       // A search lifts the cap of three rows.
       await page.locator('.search-field input').fill('demo');
@@ -178,28 +180,177 @@ for (const width of [480, 360])
     });
   });
 
-test('the line grows with its shared clock and stops at the row’s end', async ({
+/** How far the line of a running row is, on the next frame. */
+const share = (page: Page, id: number) =>
+  live(page, id).evaluate(
+    (row) =>
+      new Promise<number>((done) =>
+        requestAnimationFrame(() => {
+          const width = (item: Element) => item.getBoundingClientRect().width;
+          done(width(row.querySelector('.run-progress-fill')!) / width(row));
+        }),
+      ),
+  );
+/** What the browser moves on by itself for the lines of the page. */
+const moving = (page: Page) =>
+  page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(({ effect }) =>
+        (effect as KeyframeEffect).target?.matches('.run-progress-fill'),
+      )
+      .map(({ effect, playState }) => {
+        const { duration, easing, fill } = effect!.getTiming();
+        return { duration, easing, fill, playState };
+      }),
+  );
+/** The panel shows again, `minutes` after NOW. */
+const back = async (page: Page, minutes: number) => {
+  await page.clock.setFixedTime(NOW + minutes * 60_000);
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange')),
+  );
+};
+
+test('the line moves on by itself and is right at once when the panel is back', async ({
   page,
 }) => {
-  // Without its transition the line is where it goes at once.
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await openPanel(page, [RUNNING, ...history]);
-  const share = async () =>
-    (await box(line(page, 9001))).width / (await box(live(page, 9001))).width;
-  /** The clock catches up as soon as the panel is shown again. */
-  const later = async (minutes: number) => {
-    await page.clock.setFixedTime(NOW + minutes * 60_000);
-    await page.evaluate(() =>
-      document.dispatchEvent(new Event('visibilitychange')),
-    );
-  };
-  expect(await share()).toBeCloseTo(0.5, 2);
-  await later(3);
-  await expect.poll(share).toBeCloseTo(0.75, 2);
-  await later(10);
-  await expect.poll(share).toBeCloseTo(1, 2);
+  // Usually 2 h, 30 min of them gone.
+  const slow = [300, 500, 700].map((start, i) =>
+    run(8100 + i, BUILD, start, 120),
+  );
+  const mock = await openPanel(page, [
+    run(9001, BUILD, 30, 29, status('in_progress')),
+    ...slow,
+  ]);
+  expect(await share(page, 9001)).toBeCloseTo(0.25, 2);
+  // On the row and on its favorite.
+  const steady = { easing: 'linear', fill: 'forwards', playState: 'running' };
+  expect(await moving(page)).toEqual(
+    Array(2).fill({ duration: 120 * 60_000, ...steady }),
+  );
+  const before = await line(page, 9001).evaluate((fill) =>
+    Number(fill.getAnimations()[0]!.currentTime),
+  );
+  await expect
+    .poll(() =>
+      line(page, 9001).evaluate((fill) =>
+        Number(fill.getAnimations()[0]!.currentTime),
+      ),
+    )
+    .toBeGreaterThan(before + 50);
+
+  // An hour later, on the very next frame.
+  await back(page, 60);
+  expect(await share(page, 9001)).toBeCloseTo(0.75, 2);
+  await back(page, 180);
+  expect(await share(page, 9001)).toBeCloseTo(1, 5);
   // The card's rounded corner cuts the full line of its last row.
   await expect(page.locator('.live-runs')).toHaveCSS('overflow', 'hidden');
+
+  // Another attempt keeps the run's number and starts over.
+  const startedAt = new Date(NOW + 180 * 60_000).toISOString();
+  await mock.configure({
+    runs: [
+      run(9001, BUILD, 30, 29, { ...status('in_progress'), startedAt }),
+      ...slow,
+    ],
+  });
+  await page.keyboard.press('F5');
+  await expect.poll(() => share(page, 9001)).toBeLessThan(0.01);
+  expect(await moving(page)).toHaveLength(2);
+
+  // Its end leaves nothing that moves.
+  await mock.configure({ runs: [run(9001, BUILD, 30, 29), ...slow] });
+  await page.keyboard.press('F5');
+  await expect(page.locator('.live-row')).toHaveCount(0);
+  await expect(page.locator('.run-progress')).toHaveCount(0);
+  expect(await moving(page)).toEqual([]);
+});
+
+test('a line adds no timer to those the panel has anyway', async ({ page }) => {
+  // The test's clock replaces the timers; the record goes on top of it.
+  await page.clock.setFixedTime(NOW);
+  await page.addInitScript(() => {
+    const periods = new Set<number>();
+    Object.assign(window, { __periods: () => [...periods].sort() });
+    const start = window.setInterval;
+    window.setInterval = ((run: () => void, period = 0) => {
+      periods.add(period);
+      return start(run, period);
+    }) as typeof setInterval;
+  });
+  const periods = () =>
+    page.evaluate(() =>
+      (window as unknown as { __periods: () => number[] }).__periods(),
+    );
+  const mock = await openPanel(page, history);
+  const before = await periods();
+  // The minute clock is among them.
+  expect(before).toContain(60_000);
+  await mock.configure({ runs: [RUNNING, ...history] });
+  await page.keyboard.press('F5');
+  await expect(line(page, 9001)).toHaveCount(1);
+  expect(await periods()).toEqual(before);
+});
+
+test('with reduced motion the line stands and follows the minute', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPanel(page, [RUNNING, ...history]);
+  expect(await share(page, 9001)).toBeCloseTo(0.5, 5);
+  expect(await moving(page)).toEqual([]);
+  await back(page, 3);
+  expect(await share(page, 9001)).toBeCloseTo(0.75, 5);
+  await back(page, 10);
+  expect(await share(page, 9001)).toBeCloseTo(1, 5);
+  // The setting takes hold while the panel is open.
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => moving(page)).toHaveLength(2);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => moving(page)).toEqual([]);
+});
+
+test('an upright fill rises from the bottom of its box; in the demo it stands', async ({
+  page,
+}) => {
+  await openPanel(page, []);
+  /** Draws the component alone, 6 of 12 min gone, in a box of 10 × 100 px. */
+  const draw = (demo: boolean) =>
+    page.evaluate(
+      async ([run, demo]) => {
+        // The copy of Svelte that the panel itself runs on.
+        const main = await (await fetch('/src/main.ts')).text();
+        const svelte = await import(
+          /"([^"]*\/deps\/svelte\.js[^"]*)"/.exec(main)![1]!
+        );
+        const path = '/src/lib/RunProgress.svelte';
+        const { default: RunProgress } = await import(path);
+        const target = document.createElement('div');
+        target.style.cssText =
+          'position: fixed; left: 0; top: 0; width: 10px; height: 100px';
+        document.body.append(target);
+        const props = { run, usual: 12 * 60_000, demo, upright: true };
+        const component = svelte.mount(RunProgress, { target, props });
+        svelte.flushSync();
+        const fill = target.querySelector('.run-progress-fill')!;
+        const { x, y, width, height } = fill.getBoundingClientRect();
+        const animations = fill.getAnimations().length;
+        await svelte.unmount(component);
+        target.remove();
+        return { x, y, width, height, animations };
+      },
+      [RUNNING, demo] as const,
+    );
+  const live = await draw(false);
+  expect(live).toMatchObject({ x: 0, width: 10, animations: 1 });
+  expect(live.height).toBeCloseTo(50, 0);
+  expect(live.y + live.height).toBeCloseTo(100, 1);
+  // The demo's time is the run's last update, 5 min after its start.
+  const demo = await draw(true);
+  expect(demo.animations).toBe(0);
+  expect(demo.height).toBeCloseTo(500 / 12, 1);
 });
 
 for (const text of [

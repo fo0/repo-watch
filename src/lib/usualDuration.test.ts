@@ -110,4 +110,9 @@ describe('run progress', () => {
     expect(after(6, null)).toBeNull();
     expect(after(6, 0)).toBeNull();
   });
+
+  it('is unknown while the run’s start is unreadable', () => {
+    const unreadable = { ...open, createdAt: 'kein Datum' };
+    expect(runProgress(unreadable, 12 * MINUTE, START, true)).toBeNull();
+  });
 });

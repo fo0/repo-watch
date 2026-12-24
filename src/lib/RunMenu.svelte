@@ -2,7 +2,7 @@
   import Icon from './Icon.svelte';
   import { copyLink, openRunLink, openRunLinkAux } from './RunLink.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
-  import { focusLost, usable } from './focus';
+  import { focusLost, landing, usable } from './focus';
   import { m } from './i18n/index.svelte';
   import { menu } from './menu';
   import { place, type Point } from './menuPlace';
@@ -34,17 +34,20 @@
     active: boolean;
     row: HTMLElement;
     trigger: HTMLElement;
+    /** What holds the row's run state; null in a list of runs. */
+    holder: HTMLElement | null;
     pointer: Point | null;
   }
   let opening = $state.raw<Opening | null>(null);
+  let popup = $state<HTMLElement>();
 
   const find = (key: string | undefined) =>
     runs.find((run) => runKey(run) === key);
   /**
    * The run the menu is open for. One that ends leaves the running rows or is
    * drawn anew among the completed ones, so its menu goes with the old row;
-   * the list then moves focus as for the row itself (`holdFocus`). A row that
-   * stays, such as a favorite's, gets it back here.
+   * the list then moves focus as for the row itself (`holdFocus`). A row with
+   * a run state gets it back here.
    */
   const run = $derived.by(() => {
     const found = find(opening?.key);
@@ -52,8 +55,9 @@
   });
   $effect(() => {
     if (!opening || run) return;
-    const { trigger } = opening;
-    opening = null;
+    const { trigger, holder } = opening;
+    if (holder) close();
+    else opening = null;
     if (focusLost() && usable(trigger)) trigger.focus({ preventScroll: true });
   });
 
@@ -61,7 +65,20 @@
   const noLink = $derived(demo ? text.noLinkDemo : text.noLink);
   const url = $derived(run ? safeGitHubUrl(run.htmlUrl) : null);
   const linkError = (message: string) => onNotice(message, 'warning');
-  const close = () => (opening = null);
+  /**
+   * The control the menu was opened from may be gone by now, as a run state
+   * turns into plain text once the Verlauf no longer lists its run. Focus then
+   * goes to the row's name, its first button, unless it has moved on already.
+   */
+  function close() {
+    if (!opening) return;
+    const { trigger, holder } = opening;
+    opening = null;
+    if (usable(trigger)) return;
+    if (!focusLost() && !popup?.contains(document.activeElement)) return;
+    const name = holder?.querySelector('button');
+    (usable(name) ? name : landing())?.focus({ preventScroll: true });
+  }
   /** Closes first, so focus is on the row when the action runs. */
   function act(action: (link: string) => void) {
     const link = url;
@@ -96,13 +113,14 @@
     event.preventDefault();
     // Inside the open menu a right click changes nothing.
     if (at.inMenu) return;
-    const { row, run, trigger } = at;
+    const { row, state, run, trigger } = at;
     trigger.focus({ preventScroll: true });
     opening = {
       key: runKey(run),
       active: isActive(run),
       row,
       trigger,
+      holder: state && (state === row ? row.parentElement : row),
       // The context-menu key reports no pointer: open under the row.
       pointer:
         event.button === 2 ? { x: event.clientX, y: event.clientY } : null,
@@ -142,6 +160,7 @@
        the padding, so focusout does not close it. -->
   <div
     class="menu placed-menu"
+    bind:this={popup}
     role="menu"
     tabindex="-1"
     aria-label={runLabel(run, repoName(run.repoId))}

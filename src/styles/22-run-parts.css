@@ -15,14 +15,13 @@
   background: color-mix(in srgb, var(--run) 22%, transparent);
   pointer-events: none;
 }
-/* The transition takes one tick of its clock, so the line never stands. */
+/* The share at the last minute; RunProgress moves it on from there. */
 .run-progress-fill {
   display: block;
   height: 100%;
   background: var(--run);
   transform: scaleX(var(--fill));
   transform-origin: left;
-  transition: transform 5s linear;
 }
 .run-progress.upright {
   inset: 0;

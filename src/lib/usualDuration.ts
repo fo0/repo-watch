@@ -54,7 +54,8 @@ export function usualDurations(runs: readonly Run[]): UsualDuration {
 
 /**
  * How far an open run is, against the usual time (ms) of its workflow: 0 to
- * 1, full once that is over; null while the usual time is unknown.
+ * 1, full once that is over; null while the usual time, or the run's own, is
+ * unknown.
  */
 export function runProgress(
   run: Run,
@@ -62,6 +63,7 @@ export function runProgress(
   now: number,
   live: boolean,
 ): number | null {
-  if (!usual) return null;
-  return Math.min(1, Math.max(0, runElapsed(run, now, live) / usual));
+  const elapsed = runElapsed(run, now, live);
+  if (!usual || Number.isNaN(elapsed)) return null;
+  return Math.min(1, Math.max(0, elapsed / usual));
 }
