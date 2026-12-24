@@ -12,6 +12,8 @@
     onOpenFolder,
   }: { choice: LogChoice; native: boolean; onOpenFolder: () => void } =
     $props();
+  /** Until the level was read, none shows and none can be staged. */
+  const unread = $derived(choice.saved === null);
   onMount(() => void choice.read());
 </script>
 
@@ -25,7 +27,8 @@
             type="radio"
             name="log-level"
             value={level}
-            checked={choice.value === level}
+            checked={!unread && choice.value === level}
+            disabled={unread}
             onchange={() => choice.stage(level)}
           />
           <span>{m().settings.log[level]}</span>

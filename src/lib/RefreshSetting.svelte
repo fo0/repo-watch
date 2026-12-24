@@ -21,17 +21,20 @@
   const LAST = REFRESH_PRESETS.length - 1;
   const RECOMMENDED = presetIndex(REFRESH_DEFAULT);
   const valid = $derived(!choice.invalid);
+  /** Until the interval was read, no value shows and none can be staged. */
+  const unread = $derived(choice.saved === null);
   /** An invalid own value leaves the slider where the setting stands. */
   const shown = $derived(
     valid ? choice.value : (choice.saved ?? REFRESH_DEFAULT),
   );
+  const label = $derived(unread ? undefined : formatRefresh(shown));
   onMount(() => void choice.read());
 </script>
 
 <section class="refresh-setting" aria-labelledby="refresh-heading">
   <div class="refresh-head">
     <h3 id="refresh-heading">{m().settings.refresh.heading}</h3>
-    <output for="refresh-slider refresh-custom">{formatRefresh(shown)}</output>
+    <output for="refresh-slider refresh-custom">{label}</output>
   </div>
   <div class="refresh-track">
     <input
@@ -42,7 +45,8 @@
       step="1"
       value={presetIndex(shown)}
       aria-labelledby="refresh-heading"
-      aria-valuetext={formatRefresh(shown)}
+      aria-valuetext={label}
+      disabled={unread}
       title={m().settings.refresh.recommendedHint}
       oninput={(event) =>
         choice.stage(
@@ -66,7 +70,8 @@
       step="1"
       inputmode="numeric"
       aria-label={m().settings.refresh.customLabel}
-      value={Number.isNaN(choice.value) ? '' : choice.value}
+      value={unread || Number.isNaN(choice.value) ? '' : choice.value}
+      disabled={unread}
       aria-invalid={valid ? undefined : 'true'}
       aria-describedby={valid ? undefined : 'refresh-error'}
       oninput={(event) => choice.stage(event.currentTarget.valueAsNumber)}
