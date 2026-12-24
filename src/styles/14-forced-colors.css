@@ -27,6 +27,12 @@
     outline-color: Highlight;
   }
 
+  /* The arrow of a select that is off, greyed like its text. */
+  .field select:disabled + svg {
+    color: GrayText;
+    opacity: 1;
+  }
+
   /* Selected settings tab and active filter. */
   .settings-tabs button[aria-selected='true'],
   .filters > button.chosen {

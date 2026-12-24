@@ -48,15 +48,12 @@ export const dispatch = {
     defaultBranch: ' · Standardbranch',
   },
   inputs: {
-    heading: 'EINGABEN',
-    count: (count: number) => (count === 1 ? '1 Eingabe' : `${count} Eingaben`),
-    /** Hint for each GitHub input type; raw type names never reach the UI. */
+    /** Accessible name of the fields as a group; never shown. */
+    group: 'Eingaben',
+    /** Hints for the types a control does not show; raw type names never reach the UI. */
     types: {
-      string: 'Text',
       number: 'Zahl',
-      choice: 'Auswahl',
       environment: 'Umgebung',
-      boolean: 'Ja/Nein',
     },
     unset: 'Nicht gesetzt',
   },

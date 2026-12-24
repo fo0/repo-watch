@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Icon from './Icon.svelte';
   import { m } from './i18n/index.svelte';
   import { hasDefault, inputOptions } from './model';
   import type { InputSpec, InputValue, Workflow } from './types';
@@ -21,8 +22,11 @@
     onChange: (name: string, value: InputValue) => void;
   } = $props();
   const inputs = $derived(workflow?.inputs ?? []);
-  /** Hint for each GitHub input type; raw type names never reach the UI. */
-  const types = $derived(m().dispatch.inputs.types);
+  /** Hint for a type its control does not show; raw type names never reach the UI. */
+  const typeHint = ({ type }: InputSpec) =>
+    type === 'number' || type === 'environment'
+      ? m().dispatch.inputs.types[type]
+      : undefined;
 
   /**
    * What was typed into a number field and the value it stands for: `1.0` on
@@ -62,69 +66,77 @@
   }
 </script>
 
-{#if inputs.length}<div class="input-heading">
-    <span>{m().dispatch.inputs.heading}</span><span>
-      {m().dispatch.inputs.count(inputs.length)}
-    </span>
-  </div>{/if}
-{#each inputs as input (input.name)}
-  {#if input.type === 'boolean'}<label class="boolean-field">
-      <span>
-        <strong>{input.label}</strong><small>{types.boolean}</small>
-      </span><input
-        type="checkbox"
-        aria-label={input.label}
-        checked={values[input.name] === true}
-        onchange={(event) => onChange(input.name, event.currentTarget.checked)}
-        {disabled}
-      /><span class="switch" aria-hidden="true"></span>
-    </label>
-  {:else}<label class="field">
-      <span>
-        {input.label}{#if input.required}<span class="required">
-            *
-          </span>{/if}<small>{types[input.type]}</small>
-      </span>{#if input.type === 'choice' || input.type === 'environment'}<select
-          aria-label={input.label}
-          aria-required={input.required ? 'true' : undefined}
-          aria-invalid={invalidFlag(input)}
-          aria-describedby={description(input)}
-          value={text(input)}
-          onchange={(event) => onChange(input.name, event.currentTarget.value)}
-          {disabled}
-        >
-          {#if !input.required && !hasDefault(input)}<option value="">
-              {m().dispatch.inputs.unset}
-            </option>{/if}{#each inputOptions(input) as option, index (index)}<option
-              value={option}
+{#if inputs.length}<div
+    class="workflow-inputs"
+    role="group"
+    aria-label={m().dispatch.inputs.group}
+  >
+    {#each inputs as input (input.name)}
+      {#if input.type === 'boolean'}<label class="boolean-field">
+          <strong>{input.label}</strong><input
+            type="checkbox"
+            aria-label={input.label}
+            checked={values[input.name] === true}
+            onchange={(event) =>
+              onChange(input.name, event.currentTarget.checked)}
+            {disabled}
+          /><span class="switch" aria-hidden="true"></span>
+        </label>
+      {:else}<label class="field">
+          <span>
+            {input.label}{#if input.required}<span class="required">
+                *
+              </span>{/if}{#if typeHint(input)}<small>
+                {typeHint(input)}
+              </small>{/if}
+          </span>{#if input.type === 'choice' || input.type === 'environment'}<span
+              class="select-box"
             >
-              {option}
-            </option>{/each}
-        </select>{:else if input.type === 'number'}<input
-          type="number"
-          aria-label={input.label}
-          aria-required={input.required ? 'true' : undefined}
-          aria-invalid={invalidFlag(input)}
-          aria-describedby={description(input)}
-          value={text(input)}
-          oninput={(event) => typeNumber(input.name, event.currentTarget)}
-          step="any"
-          {disabled}
-        />{:else}<input
-          type="text"
-          aria-label={input.label}
-          aria-required={input.required ? 'true' : undefined}
-          aria-invalid={invalidFlag(input)}
-          aria-describedby={description(input)}
-          value={text(input)}
-          oninput={(event) => onChange(input.name, event.currentTarget.value)}
-          autocomplete="off"
-          {disabled}
-        />{/if}{#if input.note}<small
-          class="field-help"
-          id={`input-note-${input.name}`}
-        >
-          {input.note}
-        </small>{/if}
-    </label>{/if}
-{/each}
+              <select
+                aria-label={input.label}
+                aria-required={input.required ? 'true' : undefined}
+                aria-invalid={invalidFlag(input)}
+                aria-describedby={description(input)}
+                value={text(input)}
+                onchange={(event) =>
+                  onChange(input.name, event.currentTarget.value)}
+                {disabled}
+              >
+                {#if !input.required && !hasDefault(input)}<option value="">
+                    {m().dispatch.inputs.unset}
+                  </option>{/if}{#each inputOptions(input) as option, index (index)}<option
+                    value={option}
+                  >
+                    {option}
+                  </option>{/each}
+              </select><Icon name="down" size={14} />
+            </span>{:else if input.type === 'number'}<input
+              type="number"
+              aria-label={input.label}
+              aria-required={input.required ? 'true' : undefined}
+              aria-invalid={invalidFlag(input)}
+              aria-describedby={description(input)}
+              value={text(input)}
+              oninput={(event) => typeNumber(input.name, event.currentTarget)}
+              step="any"
+              {disabled}
+            />{:else}<input
+              type="text"
+              aria-label={input.label}
+              aria-required={input.required ? 'true' : undefined}
+              aria-invalid={invalidFlag(input)}
+              aria-describedby={description(input)}
+              value={text(input)}
+              oninput={(event) =>
+                onChange(input.name, event.currentTarget.value)}
+              autocomplete="off"
+              {disabled}
+            />{/if}{#if input.note}<small
+              class="field-help"
+              id={`input-note-${input.name}`}
+            >
+              {input.note}
+            </small>{/if}
+        </label>{/if}
+    {/each}
+  </div>{/if}

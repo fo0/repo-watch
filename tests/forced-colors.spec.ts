@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './support/test';
-import { openPage } from './support/demo';
+import { openLaunch, openPage } from './support/demo';
 
 /** Resolves a CSS system color in the page, e.g. `Canvas`. */
 const systemColor = (page: Page, color: string) =>
@@ -138,4 +138,24 @@ test('the chosen „Darstellung“ keeps its frame in forced colors on a light O
   const highlight = await systemColor(page, 'Highlight');
   await expect(choice('Dunkel')).toHaveCSS('border-top-color', highlight);
   await expect(choice('Hell')).not.toHaveCSS('border-top-color', highlight);
+});
+
+test('the arrow of a select reads like its text in forced colors, on and off', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  const select = (await openLaunch(page)).getByLabel('Workflow', {
+    exact: true,
+  });
+  const arrow = select.locator('xpath=following-sibling::*[1]');
+  await expect(arrow).toHaveCSS(
+    'stroke',
+    await systemColor(page, 'CanvasText'),
+  );
+  // As while a start runs.
+  await select.evaluate((node: HTMLSelectElement) => (node.disabled = true));
+  const grey = await systemColor(page, 'GrayText');
+  await expect(select).toHaveCSS('color', grey);
+  await expect(arrow).toHaveCSS('stroke', grey);
 });

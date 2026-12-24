@@ -29,8 +29,26 @@
   font-size: var(--font-size-meta);
   height: 35px;
 }
+/* A select looks like a text field; its arrow is an icon laid over it. */
+.field > .select-box {
+  position: relative;
+  font-weight: 400;
+  /* On the wrapper, not the icon: forced colors replace only an inherited one. */
+  color: var(--text-3);
+}
 .field select {
-  padding-right: 23px;
+  appearance: none;
+  padding-right: 32px;
+  text-overflow: ellipsis;
+}
+.select-box > svg {
+  position: absolute;
+  right: 10px;
+  pointer-events: none;
+}
+/* The browser fades a select that is off; its icon follows. */
+.field select:disabled + svg {
+  opacity: 0.7;
 }
 .field input:focus,
 .field select:focus,
@@ -92,47 +110,28 @@
   color: var(--accent);
   margin-left: 2px;
 }
-.workflow-path {
-  font-size: var(--font-size-meta);
-  color: var(--text-3);
-  margin-top: -8px;
-  margin-bottom: 15px;
-  overflow-wrap: anywhere;
-}
-.input-heading {
-  display: flex;
-  justify-content: space-between;
+.workflow-inputs {
   border-top: 1px solid var(--border);
+  margin-top: 16px;
   padding-top: 16px;
-  margin: 18px 0 14px;
-  font-size: var(--font-size-meta);
-  letter-spacing: 1.5px;
-  color: var(--text-3);
-}
-.input-heading > span:last-child {
-  letter-spacing: 0;
-  color: var(--text-3);
 }
 .boolean-field {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 12px;
   position: relative;
-  margin: 2px 0 17px;
-  padding: 3px 0;
+  /* The row is taller than its text; the text keeps the distance of a field. */
+  margin: -6px 0 8px;
+  padding: 6px 0;
   cursor: pointer;
 }
 .boolean-field strong {
-  display: block;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: var(--font-size-meta);
   font-weight: 500;
   color: var(--text);
-}
-.boolean-field small {
-  display: block;
-  font-size: var(--font-size-meta);
-  color: var(--text-3);
-  margin-top: 5px;
 }
 .boolean-field input {
   position: absolute;

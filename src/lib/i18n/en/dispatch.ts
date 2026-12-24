@@ -45,14 +45,10 @@ export const dispatch: typeof German = {
     defaultBranch: ' · default branch',
   },
   inputs: {
-    heading: 'INPUTS',
-    count: (count: number) => (count === 1 ? '1 input' : `${count} inputs`),
+    group: 'Inputs',
     types: {
-      string: 'Text',
       number: 'Number',
-      choice: 'Choice',
       environment: 'Environment',
-      boolean: 'Yes/No',
     },
     unset: 'Not set',
   },

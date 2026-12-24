@@ -123,15 +123,17 @@
   </div>
   <div class="settings-section">
     <label class="field">
-      <span>{m().accounts.tab.scenario}</span><select
-        aria-label={m().accounts.tab.scenario}
-        value={scenario}
-        onchange={(event) => chooseScenario(event.currentTarget.value)}
-      >
-        {#each SCENARIOS as item (item)}<option value={item}>
-            {m().accounts.tab.scenarios[item]}
-          </option>{/each}
-      </select>
+      <span>{m().accounts.tab.scenario}</span><span class="select-box">
+        <select
+          aria-label={m().accounts.tab.scenario}
+          value={scenario}
+          onchange={(event) => chooseScenario(event.currentTarget.value)}
+        >
+          {#each SCENARIOS as item (item)}<option value={item}>
+              {m().accounts.tab.scenarios[item]}
+            </option>{/each}
+        </select><Icon name="down" size={14} />
+      </span>
     </label>
     <button class="reset-button" onclick={() => onReset()} disabled={busy}>
       <Icon name="refresh" size={13} />{m().accounts.tab.reset}<span>
