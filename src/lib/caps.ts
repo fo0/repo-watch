@@ -26,10 +26,10 @@ export class SteadyCap<T> {
   #open: (row: T) => boolean;
   /** Which rows were lifted over the cap when last shown. */
   #lifted = new Map<string, boolean>();
-  /** The section's rows, and those last shown by their places. */
-  #rows = '';
+  /** What the user made of the section, and the rows last shown by place. */
+  #own = '';
   #places: string[] = [];
-  /** `performance.now()` when a run last put a row in another place. */
+  /** `performance.now()` when a refresh last put a row in another place. */
   #movedAt = new Map<string, number>();
 
   constructor(cap: number, id: (row: T) => string, open: (row: T) => boolean) {
@@ -40,9 +40,10 @@ export class SteadyCap<T> {
 
   /**
    * The rows to show (`capped`). While `held`, a row stays lifted, or not, as
-   * it was; one that was not there yet goes by its run.
+   * it was; one that was not there yet goes by its run. `own` changes with
+   * what the user makes of the section: where a row goes then is no surprise.
    */
-  show(rows: T[], held: boolean): T[] {
+  show(rows: T[], held: boolean, own = rows.map(this.#id).join()): T[] {
     const known = held ? this.#lifted : null;
     this.#lifted = new Map(
       rows.map((row) => {
@@ -55,14 +56,13 @@ export class SteadyCap<T> {
       this.#cap,
       (row) => !!this.#lifted.get(this.#id(row)),
     );
-    const [ids, places] = [rows.map(this.#id).join(), shown.map(this.#id)];
-    // With other rows in the section it was the user who changed it.
-    if (ids === this.#rows)
+    const places = shown.map(this.#id);
+    if (own === this.#own)
       places.forEach((id, place) => {
         if (id !== this.#places[place])
           this.#movedAt.set(id, performance.now());
       });
-    this.#rows = ids;
+    this.#own = own;
     this.#places = places;
     return shown;
   }
@@ -70,7 +70,7 @@ export class SteadyCap<T> {
   /** Every row, as a search shows them; afterwards the section starts anew. */
   all(rows: T[]): T[] {
     this.#lifted.clear();
-    this.#rows = '';
+    this.#own = '';
     this.#places = [];
     return rows;
   }

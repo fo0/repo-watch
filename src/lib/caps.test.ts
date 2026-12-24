@@ -80,6 +80,18 @@ describe('SteadyCap', () => {
     expect(moving(cap)).toBe('g');
   });
 
+  it('is unsettled below a row that went without the user', () => {
+    const { cap } = setup();
+    const show = (rows: string, own: string) =>
+      cap.show(letters(rows), false, own).join('');
+    expect(show('abcDefg', 'mine')).toBe('abD');
+    expect(show('acDefg', 'mine')).toBe('acD');
+    expect(moving(cap)).toBe('c');
+    vi.advanceTimersByTime(GUARD_MS);
+    expect(show('cDefg', 'mine without a')).toBe('cD');
+    expect(moving(cap)).toBe('');
+  });
+
   it('stays settled when the user removes a row or searches', () => {
     const { cap, show } = setup();
     show('abcDe');

@@ -1,14 +1,10 @@
-<script lang="ts" module>
-  /** How long rows may go on moving after a turn of the wheel. */
-  const SCROLL_MS = 1000;
-</script>
-
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import { ArmedConfirm, GUARD_MS } from './armedConfirm.svelte';
   import { ignoreHeld } from './focus';
   import { m } from './i18n/index.svelte';
+  import { aimedAt } from './mouseAim';
   import type { RunAccess } from './runAccess';
   import { runLabel } from './runs';
   import type { Run } from './types';
@@ -57,13 +53,6 @@
   /** For a moment no press counts, and the button looks off. */
   let guarding = $state(false);
   let guard: ReturnType<typeof setTimeout> | undefined;
-  /**
-   * The user brought mouse and button together, by a move or by the wheel: the
-   * button did not just come to stand under a mouse at rest.
-   */
-  let aimed = false;
-  /** `performance.now()` of the last turn of the wheel. */
-  let scrolled = -Infinity;
   /** What the button meant when a pointer or a key went down on it. */
   let pointed: { id: number; meaning: string } | undefined;
   let keyed: string | undefined;
@@ -83,13 +72,14 @@
   /** '' in the guard: that press counts for nothing. */
   const meant = () => (settled() && meaning) || '';
 
-  function pointerdown({ button, pointerId: id, pointerType }: PointerEvent) {
-    // Meant for the row that stood here before: the button shows that the
-    // press did not count.
-    const meantHere = rowSettled() && (aimed || pointerType !== 'mouse');
-    if (button === 0 && !meantHere && !guarding) pause();
-    aimed = true;
-    pointed = { id, meaning: meant() };
+  function pointerdown(event: PointerEvent & { currentTarget: Element }) {
+    if (event.button === 0) {
+      const meantHere = aimedAt(event) && rowSettled();
+      // Else it was meant for the row that stood here before: the button shows
+      // that the press did not count.
+      if (!meantHere && !guarding) pause();
+    }
+    pointed = { id: event.pointerId, meaning: meant() };
   }
   function press(event: MouseEvent) {
     // The click of a finger that went down on another row's button lands here
@@ -117,8 +107,6 @@
   }
 </script>
 
-<svelte:window onwheel={() => (scrolled = performance.now())} />
-
 <!-- One button in every state, so focus and a pressed key stay on it. The slot
      keeps its size: „Abbrechen?“ grows out of it to the left, over what stands
      there, so nothing beside it moves. -->
@@ -145,9 +133,6 @@
             ? text.confirmTitle
             : text.run}
       onclick={press}
-      onpointerenter={() => (aimed = performance.now() - scrolled < SCROLL_MS)}
-      onpointermove={() => (aimed = true)}
-      onpointerleave={() => (aimed = false)}
       onpointerdown={pointerdown}
       onblur={() => {
         keyed = undefined;

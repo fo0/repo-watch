@@ -1,5 +1,10 @@
 import { expect, type Locator, type Page } from '@playwright/test';
-import { installTauriMock, pushSnapshot, type TauriMock } from './tauriMock';
+import {
+  installTauriMock,
+  pushSnapshot,
+  readCalls,
+  type TauriMock,
+} from './tauriMock';
 
 /**
  * Native panel (labelled IPC mock) with more favorites and repositories than
@@ -10,6 +15,8 @@ const NOW = Date.parse('2026-11-01T12:00:00Z');
 export const MINUTE = 60_000;
 /** How long a press does not count after rows or its meaning changed. */
 export const GUARD = 1500;
+/** How long rows hold still after the user last did something in them. */
+export const STEADY = 5000;
 const ago = (minutes: number) => new Date(NOW - minutes * MINUTE).toISOString();
 export const upTo = (n: number) =>
   Array.from({ length: n }, (_, index) => index + 1);
@@ -84,6 +91,8 @@ type State = {
   runs: object[];
   pins: ReturnType<typeof favorite>[];
   hidden: object[];
+  /** Ids of repositories the account does not list any more. */
+  gone: string[];
 };
 let mock: TauriMock<State>;
 
@@ -120,6 +129,7 @@ export async function open(
           return null;
         return structuredClone({
           ...snapshot,
+          repos: snapshot.repos.filter(({ id }) => !state.gone.includes(id)),
           runs: state.runs,
           pins: state.pins,
           hiddenRepos: state.hidden,
@@ -127,7 +137,13 @@ export async function open(
       },
     {
       arg: { snapshot },
-      state: { runs: [], pins: upTo(9).map(favorite), hidden: [], ...state },
+      state: {
+        runs: [],
+        pins: upTo(9).map(favorite),
+        hidden: [],
+        gone: [],
+        ...state,
+      },
     },
   );
   await page.goto('/');
@@ -141,8 +157,25 @@ export async function report(page: Page, ...runs: object[]) {
   await pushSnapshot(page);
 }
 
+/** The same for a repository that is not there any more. */
+export async function lose(page: Page, n: number) {
+  await mock.configure({ gone: [`repo-${n}`] });
+  await pushSnapshot(page);
+}
+
+/** The repositories a favorite was started in, and the runs to cancel. */
+export const starts = async (page: Page) =>
+  (await readCalls(page, 'dispatch_workflow')).map(
+    ({ args }) => (args as { request: { repoId: string } }).request.repoId,
+  );
+export const cancels = async (page: Page) =>
+  (await readCalls(page, 'cancel_run')).map(({ args }) => args);
+
 export const row = (page: Page, n: number) =>
   page.locator(`[data-pin-id="pin-${n}"]`);
+/** The round button of a favorite, whatever it means. */
+export const button = (page: Page, n: number) =>
+  row(page, n).locator('.run-stop-slot > button');
 export const card = (page: Page, n: number) =>
   page.locator(`[data-repo-id="repo-${n}"]`);
 export const center = async (target: Locator) => {

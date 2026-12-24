@@ -48,7 +48,7 @@
     access: RunAccess;
     /** A non-blank search query is active; it lifts the caps. */
     searching: boolean;
-    /** The pointer is at work: no row comes or goes because of its run. */
+    /** The user is at work: no row comes or goes because of its run. */
     held: boolean;
     /** The missing account step, shown instead of the sections. */
     setup: NextStep | null;
@@ -75,8 +75,15 @@
     ({ repo }) => repo.id,
     ({ runs }) => runs.some(isActive),
   );
+  /** Which favorites the user has, also of a repository that is gone. */
+  const saved = $derived(
+    [
+      panel.accountId,
+      ...(panel.snapshot?.pins ?? []).map(({ id }) => id),
+    ].join(),
+  );
   const shownPins = $derived(
-    searching ? pinCap.all(pins) : pinCap.show(pins, held),
+    searching ? pinCap.all(pins) : pinCap.show(pins, held, saved),
   );
   const shownGroups = $derived(
     searching ? groupCap.all(groups) : groupCap.show(groups, held),

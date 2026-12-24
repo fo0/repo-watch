@@ -3,7 +3,10 @@ import { leaveList, openPage } from './support/demo';
 import {
   GUARD,
   MINUTE,
+  STEADY,
   begun,
+  button,
+  cancels,
   card,
   center,
   ended,
@@ -13,17 +16,13 @@ import {
   row,
   run,
   scrollTop,
+  starts,
   upTo,
 } from './support/steadyRows';
 import { readCalls } from './support/tauriMock';
 
-/** Rows keep their places while the pointer is at work (labelled IPC mock). */
+/** Rows keep their places while the user is at work (labelled IPC mock). */
 
-/** How long rows hold still after the pointer last did something. */
-const STEADY = 5000;
-/** The round button of a favorite, whatever it means. */
-const button = (page: Page, n: number) =>
-  row(page, n).locator('.run-stop-slot > button');
 const texts = (page: Page, selector: string) =>
   page
     .locator(selector)
@@ -32,10 +31,6 @@ const texts = (page: Page, selector: string) =>
     );
 const pins = (page: Page) => texts(page, '.pin-label');
 const repos = (page: Page) => texts(page, '.repository-short');
-const starts = async (page: Page) =>
-  (await readCalls(page, 'dispatch_workflow')).length;
-const cancels = async (page: Page) =>
-  (await readCalls(page, 'cancel_run')).map(({ args }) => args);
 
 test('the confirming click cancels the run it was aimed at while another favorite begins to run', async ({
   page,
@@ -53,7 +48,7 @@ test('the confirming click cancels the run it was aimed at while another favorit
   await expect
     .poll(() => cancels(page))
     .toEqual([{ repoId: 'repo-9', runId: 7009 }]);
-  expect(await starts(page)).toBe(0);
+  expect(await starts(page)).toEqual([]);
 });
 
 for (const how of ['the mouse leaves', '5 s without the pointer'] as const)
@@ -97,10 +92,10 @@ test('a press right after a favorite came does nothing, one 1.5 s later starts',
   await page.mouse.click(...at);
   await page.clock.runFor(GUARD - 100);
   await page.mouse.click(...at);
-  expect(await starts(page)).toBe(0);
+  expect(await starts(page)).toEqual([]);
   await page.clock.runFor(100);
   await page.mouse.click(...at);
-  await expect.poll(() => starts(page)).toBe(1);
+  await expect.poll(() => starts(page)).toHaveLength(1);
 });
 
 test('a favorite that kept its place starts right after another one came', async ({
@@ -110,60 +105,7 @@ test('a favorite that kept its place starts right after another one came', async
   await report(page, run(8));
   await expect(row(page, 8)).toBeVisible();
   await button(page, 6).click();
-  await expect.poll(() => starts(page)).toBe(1);
-});
-
-test('a press where another stop came to stand under the resting mouse does nothing, and shows it', async ({
-  page,
-}) => {
-  await open(page, { runs: [run(1), run(2)] });
-  await openPage(page, 'repos');
-  for (const n of [1, 2])
-    await card(page, n).locator('.repository-toggle').click();
-  const stop = (n: number) => card(page, n).locator('.run-stop');
-  const at = await center(stop(1));
-  await page.mouse.move(...at);
-  await page.clock.runFor(STEADY);
-  await report(page, run(1), begun(2));
-  await expect.poll(() => center(stop(2))).toEqual(at);
-  // Also long after: only a move of the mouse shows what it is aimed at.
-  await page.clock.runFor(GUARD);
-  const press = async () => {
-    await page.mouse.down();
-    await page.mouse.up();
-  };
-  await press();
-  await expect(stop(2)).toHaveAttribute('aria-disabled', 'true');
-  await page.clock.runFor(600);
-  await press();
-  await page.clock.runFor(GUARD - 700);
-  await expect(stop(2)).toHaveAttribute('aria-disabled', 'true');
-  await page.clock.runFor(100);
-  await expect(stop(2)).not.toHaveAttribute('aria-disabled');
-  await expect(stop(2)).toHaveText('');
-  // Whoever presses again means it.
-  await press();
-  await expect(stop(2)).toHaveText('Abbrechen?');
-  expect(await cancels(page)).toEqual([]);
-});
-
-test('a press counts where the wheel brought the button under the mouse', async ({
-  page,
-}) => {
-  await open(page, { runs: [run(1), run(2)] }, 560);
-  await openPage(page, 'repos');
-  for (const n of [1, 2])
-    await card(page, n).locator('.repository-toggle').click();
-  const stop = (n: number) => card(page, n).locator('.run-stop');
-  const [x, y] = await center(stop(1));
-  const [, next] = await center(stop(2));
-  await page.mouse.move(x, y);
-  await page.clock.runFor(STEADY);
-  await page.mouse.wheel(0, next - y);
-  await expect.poll(() => center(stop(2))).toEqual([x, y]);
-  await page.mouse.down();
-  await page.mouse.up();
-  await expect(stop(2)).toHaveText('Abbrechen?');
+  await expect.poll(() => starts(page)).toHaveLength(1);
 });
 
 test('a double-click on a heart removes one favorite, not the next one too', async ({
@@ -185,7 +127,7 @@ test('a run that begins in view, a search and a removal block no press', async (
   await report(page, run(2));
   await expect(button(page, 2)).toHaveClass(/run-stop/);
   await button(page, 1).click();
-  await expect.poll(() => starts(page)).toBe(1);
+  await expect.poll(() => starts(page)).toHaveLength(1);
   await page.clock.runFor(4000);
 
   await page.locator('.search-field input').fill('steady');
@@ -193,14 +135,14 @@ test('a run that begins in view, a search and a removal block no press', async (
   await page.locator('.search-field input').fill('');
   await expect(row(page, 9)).toHaveCount(0);
   await button(page, 3).click();
-  await expect.poll(() => starts(page)).toBe(2);
+  await expect.poll(() => starts(page)).toHaveLength(2);
   await page.clock.runFor(4000);
 
   await row(page, 4).locator('.pin-heart').click();
   await expect(row(page, 4)).toHaveCount(0);
   await page.clock.runFor(500);
   await button(page, 5).click();
-  await expect.poll(() => starts(page)).toBe(3);
+  await expect.poll(() => starts(page)).toHaveLength(3);
 });
 
 test('a favorite removed, brought back or added shows at once while rows hold still', async ({

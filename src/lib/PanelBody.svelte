@@ -10,6 +10,7 @@
   import SectionPage from './SectionPage.svelte';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
+  import { trackMouse, trackWheel } from './mouseAim';
   import type { Panel } from './panel.svelte';
   import { repositoryActivity } from './repoActivity';
   import { runAccess } from './runAccess';
@@ -125,6 +126,12 @@
     shown = { page: view.page, list, ids: groups.map(repoId) };
   });
 </script>
+
+<svelte:window
+  onpointermove={trackMouse}
+  onpointerover={trackMouse}
+  onwheel={trackWheel}
+/>
 
 <!-- Keyed by page: Ctrl+1/2/3 from one page to another focuses a new title,
      which assistive tech announces; a reused, already focused one is silent. -->
