@@ -5,12 +5,17 @@
   import RepositoryList from './RepositoryList.svelte';
   import RunMenu from './RunMenu.svelte';
   import SectionHeader, { SECTION_ICONS } from './SectionHeader.svelte';
-  import { CAPS, capped } from './caps';
+  import { CAPS, SteadyCap } from './caps';
+  import { minuteClock } from './clock';
   import { holdFocus, landing, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
-  import { favoriteRun, type repositoryActivity } from './repoActivity';
+  import {
+    favoriteRun,
+    isCurrent,
+    type repositoryActivity,
+  } from './repoActivity';
   import type { RunAccess } from './runAccess';
   import { isActive } from './runs';
   import type { Pin } from './types';
@@ -26,6 +31,7 @@
     accountName,
     access,
     searching,
+    held,
     setup,
     onClearQuery,
   }: {
@@ -41,6 +47,8 @@
     access: RunAccess;
     /** A non-blank search query is active; it lifts the caps. */
     searching: boolean;
+    /** The pointer is at work: no row comes or goes because of its run. */
+    held: boolean;
     /** The missing account step, shown instead of the sections. */
     setup: NextStep | null;
     onClearQuery: () => void;
@@ -48,15 +56,24 @@
 
   const pinRun = (pin: Pin) =>
     panel.snapshot ? favoriteRun(panel.snapshot, pin) : null;
+  const pinCap = new SteadyCap<Pin>(
+    CAPS.favorites,
+    ({ id }) => id,
+    (pin) => {
+      const last = pinRun(pin);
+      return !!last && isCurrent(last, $minuteClock);
+    },
+  );
+  const groupCap = new SteadyCap<(typeof groups)[number]>(
+    CAPS.repos,
+    ({ repo }) => repo.id,
+    ({ runs }) => runs.some(isActive),
+  );
   const shownPins = $derived(
-    searching
-      ? pins
-      : capped(pins, CAPS.favorites, (pin) => !!pinRun(pin)?.active),
+    searching ? pinCap.all(pins) : pinCap.show(pins, held),
   );
   const shownGroups = $derived(
-    searching
-      ? groups
-      : capped(groups, CAPS.repos, ({ runs }) => runs.some(isActive)),
+    searching ? groupCap.all(groups) : groupCap.show(groups, held),
   );
   /** A search lists only the sections with a match. */
   const showsFavorites = $derived(!searching || pins.length > 0);
@@ -141,6 +158,7 @@
           onLaunch={modals.launchPin}
           lastRun={pinRun}
           {access}
+          rowsSettled={pinCap.settled}
           demo={panel.demo}
         />{:else}<p class="section-empty">
           {m().shell.overview.noFavorites}

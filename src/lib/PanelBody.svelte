@@ -15,6 +15,7 @@
   import { runAccess } from './runAccess';
   import { historyRuns } from './runs';
   import { matchesTerms, searchTerms } from './search';
+  import { SteadyRows, keepOrder } from './steadyRows.svelte';
   import { pageTitle, type PanelView } from './view.svelte';
 
   let {
@@ -77,8 +78,20 @@
       ) ?? []
     );
   });
-  const groups = $derived(
+  const sorted = $derived(
     data ? repositoryActivity(data, accountId, query) : [],
+  );
+  const steady = new SteadyRows();
+  type Group = (typeof sorted)[number];
+  const repoId = ({ repo }: Group) => repo.id;
+  /** An order and a place in the list hold for one account and search. */
+  const list = $derived(`${accountId}|${query}`);
+  /** What the body showed after its last update. */
+  let shown = { page: '', list: '', ids: [] as string[] };
+  const groups = $derived(
+    steady.held && shown.page === view.page && shown.list === list
+      ? keepOrder(sorted, shown.ids, repoId)
+      : sorted,
   );
   /** The same next step on every page while no account is chosen. */
   const setup = $derived.by((): NextStep | null => {
@@ -98,10 +111,18 @@
         };
   });
 
-  // A new page starts at its top; going back scrolls to the focused opener.
+  // A page starts at its top; the overview comes back at the place it was left.
+  let left = { list: '', top: 0 };
+  $effect.pre(() => {
+    if (view.page !== 'overview' && shown.page === 'overview')
+      left = { list: shown.list, top: content?.scrollTop ?? 0 };
+  });
   $effect(() => {
-    void view.page;
-    if (content) content.scrollTop = 0;
+    if (content && shown.page !== view.page) {
+      view.placeKept = view.page === 'overview' && left.list === list;
+      content.scrollTop = view.placeKept ? left.top : 0;
+    }
+    shown = { page: view.page, list, ids: groups.map(repoId) };
   });
 </script>
 
@@ -132,7 +153,7 @@
         </button>{/if}
     </SectionPage>
   {/key}{/if}
-<div class="content" bind:this={content}>
+<div class="content" bind:this={content} use:steady.watch>
   {@render top()}
   {#if !snapshot}
     <EmptyState
@@ -160,6 +181,7 @@
       {accountName}
       {access}
       {searching}
+      held={steady.held}
       {setup}
       {onClearQuery}
     />

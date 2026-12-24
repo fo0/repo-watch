@@ -65,6 +65,9 @@ export async function expectPage(page: Page, name: PanelPage) {
   else await expect(title).toHaveText(PAGE_TITLES[name]);
 }
 
+/** The mouse leaves the list, whose rows keep their places until then. */
+export const leaveList = (page: Page) => page.mouse.move(0, 0);
+
 /** Loads the browser demo and opens the Verlauf. */
 export async function openDemoActivity(page: Page) {
   await page.goto('/');

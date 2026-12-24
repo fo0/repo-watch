@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { capped } from './caps';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { GUARD_MS } from './armedConfirm.svelte';
+import { SteadyCap, capped } from './caps';
 
 const letters = (text: string) => [...text];
 /** Upper case stands for a row with an open run. */
@@ -24,5 +25,62 @@ describe('capped', () => {
   it('shows a single row left over instead of „+1 weitere“', () => {
     expect(shown('abcde', 4)).toBe('abcde');
     expect(shown('abcdeF', 4)).toBe('abcdeF');
+  });
+});
+
+describe('SteadyCap', () => {
+  beforeEach(() => void vi.useFakeTimers());
+  afterEach(() => void vi.useRealTimers());
+
+  const id = (row: string) => row.toLowerCase();
+  const setup = () => {
+    const cap = new SteadyCap<string>(2, id, open);
+    const show = (rows: string, held = false) =>
+      cap.show(letters(rows), held).join('');
+    return { cap, show };
+  };
+
+  it('goes by the runs at first and after the hold, by what was shown during it', () => {
+    const { show } = setup();
+    expect(show('abcdE', true)).toBe('abE');
+    expect(show('abCde', true)).toBe('abe');
+    expect(show('abCde')).toBe('abC');
+  });
+
+  it('shows at once what the user removes, adds or brings back', () => {
+    const { show } = setup();
+    show('abcdeF');
+    expect(show('abcdF', true)).toBe('abF');
+    // One left over is shown as well.
+    expect(show('bcdF', true)).toBe('bcdF');
+    expect(show('bcdeFG', true)).toBe('bcFG');
+  });
+
+  it('is unsettled for a while once rows came or went with their runs', () => {
+    const { cap, show } = setup();
+    show('abcde');
+    expect(cap.settled()).toBe(true);
+    // A run in view or a refresh without one moves nothing.
+    show('aBcde');
+    show('abcde');
+    expect(cap.settled()).toBe(true);
+    show('abcDe');
+    expect(cap.settled()).toBe(false);
+    vi.advanceTimersByTime(GUARD_MS - 1);
+    expect(cap.settled()).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(cap.settled()).toBe(true);
+    show('abcde');
+    expect(cap.settled()).toBe(false);
+  });
+
+  it('stays settled when the user removes a row or searches', () => {
+    const { cap, show } = setup();
+    show('abcDe');
+    show('acDe');
+    expect(cap.all(letters('acDe')).join('')).toBe('acDe');
+    // After a search the runs count anew, also during a hold.
+    expect(show('Acdef', true)).toBe('Ac');
+    expect(cap.settled()).toBe(true);
   });
 });

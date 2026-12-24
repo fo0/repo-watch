@@ -45,6 +45,9 @@ test('a running start locks only its own target in every list', async ({
   await page.clock.runFor(500);
   await main.locator('.run-stop').click();
   await page.clock.runFor(400);
+  // Presses count 1.5 s after the stop became the start.
+  await expect(main.locator('.pin-start')).toBeVisible();
+  await page.clock.runFor(1500);
   await expect(main.locator('.pin-start')).toBeEnabled();
   const dialog = await openLaunch(page);
   await dialog.getByRole('button', { name: 'Start simulieren' }).click();
@@ -103,6 +106,8 @@ test('a running start locks only its own target in every list', async ({
 
   // Its answer and the demo run, which has the stop in the start's place.
   await page.clock.runFor(4000);
+  await expect(row('Windows build').locator('.pin-start')).toBeVisible();
+  await page.clock.runFor(1500);
   await expect(row('Windows build').locator('.pin-start')).toBeEnabled();
   await expect(desktopRow).toBeEnabled();
   await openPage(page, 'favorites');

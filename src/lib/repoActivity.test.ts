@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/demo.json';
 import {
+  FRESH_MS,
   favoriteRun,
+  isCurrent,
   lastActivity,
   lastRun,
   repositoryActivity,
@@ -408,5 +410,33 @@ describe('the run of a workflow', () => {
       open: 0,
     });
     expect(workflowRun(others, workflow)).toBeNull();
+  });
+});
+
+describe('isCurrent', () => {
+  const ended = '2026-10-31T09:00:00Z';
+  const last = (patch: Partial<Run>, active = false) => ({
+    at: '2026-10-31T08:00:00Z',
+    active,
+    run: { ...snapshot().runs[0]!, updatedAt: ended, ...patch },
+  });
+  const after = (time: number) => Date.parse(ended) + time;
+
+  it('holds while a run is open and for 10 minutes after it ended', () => {
+    const open = last({ status: 'in_progress' }, true);
+    expect(isCurrent(open, after(5 * FRESH_MS))).toBe(true);
+    for (const conclusion of ['success', 'failure', 'cancelled'] as const) {
+      const over = last({ status: 'completed', conclusion });
+      // The minute clock may be behind the run's end.
+      expect(isCurrent(over, after(-1000))).toBe(true);
+      expect(isCurrent(over, after(FRESH_MS - 1))).toBe(true);
+      expect(isCurrent(over, after(FRESH_MS))).toBe(false);
+    }
+    expect(FRESH_MS).toBe(600_000);
+  });
+
+  it('leaves out a stuck run and one known by time only', () => {
+    expect(isCurrent(last({ status: 'stuck' }), after(0))).toBe(false);
+    expect(isCurrent({ at: ended, active: false }, after(0))).toBe(false);
   });
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
-  import { ArmedConfirm } from './armedConfirm.svelte';
+  import { ArmedConfirm, GUARD_MS } from './armedConfirm.svelte';
   import { ignoreHeld } from './focus';
   import { m } from './i18n/index.svelte';
   import type { RunAccess } from './runAccess';
@@ -13,6 +13,7 @@
     repo,
     access,
     start,
+    rowsSettled = () => true,
   }: {
     run: Run | undefined;
     /** Full repository name, e.g. `owner/name`. */
@@ -27,14 +28,16 @@
       off: boolean;
       act: () => void;
     };
+    /** False right after rows moved: what the pointer hits was not aimed at. */
+    rowsSettled?: (() => boolean) | undefined;
   } = $props();
-
-  /** How long a press does not count after the button changed its meaning. */
-  const GUARD_MS = 1500;
 
   /** The button asks „Abbrechen?“ first; a second click cancels. */
   const confirm = new ArmedConfirm<number>();
-  onDestroy(confirm.disarm);
+  onDestroy(() => {
+    confirm.disarm();
+    clearTimeout(guard);
+  });
   const stop = $derived(run && access.canCancel(run) ? run : null);
   const text = $derived(m().runs.cancel);
   const name = $derived(stop ? runLabel(stop, repo) : '');
@@ -46,20 +49,24 @@
   // the other.
   const meaning = $derived(stop ? `stop ${stop.id}` : start ? 'start' : null);
   let known: string | null = null;
-  /** `performance.now()` of the last change; a wall-clock jump never ends it. */
-  let changedAt = -Infinity;
+  /** The meaning changed just now: no press counts, and the button looks off. */
+  let guarding = $state(false);
+  let guard: ReturnType<typeof setTimeout> | undefined;
   /** What the button meant when a pointer or a key went down on it. */
   let pointed: { id: number; meaning: string } | undefined;
   let keyed: string | undefined;
   $effect.pre(() => {
     if (meaning === known) return;
     // A button that was not there has no other meaning to be mistaken for.
-    if (known && meaning) changedAt = performance.now();
+    if (known && meaning) {
+      guarding = true;
+      clearTimeout(guard);
+      guard = setTimeout(() => (guarding = false), GUARD_MS);
+    }
     known = meaning;
     confirm.disarm();
   });
-  const settled = () =>
-    meaning === known && performance.now() - changedAt >= GUARD_MS;
+  const settled = () => meaning === known && !guarding;
   /** '' in the guard: that press counts for nothing. */
   const meant = () => (settled() && meaning) || '';
 
@@ -104,7 +111,9 @@
           : armed
             ? text.armedLabel(name)
             : text.label(name)}
-      aria-disabled={(stop ? stopping : start?.off) ? 'true' : undefined}
+      aria-disabled={guarding || (stop ? stopping : start?.off)
+        ? 'true'
+        : undefined}
       title={!stop
         ? start?.title
         : stopping
@@ -114,7 +123,7 @@
             : text.run}
       onclick={press}
       onpointerdown={({ pointerId: id }) =>
-        (pointed = { id, meaning: meant() })}
+        (pointed = { id, meaning: rowsSettled() ? meant() : '' })}
       onblur={() => {
         keyed = undefined;
         confirm.disarm();

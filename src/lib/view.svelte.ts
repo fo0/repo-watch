@@ -33,11 +33,15 @@ function focused() {
  */
 const focusKey = (opener: HTMLElement | null) =>
   opener?.closest<HTMLElement>('[data-focus-key]')?.dataset.focusKey ?? null;
-/** The opener, else its rebuilt twin, else the button that opens the page. */
+/**
+ * The opener, else its rebuilt twin, else the button that opens the page.
+ * `preventScroll` leaves an overview that came back at its place there.
+ */
 function focusBack(
   opener: HTMLElement | null,
   key: string | null,
   page: SubPage,
+  preventScroll: boolean,
 ) {
   const twin = key
     ? document.querySelector<HTMLElement>(
@@ -48,7 +52,7 @@ function focusBack(
     [opener, twin].find(usable) ??
     document.querySelector<HTMLElement>(`[data-maximize="${page}"]`) ??
     landing()
-  )?.focus();
+  )?.focus({ preventScroll });
 }
 
 /**
@@ -63,6 +67,8 @@ export class PanelView {
   query = $state('');
   /** Element that opened the current page; not reactive, focus only. */
   opener: HTMLElement | null = null;
+  /** Set by the body: the overview is back at the place it was left at. */
+  placeKept = false;
   #openerKey: string | null = null;
   #panel: RunReveal;
 
@@ -113,7 +119,8 @@ export class PanelView {
     const [opener, key] = [this.opener, this.#openerKey];
     this.page = 'overview';
     this.#remember(null);
-    if (hasDom()) void tick().then(() => focusBack(opener, key, left));
+    if (hasDom())
+      void tick().then(() => focusBack(opener, key, left, this.placeKept));
     return true;
   };
 

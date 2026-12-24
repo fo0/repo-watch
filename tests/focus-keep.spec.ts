@@ -71,6 +71,9 @@ test('a direct start keeps focus on its button while it runs and after it settle
   await expect(button).toHaveAccessibleName(/#9001 abbrechen$/);
   await expect(button).toBeFocused();
   await page.clock.runFor(4000);
+  // The run is over; a press on the start counts 1.5 s later.
+  await expect(start).toBeFocused();
+  await page.clock.runFor(1500);
   await expect(start).toBeEnabled();
   await expect(start).toBeFocused();
 });

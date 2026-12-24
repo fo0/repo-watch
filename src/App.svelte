@@ -73,8 +73,8 @@
   };
   const warn = (value: string) => panel.showNotice(value, 'warning');
   /**
-   * The brand leads home: the overview from its top, without a search. From
-   * a maximized page focus returns to its opener; on the overview it stays.
+   * The brand leads home: the overview without a search, back from a page as
+   * with its back arrow; on the overview itself to its top, focus stays.
    */
   function goHome() {
     view.query = '';

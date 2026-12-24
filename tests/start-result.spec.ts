@@ -259,8 +259,11 @@ test('a direct start keeps its result when another dialog opens meanwhile', asyn
   ).toBeDisabled();
   await page.clock.runFor(400);
   await expect(page.getByText(/Quick build: .*Demo-Run #9001/)).toBeVisible();
-  // The demo run ends, and with it the stop in the start's place.
+  // The demo run ends, and with it the stop in the start's place; presses
+  // count 1.5 s later.
   await page.clock.runFor(4000);
+  await expect(card.locator('.pin-start')).toBeVisible();
+  await page.clock.runFor(1500);
   await expect(
     card.getByRole('button', {
       name: 'launch-kit-demo · Quick build jetzt starten',

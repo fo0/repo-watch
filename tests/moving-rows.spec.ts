@@ -1,6 +1,6 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
-import { openPage } from './support/demo';
+import { leaveList, openPage } from './support/demo';
 import { menuButton, openNative, repoRow } from './support/nativeRepos';
 import { installTauriMock } from './support/tauriMock';
 
@@ -30,6 +30,7 @@ test('a focused repository row that moves out of sight does not scroll the list'
   const before = await scrollToEnd(page);
   await expect(toggle).not.toBeInViewport();
 
+  await leaveList(page);
   await mock.configure({ pushed: 'bulk-01-demo' });
   await page.keyboard.press('F5');
   await expect(names(page).first()).toHaveText('demo-dev/bulk-01-demo');
@@ -248,6 +249,7 @@ for (const where of ['overview', 'repos'] as const)
     // One that only moves with its row keeps it.
     const start = kit.locator('.action-start').first();
     await start.focus();
+    await leaveList(page);
     await mock.configure({ pushed: 'website-demo' });
     await page.keyboard.press('F5');
     await expect(names(page).first()).toHaveText('demo-dev/website-demo');
@@ -303,6 +305,7 @@ for (const [what, pushed] of [
     const row = await openRowMenu(page, 'demo-dev/bulk-02-demo');
     expect(await gap(row)).toBe(4);
     const top = (await row.trigger.boundingBox())!.y;
+    await leaveList(page);
     await mock.configure({ pushed });
     await page.keyboard.press('F5');
     await expect(names(page).first()).toHaveText(`demo-dev/${pushed}`);
@@ -331,6 +334,7 @@ test('an open menu whose row moves out of sight closes and does not scroll the l
   await openPage(page, 'repos');
   const before = await scrollToEnd(page);
   const { trigger, menu } = await openRowMenu(page, 'demo-dev/bulk-11-demo');
+  await leaveList(page);
   await mock.configure({ pushed: 'bulk-11-demo' });
   await page.keyboard.press('F5');
   await expect(names(page).first()).toHaveText('demo-dev/bulk-11-demo');

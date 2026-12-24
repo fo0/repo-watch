@@ -23,6 +23,7 @@
     onLaunch,
     lastRun,
     access,
+    rowsSettled,
     help = false,
     demo = true,
   }: {
@@ -44,6 +45,8 @@
     /** What the favorite's own target does or last did (`favoriteRun`). */
     lastRun: (pin: Pin) => LastRun | null;
     access: RunAccess;
+    /** Whether the rows have stood long enough for a press on one to be meant. */
+    rowsSettled?: (() => boolean) | undefined;
     /** The uncertain marker opens its help (Favoriten page), not just a tooltip. */
     help?: boolean;
     demo?: boolean;
@@ -153,6 +156,7 @@
         run={last?.run}
         {repo}
         {access}
+        {rowsSettled}
         start={{
           name: names.start,
           title: can.reason ?? m().favorites.tiles.start,

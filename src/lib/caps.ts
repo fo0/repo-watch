@@ -1,4 +1,5 @@
 // How many rows a section of the overview shows.
+import { GUARD_MS } from './armedConfirm.svelte';
 
 /** Rows per section before „+N weitere“ leads to its page. */
 export const CAPS = { favorites: 6, repos: 10 } as const;
@@ -16,4 +17,61 @@ export function capped<T>(
 ): T[] {
   const shown = rows.filter((row, index) => index < cap || open(row));
   return rows.length - shown.length === 1 ? rows : shown;
+}
+
+/** A capped section whose rows come and go with their runs, but not at once. */
+export class SteadyCap<T> {
+  #cap: number;
+  #id: (row: T) => string;
+  #open: (row: T) => boolean;
+  /** Which rows were lifted over the cap when last shown. */
+  #lifted = new Map<string, boolean>();
+  #last = { rows: '', shown: '' };
+  /** `performance.now()` when rows last came or went with their runs. */
+  #movedAt = -Infinity;
+
+  constructor(cap: number, id: (row: T) => string, open: (row: T) => boolean) {
+    this.#cap = cap;
+    this.#id = id;
+    this.#open = open;
+  }
+
+  /**
+   * The rows to show (`capped`). While `held`, a row stays lifted, or not, as
+   * it was; one that was not there yet goes by its run.
+   */
+  show(rows: T[], held: boolean): T[] {
+    const ids = (list: T[]) => list.map(this.#id).join();
+    const known = held ? this.#lifted : null;
+    this.#lifted = new Map(
+      rows.map((row) => {
+        const id = this.#id(row);
+        return [id, known?.get(id) ?? this.#open(row)];
+      }),
+    );
+    const shown = capped(
+      rows,
+      this.#cap,
+      (row) => !!this.#lifted.get(this.#id(row)),
+    );
+    const last = { rows: ids(rows), shown: ids(shown) };
+    // With other rows in the section it was the user who changed it.
+    if (last.rows === this.#last.rows && last.shown !== this.#last.shown)
+      this.#movedAt = performance.now();
+    this.#last = last;
+    return shown;
+  }
+
+  /** Every row, as a search shows them; afterwards the section starts anew. */
+  all(rows: T[]): T[] {
+    this.#lifted.clear();
+    this.#last = { rows: '', shown: '' };
+    return rows;
+  }
+
+  /**
+   * Whether the rows have stood long enough for a press to be aimed at them:
+   * another row's button may stand under the pointer right after they moved.
+   */
+  settled = () => performance.now() - this.#movedAt >= GUARD_MS;
 }

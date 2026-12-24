@@ -81,6 +81,11 @@ async function openPanel(
 const row = (page: Page) => page.locator('.pin-row');
 /** The one button at the end of the row, whatever it means. */
 const button = (page: Page) => row(page).locator('.run-stop-slot > button');
+/** A click on the button while it is off, which Playwright else waits out. */
+const pressOff = async (page: Page) => {
+  await expect(button(page)).toHaveAttribute('aria-disabled', 'true');
+  await button(page).click({ force: true });
+};
 const starts = async (page: Page) =>
   (await readCalls(page, 'dispatch_workflow')).length;
 const cancels = async (page: Page) =>
@@ -133,6 +138,8 @@ test('two clicks cancel the run exactly once; focus stays while it is on its way
     `${RUN} #9001 wird abgebrochen`,
   );
   await expect(button(page)).toHaveAttribute('aria-disabled', 'true');
+  // The spinner says that something happens; a dimmed one would say „off“.
+  await expect(button(page)).toHaveCSS('opacity', '1');
   await expect(button(page)).toBeFocused();
   await page.clock.runFor(1000);
   await button(page).click({ force: true });
@@ -142,7 +149,7 @@ test('two clicks cancel the run exactly once; focus stays while it is on its way
   // It ends right under the next impatient press.
   await panel.refresh([ended(9001)]);
   await expectStart(page);
-  await button(page).click();
+  await pressOff(page);
   await page.keyboard.press('Enter');
   expect(await starts(page)).toBe(0);
   await expect(button(page)).toBeFocused();
@@ -198,6 +205,8 @@ test('Escape disarms and keeps focus; Tab disarms and reaches what the question 
 for (const by of ['mouse', 'Enter', 'Space'] as const) {
   const press = (page: Page) =>
     by === 'mouse' ? button(page).click() : page.keyboard.press(by);
+  const pressEarly = (page: Page) =>
+    by === 'mouse' ? pressOff(page) : page.keyboard.press(by);
 
   test(`a press meant for the stop never starts: refused for 1.5 s after the run ended (${by})`, async ({
     page,
@@ -210,9 +219,9 @@ for (const by of ['mouse', 'Enter', 'Space'] as const) {
     // The run ends between the decision to confirm and the press.
     await panel.refresh([ended(9001)]);
     await expectStart(page);
-    await press(page);
+    await pressEarly(page);
     await page.clock.runFor(GUARD - 100);
-    await press(page);
+    await pressEarly(page);
     expect(await starts(page)).toBe(0);
     await page.clock.runFor(100);
     await press(page);
@@ -227,9 +236,9 @@ for (const by of ['mouse', 'Enter', 'Space'] as const) {
     await button(page).focus();
     await panel.refresh([run(9001)]);
     await expectStop(page, 9001);
-    await press(page);
+    await pressEarly(page);
     await page.clock.runFor(GUARD - 100);
-    await press(page);
+    await pressEarly(page);
     await expectStop(page, 9001);
     await page.clock.runFor(100);
     await press(page);
@@ -378,7 +387,7 @@ test('a newer run in place of the armed one disarms; the confirming press cancel
     run(9002, { createdAt: new Date(NOW).toISOString() }),
   ]);
   await expectStop(page, 9002);
-  await button(page).click();
+  await pressOff(page);
   await expectStop(page, 9002);
   await page.clock.runFor(GUARD);
   await button(page).click();

@@ -1,5 +1,6 @@
 // Repository rows: activity, search reach and when each last ran.
 import { accountState } from './accountState';
+import { MINUTE } from './clock';
 import { isHidden } from './hiddenRepos';
 import { isFilteredOut } from './ownerFilter';
 import { fullRepo } from './model';
@@ -215,3 +216,11 @@ export function favoriteRun(
     leadingRun(own) ?? own.sort((a, b) => byStart(a, b) || b.id - a.id)[0];
   return run ? { at: runStart(run), active: isActive(run), run } : null;
 }
+
+/** How long a favorite's result counts as fresh after its run ended. */
+export const FRESH_MS = 10 * MINUTE;
+
+/** The run is open or ended just now; a stuck one is neither. */
+export const isCurrent = ({ active, run }: LastRun, now: number) =>
+  active ||
+  (run?.status === 'completed' && now - Date.parse(run.updatedAt) < FRESH_MS);
