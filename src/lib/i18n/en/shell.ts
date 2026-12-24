@@ -57,10 +57,8 @@ export const shell: typeof German = {
     maximizeTitle: (key: number) => `Maximize · Ctrl+${key}`,
     more: (n: number) => `+${n} more`,
     moreLabel: {
-      favorites: (n: number) =>
-        n === 1 ? 'Show 1 more favorite' : `Show ${n} more favorites`,
-      repos: (n: number) =>
-        n === 1 ? 'Show 1 more repository' : `Show ${n} more repositories`,
+      favorites: (n: number) => `Show ${n} more favorites`,
+      repos: (n: number) => `Show ${n} more repositories`,
     },
   },
   overview: {

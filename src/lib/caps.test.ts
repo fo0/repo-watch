@@ -15,10 +15,14 @@ describe('capped', () => {
   });
   it('adds later rows with an open run on top of the cap, in their place', () => {
     expect(shown('abcdefGhI', 4)).toBe('abcdGI');
-    expect(shown('abCdeF', 4)).toBe('abCdF');
+    expect(shown('abCdefG', 4)).toBe('abCdG');
   });
   it('gives a row with an open run below the cap no other place', () => {
     expect(shown('abCdef', 4)).toBe('abCd');
     expect(shown('ABCDef', 4)).toBe('ABCD');
+  });
+  it('shows a single row left over instead of „+1 weitere“', () => {
+    expect(shown('abcde', 4)).toBe('abcde');
+    expect(shown('abcdeF', 4)).toBe('abcdeF');
   });
 });

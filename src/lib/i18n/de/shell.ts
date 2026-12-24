@@ -56,7 +56,7 @@ export const shell = {
     backTitle: 'Zurück · Esc',
     maximize: (title: string) => `${title} maximieren`,
     maximizeTitle: (key: number) => `Maximieren · Strg+${key}`,
-    /** „+3 weitere“; the accessible name names what. */
+    /** „+3 weitere“, 2 at least (`capped`); the accessible name names what. */
     more: (n: number) => `+${n} weitere`,
     moreLabel: {
       favorites: (n: number) => `+${n} weitere Favoriten anzeigen`,

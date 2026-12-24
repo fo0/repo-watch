@@ -187,6 +187,11 @@ test('a row with an open run beyond the cap is shown in its place, on top of the
   await expect(more(page, 'favorites')).toHaveText('+3 weitere');
   expect(await repositories(page)).toEqual(upTo(10));
   await expect(more(page, 'repos')).toHaveText('+4 weitere');
+
+  // Number 8 alone would be left over: „+1 weitere“ takes no less room.
+  await report(page, [run(7), run(9)]);
+  expect(await pins(page)).toEqual(upTo(9));
+  await expect(more(page, 'favorites')).toHaveCount(0);
 });
 
 test('running gives no row another place; the favorites stay where they are', async ({
@@ -228,7 +233,7 @@ test('a favorite that leaves with its run hands focus to the nearest one', async
   for (const [control, shown, nearest] of [
     ['.pin-heart', [8], 6],
     ['.run-stop', [8], 6],
-    ['.run-state', [7, 9], 9],
+    ['.run-state-mark', [7, 9], 9],
   ] as const) {
     await report(
       page,
