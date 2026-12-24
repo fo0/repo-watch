@@ -64,7 +64,6 @@ export const repos: typeof German = {
     noAccess: 'No access',
     loadingWorkflows: 'Loading workflows…',
     noManualStart: 'No manual start',
-    running: 'running',
     removeFavorite: (workflow: string) => `Remove ${workflow} from favorites`,
     saveFavorite: (workflow: string) => `Save ${workflow} as favorite`,
     favoriteUnavailable:

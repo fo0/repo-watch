@@ -202,6 +202,7 @@
         favorite={panel.favorites.find}
         gate={panel.starts.gate}
         uncertainRefs={panel.starts.uncertainRefs}
+        {access}
         expanded={panel.expandedRepos}
         onToggle={panel.toggleRepo}
         onOpen={(repoId) => void panel.actions.openRepository(repoId)}

@@ -103,6 +103,11 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* How long the one open run runs, or what it waits for: its workflow's name
+   shortens instead. */
+.repository-status > .repository-open {
+  flex-shrink: 0;
+}
 /* When the repository last ran, after status and tag: it takes the room
    left and drops out whole, onto a clipped second line, when that is too
    little — status and tag keep their space. */
@@ -124,6 +129,17 @@
   align-items: center;
   gap: 6px;
   white-space: nowrap;
+}
+/* Next to a named run there is no room for the tag in a narrow window; the
+   workflows of the expanded card say it too. */
+@media (max-width: 460px) {
+  .repository-status:has(.repository-open) ~ .repository-tag {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
 }
 .repository-tag {
   padding: 0 7px;
@@ -184,6 +200,8 @@
   padding: 2px 10px 2px 12px;
 }
 .repository-action {
+  /* For the progress line on its lower edge. */
+  position: relative;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -192,25 +210,38 @@
 .repository-action + .repository-action {
   border-top: 1px solid var(--border);
 }
+/* Three steps as a row gets narrower: the branch or reason shortens and drops
+   out, onto a clipped second line; then the run state's text does
+   (22-run-parts.css); then the name shortens. The button's accessible name has
+   them all. */
 .action-copy {
   display: flex;
   align-items: center;
   text-align: left;
   gap: 8px;
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
   min-height: 36px;
   padding: 4px 2px;
   background: transparent;
   color: var(--text);
 }
-/* One line per workflow: the branch or reason shortens first, then the name;
-   both stay complete in the button's accessible name. */
+/* Its ring lies above the progress line. */
+.action-copy:focus-visible {
+  position: relative;
+  z-index: 1;
+}
 .action-copy > span:last-child {
-  min-width: 0;
   display: flex;
-  align-items: baseline;
-  column-gap: 7px;
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  /* One line height keeps both on one baseline, also without the detail. */
+  align-items: flex-start;
+  gap: 4px 7px;
+  min-width: 0;
+  height: 18px;
+  line-height: 18px;
+  overflow: hidden;
 }
 .action-copy strong,
 .action-copy small {
@@ -224,27 +255,14 @@
   flex: 0 1 auto;
   font-size: 13px;
   font-weight: 560;
-  line-height: 1.45;
 }
 .action-copy small {
-  /* Only the room the name leaves: the name shortens only on its own. */
-  flex: 1 1 0;
+  /* Asks for no room of its own: it gets what name and run state leave, and
+     goes once that is less than „main“ takes. */
+  flex: 1 1 28px;
+  width: 0;
   font-size: var(--font-size-meta);
   color: var(--text-3);
-}
-/* „● läuft“ after the branch while one of the workflow's runs is open. */
-.action-copy .action-running {
-  gap: 4px;
-  font-weight: 600;
-}
-/* The dot alone tells how the last run ended, before its time. */
-.action-copy .action-result {
-  margin-right: 4px;
-  vertical-align: middle;
-}
-.action-copy .tone-dot::before {
-  width: 6px;
-  height: 6px;
 }
 .action-copy:hover:not(:disabled) strong {
   color: var(--accent);
@@ -255,6 +273,9 @@
   border-radius: 50%;
   background: var(--border-strong);
   flex-shrink: 0;
+}
+.repository-action > .run-state {
+  line-height: 28px;
 }
 .favorite-button {
   min-width: 32px;
@@ -268,13 +289,14 @@
 .favorite-button[aria-pressed='true'] svg {
   fill: currentColor;
 }
-/* „Starten…“: outlined, so the favorites' filled start stays the accent. */
+/* „Starten…“: outlined, so the favorites' filled start stays the accent; low
+   enough to stay clear of the progress line. */
 .action-start {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 30px;
   padding: 0 11px;
   flex-shrink: 0;
   border: 1px solid var(--border-strong);
@@ -292,7 +314,7 @@
    branch and reason stay readable. */
 @media (max-width: 400px) {
   .action-start {
-    width: 32px;
+    width: 30px;
     padding: 0;
   }
   .action-start-label {

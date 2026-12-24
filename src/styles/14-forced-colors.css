@@ -192,8 +192,8 @@
   }
 
   /* Run strip: fills would all turn into the canvas. System colours keep the
-     cells apart: success solid, failure Mark, running Highlight, other runs
-     a text-coloured ring and empty cells a grey one. */
+     cells apart: success solid, failure Mark, running a Highlight outline that
+     fills up, other runs a text-coloured ring and empty cells a grey one. */
   .run-strip .strip-cell[data-tone] {
     forced-color-adjust: none;
     border: 1px solid CanvasText;
@@ -209,7 +209,13 @@
     background: Mark;
   }
   .run-strip .strip-cell[data-tone='run'] {
-    border-color: Highlight;
+    border: 0;
+    color: Highlight;
+  }
+  .run-strip .strip-cell > .run-progress {
+    background: none;
+  }
+  .run-strip .strip-cell > .run-progress:not(:has(.run-progress-fill)) {
     background: Highlight;
   }
 

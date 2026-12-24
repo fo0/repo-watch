@@ -202,6 +202,8 @@
           {panel}
           {modals}
           {groups}
+          {repoName}
+          {access}
           {searching}
           {setup}
           {onClearQuery}

@@ -74,6 +74,17 @@
   color: inherit;
   font-weight: 600;
 }
+/* A branch leads the text: it shortens to 44 px before the text drops out. */
+.run-state-text.with-branch {
+  display: grid;
+  grid-template-columns: minmax(min(44px, var(--letters) * 1ch), auto) auto;
+  flex: 1 1 min-content;
+}
+.run-state-branch {
+  max-width: 110px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 button.run-state:hover > .run-state-text {
   color: var(--text);
 }

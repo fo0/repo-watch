@@ -2,14 +2,7 @@ import { accountTitle } from './accountSelection';
 import { intlLocale, m } from './i18n/index.svelte';
 import { fullRepo } from './model';
 import type { LastRun } from './repoActivity';
-import {
-  duration,
-  hours,
-  isActive,
-  runStart,
-  runTone,
-  statusLabel,
-} from './runs';
+import { duration, hours, isActive, runStart } from './runs';
 import type { Run, Snapshot } from './types';
 
 /** The generic failure text, in the language in effect. */
@@ -138,26 +131,16 @@ export function runMoment(run: Run, now: number, demo = false) {
 
 /**
  * When a repository, workflow or favorite last ran, for a `<time>` element:
- * the start of its latest run. `summary` ends a row's tooltip, which is also
- * its accessible description, e.g. „Läuft gerade · Letzter Run: …“, and names
- * how that run ended while the snapshot knows it; `tone` colours its dot.
+ * the start of its latest run.
  */
 export function lastRunMoment(last: LastRun, now: number, demo = false) {
   const text = m().common;
-  const ended =
-    last.run?.status === 'completed' && last.run.conclusion
-      ? last.run
-      : undefined;
-  const title = text.moment.lastRun(
-    `${dateTime(last.at)}${demo ? text.demoTime : ''}`,
-  );
-  const result = ended ? `${title} · ${statusLabel(ended)}` : title;
   return {
     datetime: last.at,
     relative: relativeTime(last.at, now),
-    title,
-    summary: last.active ? text.moment.runningNow(result) : result,
-    tone: ended && runTone(ended),
+    title: text.moment.lastRun(
+      `${dateTime(last.at)}${demo ? text.demoTime : ''}`,
+    ),
   };
 }
 

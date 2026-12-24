@@ -5,6 +5,7 @@ import {
   lastActivity,
   lastRun,
   repositoryActivity,
+  workflowRun,
 } from './repoActivity';
 import type { Run, Snapshot } from './types';
 
@@ -333,5 +334,60 @@ describe('favoriteRun', () => {
     // The time may be that of the other branch.
     expect(known(run(2, { ...done, branch: 'develop' }))).toBeNull();
     expect(favoriteRun({ workflows: [], runs: [] }, pin)).toBeNull();
+  });
+});
+
+describe('the run of a workflow', () => {
+  const workflow = snapshot().workflows[0]!;
+  const run = (id: number, start: string, patch: Partial<Run> = {}): Run => ({
+    id,
+    repoId: workflow.repoId,
+    workflowId: workflow.id,
+    name: workflow.name,
+    branch: 'main',
+    status: 'completed',
+    conclusion: 'success',
+    createdAt: `2026-10-31T${start}:00Z`,
+    updatedAt: `2026-10-31T${start}:30Z`,
+    htmlUrl: '',
+    ...patch,
+  });
+  const open = { status: 'in_progress', conclusion: null } as const;
+
+  it('is the leading open one on any branch, with the number of open ones', () => {
+    const old = run(1, '08:00', { ...open, branch: 'develop' });
+    const newer = run(2, '09:00');
+    const queued = run(3, '10:00', { ...open, status: 'queued' });
+    expect(workflowRun([newer, old], workflow)).toEqual({
+      at: old.createdAt,
+      active: true,
+      run: old,
+      open: 1,
+    });
+    expect(workflowRun([queued, old, newer], workflow)).toMatchObject({
+      run: old,
+      open: 2,
+    });
+  });
+
+  it('else is the last one, or its time alone, or nothing', () => {
+    const others = [
+      run(4, '11:00', { ...open, workflowId: 102 }),
+      run(5, '11:00', { ...open, repoId: 'demo-personal-site' }),
+    ];
+    const last = run(2, '09:00', { branch: 'develop' });
+    expect(workflowRun([run(1, '08:00'), last, ...others], workflow)).toEqual({
+      at: last.createdAt,
+      active: false,
+      run: last,
+      open: 0,
+    });
+    const lastRunAt = '2026-10-20T07:00:00Z';
+    expect(workflowRun(others, { ...workflow, lastRunAt })).toEqual({
+      at: lastRunAt,
+      active: false,
+      open: 0,
+    });
+    expect(workflowRun(others, workflow)).toBeNull();
   });
 });

@@ -214,7 +214,8 @@ describe('run strip', () => {
     const status = (repoId: string) =>
       repositoryActivity(data, '', '').find(({ repo }) => repo.id === repoId)!
         .status;
-    // One running and one queued: both count, the running tone leads.
+    // One running and one queued: both count, the running tone leads. A single
+    // open run comes along, so the row can name it.
     expect(status('demo-personal-kit')).toEqual({
       tone: 'run',
       label: '2 aktiv',
@@ -222,6 +223,7 @@ describe('run strip', () => {
     expect(status('demo-team-tools')).toEqual({
       tone: 'wait',
       label: 'Wartet',
+      open: data.runs[2],
     });
     expect(status('demo-personal-site')).toEqual({
       tone: 'fail',
@@ -237,6 +239,7 @@ describe('run strip', () => {
     expect(status('demo-personal-kit')).toEqual({
       tone: 'queue',
       label: 'In Warteschlange',
+      open: data.runs[1],
     });
     // Nothing open: the latest update speaks.
     Object.assign(data.runs[1]!, {
@@ -247,7 +250,7 @@ describe('run strip', () => {
       tone: 'ok',
       label: 'Erfolgreich',
     });
-    // Open runs without a running one keep the first one's tone.
+    // Without a running one a waiting run leads, whatever their order.
     const open = (status: Run['status']) => ({
       ...data.runs[0]!,
       status,
@@ -255,7 +258,7 @@ describe('run strip', () => {
     });
     expect(
       repositoryStatus([open('queued'), open('waiting')], undefined),
-    ).toEqual({ tone: 'queue', label: '2 aktiv' });
+    ).toEqual({ tone: 'wait', label: '2 aktiv' });
   });
 
   it('keeps the last runs by start time, not by update, ties by run number', () => {

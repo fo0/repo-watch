@@ -68,7 +68,6 @@ export const repos = {
     noAccess: 'Kein Zugriff',
     loadingWorkflows: 'Workflows werden geladen …',
     noManualStart: 'Kein manueller Start',
-    running: 'läuft',
     removeFavorite: (workflow: string) => `${workflow} aus Favoriten entfernen`,
     saveFavorite: (workflow: string) => `${workflow} als Favorit speichern`,
     favoriteUnavailable:

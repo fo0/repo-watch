@@ -234,14 +234,13 @@ describe('relative run times', () => {
     });
     expect(runMoment(old, Date.now()).spoken).toBe('beendet am 08.06.2026');
   });
-  it('says when a scope last ran, or that it runs right now', () => {
+  it('says when a scope last ran', () => {
     expect(
       lastRunMoment({ at: at(14, 9, 30), active: false }, Date.now()),
     ).toEqual({
       datetime: at(14, 9, 30),
       relative: 'vor 3 Tagen',
       title: 'Letzter Run: 14.06.2026, 09:30',
-      summary: 'Letzter Run: 14.06.2026, 09:30',
     });
     expect(
       lastRunMoment({ at: at(1, 8), active: false }, Date.now(), true),
@@ -249,35 +248,7 @@ describe('relative run times', () => {
       relative: '01.06.2026',
       title: 'Letzter Run: 01.06.2026, 08:00 · Demo-Zeit',
     });
-    expect(
-      lastRunMoment({ at: at(17, 11, 57), active: true }, Date.now()),
-    ).toMatchObject({
-      relative: 'vor 3 Min.',
-      summary: 'Läuft gerade · Letzter Run: 17.06.2026, 11:57',
-    });
   });
-  it.each([
-    ['completed', 'success', 'ok', ' · Erfolgreich'],
-    ['completed', 'failure', 'fail', ' · Fehlgeschlagen'],
-    ['completed', 'cancelled', 'cancel', ' · Abgebrochen'],
-    // GitHub reported no result the panel knows, or the run never finished.
-    ['completed', null, undefined, ''],
-    ['stuck', null, undefined, ''],
-    ['queued', null, undefined, ''],
-  ] satisfies [Run['status'], Run['conclusion'], string | undefined, string][])(
-    'names how the last run ended: %s, %s',
-    (status, conclusion, tone, ending) => {
-      const last = {
-        at: at(14, 9, 30),
-        active: false,
-        run: run({ status, conclusion }),
-      };
-      const moment = lastRunMoment(last, Date.now());
-      expect(moment.tone).toBe(tone);
-      expect(moment.title).toBe('Letzter Run: 14.06.2026, 09:30');
-      expect(moment.summary).toBe(`${moment.title}${ending}`);
-    },
-  );
   it('counts open runs in whole minutes and lets only live ones run on', () => {
     const open = run({});
     expect(runDuration(open, Date.now(), true)).toBe('3 min');
@@ -456,7 +427,7 @@ describe('format in English', () => {
     expect(
       lastRunMoment({ at: at(17, 11, 57), active: true }, Date.now()),
     ).toMatchObject({
-      summary: 'Running now · Last run: 06/17/2026, 11:57 AM',
+      title: 'Last run: 06/17/2026, 11:57 AM',
     });
   });
 });

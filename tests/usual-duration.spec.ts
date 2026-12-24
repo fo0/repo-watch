@@ -526,7 +526,9 @@ for (const width of [480, 360])
     await expect(card.locator('.repository-head .tone-dot')).toHaveCount(0);
     await card.locator('.repository-toggle').click();
     const action = (name: string) =>
-      card.getByRole('button', { name: `${name} · main`, exact: true });
+      card.locator('.repository-action').filter({
+        has: page.getByRole('button', { name: `${name} · main`, exact: true }),
+      });
     await expect(action('Nightly').locator('.tone-dot')).toHaveAttribute(
       'data-tone',
       'fail',
@@ -536,8 +538,9 @@ for (const width of [480, 360])
       'ok',
     );
     await expect(action('Archive sync').locator('.tone-dot')).toHaveCount(0);
-    await expect(action('Nightly')).toHaveAccessibleDescription(
-      'Nightly · main · Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen',
+    await expect(action('Nightly').locator('.run-state')).toHaveAttribute(
+      'title',
+      'Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen\nIm Verlauf anzeigen',
     );
     const lines = await card
       .locator('.action-copy small')

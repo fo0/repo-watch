@@ -165,6 +165,30 @@ export function lastRun(
 }
 
 /**
+ * What one workflow does or last did, on any branch: the leading open run and
+ * how many are open, else its last run. Null while no run is known.
+ */
+export function workflowRun(
+  runs: Run[],
+  workflow: Workflow,
+): (LastRun & { open: number }) | null {
+  const open = runs.filter(
+    (run) =>
+      isActive(run) &&
+      run.repoId === workflow.repoId &&
+      run.workflowId === workflow.id,
+  );
+  const run = leadingRun(open);
+  if (run) return { at: runStart(run), active: true, run, open: open.length };
+  const last = lastRun(
+    { runs, workflows: [workflow] },
+    workflow.repoId,
+    workflow.id,
+  );
+  return last && { ...last, open: 0 };
+}
+
+/**
  * What a favorite's own target, its workflow on its branch or tag, does or
  * last did: the leading open run, else the newest known one. The bare time of
  * `Workflow.lastRunAt` names no branch, so it speaks only while no run of the

@@ -289,8 +289,27 @@
   position: absolute;
   inset: -4px -2px;
 }
+/* A run in progress is a battery: a solid outline around a fill that rises with
+   its progress. The outline is drawn over the fill on the same box, so no gap
+   shows between them at any scale. */
 .strip-cell[data-tone='run'] {
+  background: none;
+}
+.strip-cell[data-tone='run']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid;
+  border-radius: inherit;
+}
+.strip-cell > .run-progress {
+  border-radius: inherit;
+  background: none;
   animation: strip-pulse 1.4s ease-in-out infinite;
+}
+/* Unknown usual time: a faint fill alone. */
+.strip-cell > .run-progress:not(:has(.run-progress-fill)) {
+  background: color-mix(in srgb, var(--run) 45%, transparent);
 }
 @keyframes strip-pulse {
   50% {
@@ -298,7 +317,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .strip-cell[data-tone='run'] {
+  .strip-cell > .run-progress {
     animation: none;
   }
 }

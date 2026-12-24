@@ -37,7 +37,10 @@ test('run strip cells stay apart in forced colors', async ({ page }) => {
     });
   const ok = await paint(cell('demo-dev/launch-kit-demo', 'ok'));
   const fail = await paint(cell('demo-dev/website-demo', 'fail'));
-  const running = await paint(cell('demo-dev/launch-kit-demo', 'run'));
+  // Its usual time is unknown, so its fill covers the whole cell.
+  const running = await paint(
+    cell('demo-dev/launch-kit-demo', 'run').locator('.run-progress'),
+  );
   const queued = await paint(cell('demo-dev/launch-kit-demo', 'queue'));
   const none = await paint(cell('demo-dev/website-demo', 'none'));
   // Success solid text colour, failure Mark, running Highlight; other runs a

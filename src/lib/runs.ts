@@ -101,22 +101,19 @@ export const TONE_ICON: Record<RunTone, IconName> = {
 /**
  * The status line of a repository row. Open runs come first, so a running
  * build is never hidden behind a later update: more than one reads
- * „2 aktiv“, one names its own status; otherwise the latest run's status.
+ * „2 aktiv“ in the tone of the leading one, one names its own status and comes
+ * along as `open`; otherwise the latest run's status.
  */
 export function repositoryStatus(
   runs: readonly Run[],
   latest: Run | undefined,
-): { tone: RunTone; label: string } | null {
-  const active = runs.filter(isActive);
-  if (active.length > 1)
-    return {
-      tone: active.some((run) => run.status === 'in_progress')
-        ? 'run'
-        : runTone(active[0]!),
-      label: m().runs.active(active.length),
-    };
-  const run = active[0] ?? latest;
-  return run ? { tone: runTone(run), label: statusLabel(run) } : null;
+): { tone: RunTone; label: string; open?: Run } | null {
+  const count = runs.filter(isActive).length;
+  const open = leadingRun(runs);
+  if (open && count > 1)
+    return { tone: runTone(open), label: m().runs.active(count) };
+  if (open) return { tone: runTone(open), label: statusLabel(open), open };
+  return latest ? { tone: runTone(latest), label: statusLabel(latest) } : null;
 }
 
 /** Cells of the run strip: how many runs each repository row shows. */

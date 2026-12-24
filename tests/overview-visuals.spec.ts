@@ -130,15 +130,18 @@ test.describe('run strip', () => {
     expect(['queue', 'run', 'ok']).toContain(after[7]);
   });
 
-  test('the running cell pulses unless reduced motion is asked for', async ({
+  test('the fill of the running cell pulses unless reduced motion is asked for', async ({
     page,
   }) => {
-    const running = repoRow(page, 'demo-dev/launch-kit-demo').locator(
+    const cell = repoRow(page, 'demo-dev/launch-kit-demo').locator(
       '.strip-cell[data-tone="run"]',
     );
-    await expect(running).toHaveCSS('animation-name', 'strip-pulse');
+    const fill = cell.locator('.run-progress');
+    await expect(fill).toHaveCSS('animation-name', 'strip-pulse');
+    // Its outline stands still.
+    await expect(cell).toHaveCSS('animation-name', 'none');
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await expect(running).toHaveCSS('animation-name', 'none');
+    await expect(fill).toHaveCSS('animation-name', 'none');
   });
 });
 

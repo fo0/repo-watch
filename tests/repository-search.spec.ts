@@ -251,9 +251,12 @@ test.describe('native', () => {
       name: 'Archive sync · main',
       exact: true,
     });
-    await expect(sync.locator('small')).toHaveText('main · vor 3 Tagen');
-    await expect(sync).toHaveAccessibleDescription(
-      'Archive sync · main · Letzter Run: 29.10.2026, 08:00',
+    await expect(sync.locator('small')).toHaveText('main');
+    const last = body.locator('.run-state');
+    await expect(last).toHaveText('vor 3 Tagen');
+    await expect(last).toHaveAttribute(
+      'title',
+      'Letzter Run: 29.10.2026, 08:00',
     );
     await expect(body).not.toHaveAttribute('aria-busy', 'true');
     // The core's lookup dates the row; the history has no run of it.

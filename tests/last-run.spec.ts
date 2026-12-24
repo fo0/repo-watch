@@ -40,23 +40,23 @@ test.describe('demo', () => {
     page,
   }) => {
     await openDemoAt(page, DEMO_NOW);
-    const tools = card(page, 'example-org/runner-tools-demo');
-    const when = tools.locator('.repository-meta time');
-    await expect(when).toHaveText('vor 3 Tagen');
-    await expect(when).toBeInViewport({ ratio: 1 });
-    await expect(when).toHaveAttribute('datetime', '2026-10-31T09:41:00Z');
-    await expect(when).toHaveAttribute(
-      'title',
-      'Letzter Run: 31.10.2026, 09:41 · Demo-Zeit',
-    );
-    await expect(tools.locator('.repository-status')).toHaveText('Wartet');
-    // Open runs keep leading the status; the time is the latest start.
+    // Open runs lead the status; the time is the latest start.
     const kit = card(page, 'demo-dev/launch-kit-demo');
     await expect(kit.locator('.repository-status')).toHaveText('2 aktiv');
-    await expect(kit.locator('.repository-meta time')).toHaveAttribute(
-      'datetime',
-      '2026-10-31T09:44:00Z',
+    const when = kit.locator('.repository-meta time');
+    await expect(when).toHaveText('vor 3 Tagen');
+    await expect(when).toBeInViewport({ ratio: 1 });
+    await expect(when).toHaveAttribute('datetime', '2026-10-31T09:44:00Z');
+    await expect(when).toHaveAttribute(
+      'title',
+      'Letzter Run: 31.10.2026, 09:44 · Demo-Zeit',
     );
+    // A single one is named instead; its start would say nothing more.
+    const tools = card(page, 'example-org/runner-tools-demo');
+    await expect(tools.locator('.repository-status')).toHaveText(
+      /^Runner health\s*· Wartet$/,
+    );
+    await expect(tools.locator('.repository-meta time')).toHaveCount(0);
     // Status and tag keep their room: on the read-only row the time drops
     // out whole; the row's name still reads it.
     const site = card(page, 'demo-dev/website-demo');
@@ -87,16 +87,16 @@ test.describe('demo', () => {
 
   test('times move with the shared minute clock', async ({ page }) => {
     await openDemoAt(page, Date.parse('2026-10-31T10:00:00Z'));
-    const when = card(page, 'example-org/runner-tools-demo').locator(
+    const when = card(page, 'demo-dev/launch-kit-demo').locator(
       '.repository-meta time',
     );
     // The overview read the clock on load, 5 s before the pause.
-    await expect(when).toHaveText('vor 18 Min.');
+    await expect(when).toHaveText('vor 15 Min.');
     await page.clock.runFor(60_000);
-    await expect(when).toHaveText('vor 19 Min.');
+    await expect(when).toHaveText('vor 16 Min.');
   });
 
-  test('a workflow row adds its last run, or that it runs', async ({
+  test('a workflow row shows its last run, or that it runs', async ({
     page,
   }) => {
     await openDemoAt(page, DEMO_NOW);
@@ -106,41 +106,37 @@ test.describe('demo', () => {
       name: 'Preview site · Nur Lesen',
       exact: true,
     });
-    await expect(preview.locator('small')).toHaveText(
-      'Nur Lesen · vor 3 Tagen',
-    );
-    await expect(preview.locator('time')).toHaveAttribute(
+    await expect(preview.locator('small')).toHaveText('Nur Lesen');
+    const ended = site.locator('.run-state');
+    await expect(ended).toHaveText('vor 3 Tagen');
+    await expect(ended.locator('time')).toHaveAttribute(
       'datetime',
       '2026-10-31T09:35:00Z',
     );
-    // The tooltip has the exact time; it is the row's description too.
-    await expect(preview).toHaveAttribute(
+    // Its tooltip has the exact time; the name's does not repeat the run.
+    await expect(ended).toHaveAttribute(
       'title',
-      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit · Fehlgeschlagen',
+      'Letzter Run: 31.10.2026, 09:35 · Demo-Zeit · Fehlgeschlagen\nIm Verlauf anzeigen',
     );
-    await expect(preview).toHaveAccessibleDescription(
-      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit · Fehlgeschlagen',
-    );
+    await expect(preview).toHaveAttribute('title', 'Preview site · Nur Lesen');
 
     const kit = card(page, 'demo-dev/launch-kit-demo');
     await kit.locator('.repository-toggle').click();
-    // The name stays what it was; the running state is in its description.
+    // The name stays what it was; the run state says that it runs.
     const desktop = kit.getByRole('button', {
       name: 'Desktop build · main',
       exact: true,
     });
-    await expect(desktop.locator('small')).toHaveText('main · läuft');
-    await expect(desktop.locator('.action-running')).toHaveAttribute(
-      'data-tone',
-      'run',
+    await expect(desktop.locator('small')).toHaveText('main');
+    const running = kit.locator('.run-state').first();
+    await expect(running).toHaveText('1 min');
+    await expect(running).toHaveAttribute('data-tone', 'run');
+    await expect(running).toHaveCSS('color', 'rgb(108, 182, 255)');
+    await expect(running).toHaveAttribute(
+      'title',
+      'Läuft seit 1 min\nIm Verlauf anzeigen',
     );
-    await expect(desktop.locator('.action-running')).toHaveCSS(
-      'color',
-      'rgb(108, 182, 255)',
-    );
-    await expect(desktop).toHaveAccessibleDescription(
-      'Desktop build · main · Läuft gerade · Letzter Run: 31.10.2026, 09:42 · Demo-Zeit',
-    );
+    await expect(desktop).toHaveAttribute('title', 'Desktop build · main');
     await expectOneLine(page.locator('.action-copy small'));
   });
 
@@ -246,9 +242,9 @@ test('native: last runs come from the history or the core’s lookup', async ({
   await expect(site.locator('.repository-meta time')).toHaveText('vor 5 Tagen');
   await expect(site.locator('.repository-status')).toHaveCount(0);
   await site.locator('.repository-toggle').click();
-  await expect(
-    site.getByRole('button', { name: 'Preview site · Nur Lesen', exact: true }),
-  ).toHaveAccessibleDescription(
-    'Preview site · Nur Lesen · Letzter Run: 27.10.2026, 12:00',
+  await expect(site.locator('.run-state')).toHaveText('vor 5 Tagen');
+  await expect(site.locator('.run-state')).toHaveAttribute(
+    'title',
+    'Letzter Run: 27.10.2026, 12:00',
   );
 });

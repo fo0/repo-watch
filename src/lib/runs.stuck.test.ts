@@ -67,6 +67,7 @@ describe('stuck runs', () => {
     expect(repositoryStatus([stuck(queued), running], running)).toEqual({
       tone: 'run',
       label: 'Läuft',
+      open: running,
     });
   });
 
