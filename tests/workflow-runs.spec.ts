@@ -92,7 +92,7 @@ for (const text of [
       [
         DOCS,
         9004,
-        /^develop\s·\s20 min$/,
+        '20 min',
         'Docs #9004 · develop · Läuft · 20 min · meist 12 min',
         'develop · Läuft seit 20 min · Meist 12 min',
       ],
@@ -108,11 +108,11 @@ for (const text of [
         9006,
         'vor 2 Std.',
         'Nightly #9006 · Fehlgeschlagen · vor 2 Std.',
-        'Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen',
+        'Beendet: 01.11.2026, 10:00 · Fehlgeschlagen',
       ],
     ],
     bare: ['vor 3 Tagen', 'Letzter Run: 29.10.2026, 12:00'],
-    names: ['Build · main', 'Deploy · Kein manueller Start'],
+    names: ['Build · main', 'Docs · develop', 'Deploy · Kein manueller Start'],
   },
   {
     locale: 'en-US',
@@ -135,7 +135,7 @@ for (const text of [
       [
         DOCS,
         9004,
-        /^develop\s·\s20 min$/,
+        '20 min',
         'Docs #9004 · develop · Running · 20 min · usually 12 min',
         'develop · Running for 20 min · Usually 12 min',
       ],
@@ -151,11 +151,11 @@ for (const text of [
         9006,
         '2 h ago',
         'Nightly #9006 · Failed · 2 h ago',
-        'Last run: 11/01/2026, 09:55 AM · Failed',
+        'Finished: 11/01/2026, 10:00 AM · Failed',
       ],
     ],
     bare: ['3 days ago', 'Last run: 10/29/2026, 12:00 PM'],
-    names: ['Build · main', 'Deploy · No manual start'],
+    names: ['Build · main', 'Docs · develop', 'Deploy · No manual start'],
   },
 ] as const)
   test.describe(text.locale, () => {
@@ -187,7 +187,7 @@ for (const text of [
       await expect(mark(page, SYNC)).toHaveCount(0);
       await expect(state(page, NEVER)).toHaveCount(0);
       // The name keeps what it said; its tooltip leaves the run to the state.
-      for (const [index, workflow] of [BUILD, WAIT].entries()) {
+      for (const [index, workflow] of [BUILD, DOCS, WAIT].entries()) {
         const label = text.names[index]!;
         await expect(name(page, workflow)).toHaveAccessibleName(label);
         await expect(name(page, workflow)).toHaveAttribute('title', label);
@@ -374,6 +374,37 @@ test('without access a workflow says so, not that it is read-only', async ({
   );
 });
 
+test('the branch of the only open run takes the place of the default branch and of the reason', async ({
+  page,
+}) => {
+  const mock = await openRows(page);
+  const expectDetail = async (workflow: Flow, detail: string) => {
+    const label = `${workflow.name} · ${detail}`;
+    await expect(name(page, workflow).locator('small')).toHaveText(detail);
+    await expect(name(page, workflow)).toHaveAccessibleName(label);
+    await expect(name(page, workflow)).toHaveAttribute('title', label);
+  };
+  const runs = [
+    ...RUNS.filter(({ workflowId }) => workflowId !== WAIT.id),
+    run(9005, WAIT, 14, 13, open('waiting', 'develop')),
+  ];
+  await mock.configure({ runs });
+  await refresh(page);
+  await expectDetail(DOCS, 'develop');
+  await expectDetail(WAIT, 'develop');
+  // The start still says why it is off.
+  await expect(
+    workflowRow(page, WAIT).locator('.action-start'),
+  ).toHaveAttribute('title', /manuell/);
+  // Several open runs, or one that ended elsewhere.
+  await expectDetail(CHECKS, 'main');
+  await expectDetail(NIGHTLY, 'main');
+  await mock.configure({ permission: 'read' });
+  await refresh(page);
+  await expectDetail(DOCS, 'develop');
+  await expectDetail(BUILD, 'Nur Lesen');
+});
+
 for (const where of ['overview', 'repos'] as const)
   test(`a right click opens the run's menu on the run state, the repository's elsewhere (${where})`, async ({
     page,
@@ -536,7 +567,6 @@ for (const locale of ['de-DE', 'en-US'])
                 box('.run-state-mark > :last-child'),
                 box('.run-state-text'),
               ];
-              const branch = find('.run-state-branch');
               const [title, detail] = [find('strong')!, box('small')!];
               return {
                 name: title.textContent!.trim(),
@@ -553,10 +583,7 @@ for (const locale of ['de-DE', 'en-US'])
                     : detail.width >= 27.9
                       ? 'shown'
                       : 'cut',
-                branch: branch && {
-                  width: branch.clientWidth,
-                  whole: branch.scrollWidth <= branch.clientWidth,
-                },
+                detailText: find('small')!.textContent,
                 state: text && {
                   apart:
                     (shape?.left ??
@@ -591,23 +618,22 @@ for (const locale of ['de-DE', 'en-US'])
             expect(row.detail).toBe('gone');
             expect(row.blank).toBeLessThanOrEqual(6 + 2 + 2);
           }
-          // In a narrow window the time stands without its branch.
-          if (row.branch && width <= 400) expect(row.branch.width).toBe(0);
-          else if (
-            row.state.text === 'whole' &&
-            row.branch &&
-            !row.branch.whole
-          )
-            expect(row.branch.width).toBeGreaterThanOrEqual(43);
         }
-        const shown = Object.fromEntries(
-          rows.map((row) => [row.name, row.state?.text]),
-        );
-        // „Starten…“ still has its word at 420 px: 44 px of a branch do not fit.
-        const branches = width === 420 ? [] : [BRANCH, LONG_BRANCH];
-        for (const { name } of [BUILD, DOCS, ...branches])
-          expect(shown[name]).toBe('whole');
+        const shown = Object.fromEntries(rows.map((row) => [row.name, row]));
+        for (const { name } of [BUILD, DOCS, BRANCH, LONG_BRANCH])
+          expect(shown[name]!.state?.text).toBe('whole');
         for (const { name } of [LONG, LONG_WAIT])
-          expect(shown[name]).toBe('gone');
+          expect(shown[name]!.state?.text).toBe('gone');
+        // Beside the stop stands the branch it acts on, or none.
+        for (const [{ name }, branch] of [
+          [DOCS, 'develop'],
+          [BRANCH, 'feature/tray'],
+          [LONG_BRANCH, 'feature/a-branch-of-30-letters'],
+        ] as const)
+          expect(shown[name]).toMatchObject({
+            detail: 'shown',
+            detailText: branch,
+          });
+        expect(shown[LONG.name]!.detailText).toBe('develop');
       });
   });

@@ -115,30 +115,6 @@ label.run-state > .run-state-text {
 label.run-state:hover > .run-state-text {
   color: var(--text);
 }
-/* A branch leads the text: it asks for 44 px and takes up to its full width
-   before the name grows. */
-.run-state-text.with-branch {
-  display: grid;
-  grid-template-columns: minmax(min(44px, var(--letters) * 1ch), auto) auto;
-  flex: 10000 0 min-content;
-  max-width: max-content;
-}
-.run-state-branch {
-  max-width: 110px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-/* The 360 px minimum: the time alone; name and tooltip have the branch. */
-@media (max-width: 400px) {
-  .run-state-text.with-branch {
-    display: block;
-    flex: none;
-  }
-  .run-state-branch,
-  .run-state-separator {
-    display: none;
-  }
-}
 /* Running: the spinner turns, unless reduced motion keeps the still icon. */
 .run-spinner {
   display: none;

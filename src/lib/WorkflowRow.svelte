@@ -45,18 +45,27 @@
   const unavailable = $derived(
     !workflow.dispatch || repo.permission !== 'write',
   );
-  const detail = $derived(
-    !workflow.dispatch
-      ? text.noManualStart
-      : repo.permission === 'denied'
-        ? text.noAccess
-        : repo.permission !== 'write'
-          ? text.readOnly
-          : repo.defaultBranch,
-  );
   const last = $derived(workflowRun(runs, workflow));
   /** The only open run: the row shows its progress and stops it. */
   const open = $derived(last?.open === 1 ? last.run : undefined);
+  /** Its branch when that is not the default one. */
+  const elsewhere = $derived(
+    open && open.branch !== repo.defaultBranch ? open.branch : undefined,
+  );
+  /**
+   * Beside a stop stands the branch of the run it ends, never the default one
+   * or a reason in its place.
+   */
+  const detail = $derived(
+    elsewhere ??
+      (!workflow.dispatch
+        ? text.noManualStart
+        : repo.permission === 'denied'
+          ? text.noAccess
+          : repo.permission !== 'write'
+            ? text.readOnly
+            : repo.defaultBranch),
+  );
 </script>
 
 <!-- What the workflow does sits before the heart, so heart and start keep
@@ -92,9 +101,7 @@
         {access}
         focusKey={`workflow-run:${repo.id}:${workflow.id}`}
         several={last.open > 1 ? last.open : 0}
-        branch={open && open.branch !== repo.defaultBranch
-          ? open.branch
-          : undefined}
+        branch={elsewhere}
         {demo}
       />{/if}
   </div>

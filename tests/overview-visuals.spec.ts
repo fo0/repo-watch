@@ -64,7 +64,7 @@ test.describe('run strip', () => {
     expect(lefts).toEqual([...lefts].sort((a, b) => a - b));
     await expect(
       kit.getByRole('img', {
-        name: 'Letzte 3 Runs: 1 erfolgreich, 1 läuft, 1 in Warteschlange',
+        name: 'Letzte 3 Runs: 1 erfolgreich, 1 läuft, 1 eingereiht',
         exact: true,
       }),
     ).toBeVisible();

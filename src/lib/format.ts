@@ -130,10 +130,18 @@ export function runMoment(run: Run, now: number, demo = false) {
 }
 
 /**
- * When a repository, workflow or favorite last ran, for a `<time>` element:
- * the start of its latest run.
+ * When a repository, workflow or favorite last ran, for a `<time>` element: a
+ * finished run by its end, as in the Verlauf; the last start while a run is
+ * open, or where only its time is known. `run` is the one whose status stands
+ * beside it: the last to end need not be the last that started.
  */
-export function lastRunMoment(last: LastRun, now: number, demo = false) {
+export function lastRunMoment(
+  last: LastRun,
+  now: number,
+  demo = false,
+  run = last.run,
+) {
+  if (run && !last.active) return runMoment(run, now, demo);
   const text = m().common;
   return {
     datetime: last.at,

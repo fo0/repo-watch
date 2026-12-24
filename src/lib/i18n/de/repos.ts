@@ -46,17 +46,16 @@ export const repos = {
     },
     favorites: {
       label: 'Favoriten durchsuchen',
-      placeholder: 'Favorit oder Repository suchen …',
+      placeholder: 'Favorit, Repository oder Branch suchen …',
     },
     repos: {
       label: 'Repositories durchsuchen',
-      placeholder: 'Repository oder Workflow suchen …',
+      placeholder: 'Repository, Workflow oder Branch suchen …',
     },
   },
   list: {
     repoUncertain: 'Startstatus ungeklärt in diesem Repository',
     uncertain: 'Startstatus ungeklärt',
-    lastRun: 'Letzter Run',
     workflows: (count: number) =>
       count === 1 ? '1 Workflow' : `${count} Workflows`,
     noRunsYet: 'Noch keine Runs',

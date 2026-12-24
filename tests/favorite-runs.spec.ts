@@ -161,16 +161,16 @@ for (const text of [
       [
         105,
         'queue',
-        'In Warteschlange',
-        'In Warteschlange · 2 min',
-        'In Warteschlange seit 2 min',
+        'Eingereiht',
+        'Eingereiht · 2 min',
+        'Eingereiht seit 2 min',
       ],
       [
         106,
         'fail',
         'vor 2 Std.',
         'Fehlgeschlagen · vor 2 Std.',
-        'Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen',
+        'Beendet: 01.11.2026, 10:00 · Fehlgeschlagen',
       ],
     ],
     bare: ['vor 3 Tagen', 'Letzter Run: 29.10.2026, 12:00'],
@@ -194,7 +194,7 @@ for (const text of [
         'fail',
         '2 h ago',
         'Failed · 2 h ago',
-        'Last run: 11/01/2026, 09:55 AM · Failed',
+        'Finished: 11/01/2026, 10:00 AM · Failed',
       ],
     ],
     bare: ['3 days ago', 'Last run: 10/29/2026, 12:00 PM'],
@@ -514,6 +514,23 @@ test('Tab goes from the name to the run state and on to the row’s other contro
     expect(ring).toBeGreaterThanOrEqual(0);
   }
 });
+
+for (const [repo, label] of [
+  ['launch-kit-demo', 'Windows build'],
+  ['runner-tools-demo', 'Runner health'],
+] as const)
+  test(`a start that is queued says so at the default width: ${repo}`, async ({
+    page,
+  }) => {
+    await openPanel(page, { flows: [105], repo, label });
+    const [line, text] = [
+      (await row(page, 105).locator('.run-line').boundingBox())!,
+      (await words(page, 105).boundingBox())!,
+    ];
+    await expect(words(page, 105)).toHaveText('Eingereiht');
+    // The text that finds no room wraps below the line.
+    expect(text.y).toBeLessThan(line.y + line.height);
+  });
 
 /** The least room the name of an open run keeps while its text shows. */
 const NAME = 48;

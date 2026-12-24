@@ -1,6 +1,7 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
 import { chooseAccount, openPage, startableFavorite } from './support/demo';
+import { useMeasuredFont } from './support/font';
 import { installTauriMock } from './support/tauriMock';
 
 // The last push is asserted as a date; a fixed zone keeps it stable.
@@ -363,3 +364,42 @@ test.describe('native', () => {
     await expect(row.locator('.run-strip')).toHaveCount(0);
   });
 });
+
+for (const [locale, branch] of [
+  ['de-DE', 'oder Branch suchen …'],
+  ['en-US', 'or branch…'],
+] as const)
+  test.describe(locale, () => {
+    test.use({ locale, viewport: { width: 360, height: 560 } });
+
+    test('the search field of every page names the branch, whole at 360px', async ({
+      page,
+    }) => {
+      await page.goto('/');
+      await useMeasuredFont(page);
+      await expect(page.locator('.pin-row').first()).toBeVisible();
+      const field = page.locator('.search-field input');
+      // By key: the buttons are named in the panel's language.
+      for (const [key, where] of [
+        ['', 'overview'],
+        ['1', 'repos'],
+        ['2', 'runs'],
+        ['3', 'favorites'],
+      ]) {
+        if (key) await page.keyboard.press(`Control+${key}`);
+        await expect(page.locator('.tray')).toHaveAttribute(
+          'data-page',
+          where!,
+        );
+        await expect(field).toHaveAttribute('placeholder', new RegExp(branch));
+        const spare = await field.evaluate((input: HTMLInputElement) => {
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = getComputedStyle(input).font;
+          return (
+            input.clientWidth - context.measureText(input.placeholder).width
+          );
+        });
+        expect(spare).toBeGreaterThanOrEqual(0);
+      }
+    });
+  });

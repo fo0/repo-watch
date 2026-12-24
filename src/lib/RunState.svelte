@@ -29,7 +29,7 @@
     focusKey: string;
     /** How many runs are open, when the shown one speaks for more than itself. */
     several?: number;
-    /** Leads the text of an open run whose branch the row does not name. */
+    /** Not the default branch: name and tooltip give it, the text does not. */
     branch?: string | undefined;
     demo: boolean;
   } = $props();
@@ -101,18 +101,12 @@
 
 {#snippet words()}<span
     class="run-state-text"
-    class:with-branch={branch}
-    style:--letters={branch?.length}
     role={tone ? undefined : 'img'}
     aria-label={tone ? undefined : label}
     aria-hidden={tone ? 'true' : undefined}
     {title}
   >
-    {#if branch}<span class="run-state-branch">
-        {branch}
-      </span><span>
-        <span class="run-state-separator">&nbsp;·&nbsp;</span>{text}
-      </span>{:else if open}{text}{:else}<time datetime={moment.datetime}>
+    {#if open}{text}{:else}<time datetime={moment.datetime}>
         {text}
       </time>{/if}
   </span>{/snippet}

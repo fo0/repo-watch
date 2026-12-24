@@ -249,6 +249,36 @@ describe('relative run times', () => {
       title: 'Letzter Run: 01.06.2026, 08:00 · Demo-Zeit',
     });
   });
+  it('dates a finished run by its end, the last start only while one is open', () => {
+    const first = run({
+      status: 'completed',
+      conclusion: 'failure',
+      createdAt: at(17, 10, 25),
+      updatedAt: at(17, 12),
+    });
+    const second = run({
+      id: 43,
+      status: 'completed',
+      conclusion: 'success',
+      createdAt: at(17, 11),
+      updatedAt: at(17, 11, 12),
+    });
+    const last = { at: second.createdAt, active: false, run: second };
+    const now = Date.now();
+    expect(lastRunMoment(last, now)).toEqual(runMoment(second, now));
+    // The one that started first ended last: its status, its time.
+    expect(lastRunMoment(last, now, false, first)).toMatchObject({
+      datetime: at(17, 12),
+      relative: 'gerade eben',
+      title: 'Beendet: 17.06.2026, 12:00',
+    });
+    expect(
+      lastRunMoment({ ...last, active: true }, now, false, first),
+    ).toMatchObject({
+      relative: 'vor 1 Std.',
+      title: 'Letzter Run: 17.06.2026, 11:00',
+    });
+  });
   it('counts open runs in whole minutes and lets only live ones run on', () => {
     const open = run({});
     expect(runDuration(open, Date.now(), true)).toBe('3 min');

@@ -33,9 +33,10 @@ for (const text of [
     running: ['Desktop build · 6 min', 'Desktop build · Läuft · 6 min'],
     tooltip: 'Desktop build #9001 · Läuft seit 6 min',
     waiting: 'Checks · Wartet',
-    queued: 'Checks · In Warteschlange',
+    queued: 'Checks · Eingereiht',
     several: ['2 aktiv', 'vor 3 Min.'],
-    done: ['Erfolgreich', 'vor 7 Min.'],
+    done: ['Erfolgreich', 'vor 3 Min.', 'Beendet: 01.11.2026, 11:59'],
+    failed: ['Fehlgeschlagen', 'vor 4 Min.', 'Beendet: 01.11.2026, 11:58'],
   },
   {
     locale: 'en-US',
@@ -44,7 +45,8 @@ for (const text of [
     waiting: 'Checks · Waiting',
     queued: 'Checks · Queued',
     several: ['2 active', '3 min ago'],
-    done: ['Succeeded', '7 min ago'],
+    done: ['Succeeded', '3 min ago', 'Finished: 11/01/2026, 11:59 AM'],
+    failed: ['Failed', '4 min ago', 'Finished: 11/01/2026, 11:58 AM'],
   },
 ] as const)
   test.describe(text.locale, () => {
@@ -101,9 +103,26 @@ for (const text of [
       await expect(status(page)).toHaveText(text.several[0]);
       await expect(status(page)).toHaveAttribute('data-tone', 'wait');
       await expect(time(page).locator('time')).toHaveText(text.several[1]);
-      await show([run(9001, BUILD, 5, 4)]);
-      await expect(status(page)).toHaveText(text.done[0]);
-      await expect(time(page).locator('time')).toHaveText(text.done[1]);
+      // Status and time are those of the run that ended last, also when
+      // another one started after it.
+      for (const [runs, [word, ended, tooltip]] of [
+        [[run(9001, BUILD, 5, 4)], text.done],
+        [
+          [
+            run(9001, BUILD, 95, 93, { conclusion: 'failure' }),
+            run(9002, CHECKS, 60, 12),
+          ],
+          text.failed,
+        ],
+      ] as const) {
+        await show([...runs]);
+        await expect(status(page)).toHaveText(word);
+        await expect(time(page).locator('time')).toHaveText(ended);
+        await expect(time(page).locator('time')).toHaveAttribute(
+          'title',
+          tooltip,
+        );
+      }
     });
 
     for (const width of [480, 360])

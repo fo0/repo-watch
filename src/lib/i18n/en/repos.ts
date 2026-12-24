@@ -44,17 +44,16 @@ export const repos: typeof German = {
     },
     favorites: {
       label: 'Search favorites',
-      placeholder: 'Search favorite or repository…',
+      placeholder: 'Search favorite, repository or branch…',
     },
     repos: {
       label: 'Search repositories',
-      placeholder: 'Search repository or workflow…',
+      placeholder: 'Search repository, workflow or branch…',
     },
   },
   list: {
     repoUncertain: 'Start status uncertain in this repository',
     uncertain: 'Start status uncertain',
-    lastRun: 'Last run',
     workflows: (count: number) =>
       count === 1 ? '1 workflow' : `${count} workflows`,
     noRunsYet: 'No runs yet',

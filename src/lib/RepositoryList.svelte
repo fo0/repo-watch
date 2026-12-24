@@ -7,7 +7,7 @@
   import WorkflowRow from './WorkflowRow.svelte';
   import { minuteClock } from './clock';
   import { holdFocus, nearestRow, usable } from './focus';
-  import { dateTime, relativeTime, runDuration } from './format';
+  import { dateTime, lastRunMoment, relativeTime, runDuration } from './format';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
   import { workflowTarget } from './pins';
@@ -103,12 +103,11 @@
     {permission === 'read' ? m().repos.list.readOnly : m().repos.list.noAccess}
   </span>{/snippet}
 
-{#snippet when(at: string, label: string, prefix = '')}<time
-    class="repository-when"
-    datetime={at}
-    title={`${label}: ${dateTime(at)}${demo ? m().common.demoTime : ''}`}
-  >
-    {prefix}{relativeTime(at, $minuteClock)}
+{#snippet when(
+  moment: { datetime: string; relative: string; title: string },
+  prefix = '',
+)}<time class="repository-when" datetime={moment.datetime} title={moment.title}>
+    {prefix}{moment.relative}
   </time>{/snippet}
 
 <!-- A repository the search found outside the automatic ones shows its
@@ -169,8 +168,14 @@
             </span>
             {#if !quiet}<small class="repository-meta">
                 {#if !group.loaded || (nothingYet && group.paused)}{#if group.repo.pushedAt}{@render when(
-                      group.repo.pushedAt,
-                      m().repos.lastPush,
+                      {
+                        datetime: group.repo.pushedAt,
+                        relative: relativeTime(
+                          group.repo.pushedAt,
+                          $minuteClock,
+                        ),
+                        title: `${m().repos.lastPush}: ${dateTime(group.repo.pushedAt)}${demo ? m().common.demoTime : ''}`,
+                      },
                       m().repos.pushPrefix,
                     )}{/if}{#if group.loaded && group.repo.permission === 'denied'}{@render tag(
                       group.repo,
@@ -221,8 +226,12 @@
                     >
                       <span>
                         {@render dot()}{@render when(
-                          group.last.at,
-                          m().repos.list.lastRun,
+                          lastRunMoment(
+                            group.last,
+                            $minuteClock,
+                            demo,
+                            group.latest,
+                          ),
                         )}
                       </span>
                     </span>{/if}{/if}

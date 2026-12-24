@@ -382,7 +382,7 @@ for (const text of [
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Läuft · 11 min',
     history: 'Im Verlauf anzeigen',
     fact: /^Übliche Dauer\s*12 min$/,
-    ended: 'Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen',
+    ended: 'Beendet: 01.11.2026, 10:00 · Fehlgeschlagen',
     cells: [
       'Nightly #8001 · Fehlgeschlagen · vor 2 Std.',
       'Desktop build #9001 · Läuft · seit 6 min',
@@ -397,7 +397,7 @@ for (const text of [
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Running · 11 min',
     history: 'Show in history',
     fact: /^Usual duration\s*12 min$/,
-    ended: 'Last run: 11/01/2026, 09:55 AM · Failed',
+    ended: 'Finished: 11/01/2026, 10:00 AM · Failed',
     cells: [
       'Nightly #8001 · Failed · 2 h ago',
       'Desktop build #9001 · Running · for 6 min',
@@ -558,7 +558,7 @@ for (const width of [480, 360])
     await expect(action('Archive sync').locator('.tone-dot')).toHaveCount(0);
     await expect(action('Nightly').locator('.run-state-mark')).toHaveAttribute(
       'title',
-      'Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen\nIm Verlauf anzeigen',
+      'Beendet: 01.11.2026, 10:00 · Fehlgeschlagen\nIm Verlauf anzeigen',
     );
     const lines = await card
       .locator('.action-copy small')

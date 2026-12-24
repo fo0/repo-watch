@@ -114,7 +114,7 @@ describe('activity model', () => {
     expect(visibleRuns(data, '', '', 'all').map((run) => run.id)).toEqual([
       8402, 8401, 8403, 8405, 8404,
     ]);
-    expect(statusLabel(data.runs[1]!)).toBe('In Warteschlange');
+    expect(statusLabel(data.runs[1]!)).toBe('Eingereiht');
     expect(statusLabel(data.runs[3]!)).toBe('Fehlgeschlagen');
     expect(duration(data.runs[0]!)).toBe('1:00 min');
     expect(fullRepo(data.repos[1]!)).toBe('example-org/runner-tools-demo');
@@ -131,7 +131,7 @@ describe('activity model', () => {
     );
   });
   it.each([
-    ['queued', null, 'In Warteschlange'],
+    ['queued', null, 'Eingereiht'],
     ['in_progress', null, 'Läuft'],
     ['waiting', null, 'Wartet'],
     ['completed', 'success', 'Erfolgreich'],
@@ -238,7 +238,7 @@ describe('run strip', () => {
     data.runs[4]!.updatedAt = '2026-10-31T10:00:00Z';
     expect(status('demo-personal-kit')).toEqual({
       tone: 'queue',
-      label: 'In Warteschlange',
+      label: 'Eingereiht',
       open: data.runs[1],
     });
     // Nothing open: the latest update speaks.
@@ -324,11 +324,9 @@ describe('run strip', () => {
         run(4, at, { status: 'waiting', conclusion: null }),
         done(5, 'cancelled'),
       ]),
-    ).toBe(
-      'Letzte 5 Runs: 1 abgebrochen, 2 laufen, 1 wartet, 1 in Warteschlange',
-    );
+    ).toBe('Letzte 5 Runs: 1 abgebrochen, 2 laufen, 1 wartet, 1 eingereiht');
     expect(recentSummary(recentRuns(snapshot(), 'demo-personal-kit'))).toBe(
-      'Letzte 3 Runs: 1 erfolgreich, 1 läuft, 1 in Warteschlange',
+      'Letzte 3 Runs: 1 erfolgreich, 1 läuft, 1 eingereiht',
     );
   });
 
