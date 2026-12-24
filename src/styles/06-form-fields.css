@@ -59,7 +59,8 @@
 .field select:focus-visible,
 .field textarea:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  /* Over the border: one ring, as on the search field. */
+  outline-offset: -2px;
 }
 /* The workflow input that blocks a start (aria-invalid in the start dialog). */
 .field input[aria-invalid='true'],

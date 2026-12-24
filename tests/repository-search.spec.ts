@@ -114,7 +114,9 @@ test.describe('demo', () => {
       'Keine Workflows',
     );
     await expect(legacy.locator('.repository-tag')).toHaveCount(0);
-    await expect(legacy.getByText('Keine passenden Workflows.')).toBeVisible();
+    // Its body adds only the info row; the row already says the rest.
+    await expect(legacy.locator('.repository-info')).toBeVisible();
+    await expect(legacy.locator('.repository-no-actions')).toHaveCount(0);
     // Another account never reaches them.
     await chooseAccount(page, 'demo-dev');
     await search.fill('sandbox');

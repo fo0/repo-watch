@@ -316,6 +316,10 @@
 .search-field input:focus-visible {
   outline: none;
 }
+/* As high as the field: its ring is drawn inside. */
+.search-field .icon-button:focus-visible {
+  outline-offset: -2px;
+}
 .search-field kbd {
   font-family: inherit;
   font-size: var(--font-size-meta);

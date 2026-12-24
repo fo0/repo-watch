@@ -74,6 +74,5 @@ export const repos: typeof German = {
     startLabel: (workflow: string) => `Start ${workflow}…`,
     startTitle: 'Choose branch or tag and inputs',
     start: 'Start…',
-    noMatchingWorkflows: 'No matching workflows.',
   },
 };

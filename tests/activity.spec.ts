@@ -125,7 +125,9 @@ test('the filter chips keep their names and counts; the chosen one is filled', a
 for (const locale of ['de-DE', 'en-US'])
   test.describe(`filter chips (${locale})`, () => {
     test.use({ locale });
-    test('fit in one row at 360px with two-digit counts', async ({ page }) => {
+    test('fit in one row at every width with two-digit counts', async ({
+      page,
+    }) => {
       await page.setViewportSize({ width: 360, height: 560 });
       // 12 running and 12 failed runs; the counts' digits are all equally wide.
       const copies = (run: object, from: number) =>
@@ -142,17 +144,26 @@ for (const locale of ['de-DE', 'en-US'])
       ]);
       const chips = page.locator('.filters > button');
       await expect(chips.locator('b')).toHaveText(['12', '12']);
-      await expect(chips.locator('.tone-dot').first()).toBeHidden();
-      const boxes = await chips.evaluateAll((nodes) =>
-        nodes.map((node) => {
-          const { left, right, top, height } = node.getBoundingClientRect();
-          return { left, right, top, height };
-        }),
-      );
+      const measure = () =>
+        chips.evaluateAll((nodes) =>
+          nodes.map((node) => {
+            const { left, right, top, height } = node.getBoundingClientRect();
+            return { left, right, top, height };
+          }),
+        );
+      const boxes = await measure();
       expect(boxes).toHaveLength(4);
-      expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
-      expect(boxes.map((box) => box.height)).toEqual([30, 30, 30, 30]);
       expect(boxes[3]!.right - boxes[0]!.left).toBeLessThanOrEqual(326);
+      // Below the default width the chips are tighter and drop their dots.
+      for (const width of [360, 470, 471, 480]) {
+        await page.setViewportSize({ width, height: 760 });
+        await expect(chips.locator('.tone-dot').first()).toBeVisible({
+          visible: width > 470,
+        });
+        const row = await measure();
+        expect(new Set(row.map((box) => box.top)).size, `${width}px`).toBe(1);
+        expect(row.map((box) => box.height)).toEqual([30, 30, 30, 30]);
+      }
     });
   });
 

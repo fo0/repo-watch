@@ -293,10 +293,10 @@
                 </span>
               </button>
             </div>
-          {:else}{#if read || !group.paused}<p class="repository-no-actions">
-                {read
-                  ? m().repos.list.noMatchingWorkflows
-                  : m().repos.list.loading}
+          {:else}{#if !quiet && (read || !group.paused)}<p
+                class="repository-no-actions"
+              >
+                {read ? m().repos.list.noWorkflows : m().repos.list.loading}
               </p>{/if}{/each}{/if}
       </div>
     </section>

@@ -78,6 +78,5 @@ export const repos = {
     startLabel: (workflow: string) => `${workflow} starten…`,
     startTitle: 'Branch oder Tag und Eingaben wählen',
     start: 'Starten…',
-    noMatchingWorkflows: 'Keine passenden Workflows.',
   },
 };

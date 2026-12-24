@@ -10,7 +10,7 @@
 .filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
   padding: 12px 0 4px;
 }
 .filters > button {
@@ -18,7 +18,7 @@
   align-items: center;
   gap: 6px;
   min-height: 30px;
-  padding: 0 11px;
+  padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: 99px;
   background: transparent;
@@ -46,6 +46,22 @@
 .filters .tone-dot::before {
   width: 6px;
   height: 6px;
+}
+/* Below the default width: all four filters in one row, in both languages,
+   with two-digit counts. */
+@media (max-width: 470px) {
+  .filters {
+    gap: 3px;
+  }
+  .filters > button {
+    gap: 3px;
+    padding: 0 5px;
+    font-size: var(--font-size-meta);
+    font-weight: 500;
+  }
+  .filters .tone-dot {
+    display: none;
+  }
 }
 
 /* Group heads: the second card keeps its distance from the first. */
@@ -246,19 +262,6 @@
 
 /* The 360 px minimum: a smaller tile and tighter gaps leave the text room. */
 @media (max-width: 400px) {
-  /* All four filters in one row, in both languages, with two-digit counts. */
-  .filters {
-    gap: 3px;
-  }
-  .filters > button {
-    gap: 3px;
-    padding: 0 5px;
-    font-size: var(--font-size-meta);
-    font-weight: 500;
-  }
-  .filters .tone-dot {
-    display: none;
-  }
   .run-button {
     gap: 10px;
     padding-inline: 10px;
