@@ -227,6 +227,7 @@
         repoId={form.repoId}
         workflowId={form.workflowId}
         gitRef={form.ref}
+        lockedWorkflows={form.lockedWorkflows}
         lockedRefs={form.lockedRefs}
         defaultBranch={form.repo?.defaultBranch}
         disabled={starting}
