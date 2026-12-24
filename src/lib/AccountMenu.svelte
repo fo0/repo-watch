@@ -62,8 +62,8 @@
           ? 'wait'
           : 'fail',
   );
-  // A yellow or red dot says why in the tooltip and to assistive tech; the
-  // banner may be scrolled away. Same text as the banner when there is one.
+  // A yellow or red dot says why in the tooltip and to assistive tech, in the
+  // banner's words when there is one.
   const reason = $derived(
     presence === 'wait' || presence === 'fail'
       ? message ||

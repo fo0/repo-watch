@@ -66,6 +66,6 @@
   }
   .notice-banner > .text-button {
     order: 1;
-    margin-left: 23px;
+    margin: 0 0 5px 23px;
   }
 }

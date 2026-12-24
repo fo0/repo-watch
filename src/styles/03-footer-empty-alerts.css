@@ -142,3 +142,7 @@
   flex-shrink: 0;
   margin-top: 0;
 }
+/* As low as its buttons allow: the list keeps the rest. */
+.notice-dock > .notice-banner {
+  padding-block: 4px;
+}

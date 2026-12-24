@@ -4,6 +4,7 @@ import { openPage } from './support/demo';
 import {
   installTauriMock,
   pushSnapshot,
+  readCalls,
   type TauriMock,
 } from './support/tauriMock';
 
@@ -248,6 +249,33 @@ test('a notice shows with the list scrolled to its end, and closing it leaves th
   await expect(page.getByLabel('Übersicht durchsuchen')).toBeFocused();
   await settled(page);
   expect(await places(page)).toEqual(before);
+});
+
+test('a notice does not close by itself under a pointer on its ×, where a start stands behind it', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 560 });
+  await open(page);
+  await openPage(page, 'favorites');
+  await refresh(page);
+  const close = banner(page, REFRESHED).getByRole('button', {
+    name: 'Meldung schließen',
+  });
+  await close.hover();
+  await page.clock.runFor(10_000);
+  await close.hover();
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(banner(page, REFRESHED)).toHaveCount(0);
+  // The pointer is over the list again: the same click would have hit a row.
+  await expect(page.locator('.pin-row:hover')).toHaveCount(1);
+  expect(await readCalls(page, 'dispatch_workflow')).toEqual([]);
+
+  // Leaving the × lets the notice go as ever.
+  await refresh(page);
+  await close.hover();
+  await page.mouse.move(100, 200);
+  await closeRefreshed(page);
 });
 
 test('in the smallest window list, notices and footer share the height', async ({
