@@ -176,12 +176,14 @@
     const key = targetKey(target);
     await panel.starts.release(held);
     if (!alive || targetKey(target) !== key) return;
+    const { released, releasedGone } = m().dispatch.uncertain;
+    const text = form.workflow ? released : releasedGone;
     form.leaveReleasedRef();
     outcome = null;
     watched = null;
     error = '';
     noticeTone = 'subtle';
-    notice = m().dispatch.uncertain.released;
+    notice = text;
     await tick();
     result?.focus();
   }

@@ -359,6 +359,9 @@ test('a lock of a workflow GitHub no longer lists is offered for its release onl
       name: 'Ich habe die Runs auf GitHub geprüft – Sperre aufheben',
     })
     .click();
+  await expect(
+    dialog.getByText('Sperre aufgehoben.', { exact: true }),
+  ).toBeVisible();
   // The workflow leaves the list, and the form is back on one that can start.
   await expect(workflow).toHaveValue(listed);
   await expect(workflow.locator('option[value="999"]')).toHaveCount(0);
