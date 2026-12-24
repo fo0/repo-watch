@@ -8,6 +8,7 @@ import {
   historyButton,
   openPage,
 } from './support/demo';
+import { useMeasuredFont } from './support/font';
 import { installTauriMock } from './support/tauriMock';
 
 type Status = 'in_progress' | 'waiting' | 'queued';
@@ -291,6 +292,7 @@ for (const width of [360, 400, 401, 440, 441, 480])
   }) => {
     await page.setViewportSize({ width, height: 560 });
     const mock = await openNative(page, []);
+    await useMeasuredFont(page);
     const measure = () =>
       page.evaluate(() => {
         const box = (selector: string) => {

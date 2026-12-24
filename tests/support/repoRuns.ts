@@ -1,5 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import fixture from '../../fixtures/demo.json' with { type: 'json' };
+import { useMeasuredFont } from './font';
 import { installTauriMock } from './tauriMock';
 
 /**
@@ -121,10 +122,7 @@ export async function openRepoRuns(
     { arg: { snapshot }, state: { runs, permission, hidden: [] } },
   );
   await page.goto('/');
-  // One known font: what fits must not depend on the machine's own.
-  await page.addStyleTag({
-    content: ":root { font-family: Inter, 'Liberation Sans', sans-serif; }",
-  });
+  await useMeasuredFont(page);
   await expect(card(page)).toHaveCount(1);
   await page.clock.pauseAt(NOW);
   await readTime(page);

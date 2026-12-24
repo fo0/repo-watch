@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 import fixture from '../../fixtures/demo.json' with { type: 'json' };
 import { openPage } from './demo';
+import { useMeasuredFont } from './font';
 import { installTauriMock } from './tauriMock';
 
 export const NOW = Date.parse('2026-11-01T09:00:00Z');
@@ -72,9 +73,7 @@ export async function openNativeActivity(page: Page, running: object = {}) {
 
 /**
  * Native Verlauf with exactly `runs`, in the context's language, for specs
- * that measure what fits in a row; a cancel request is never answered. One
- * known font, since the panel's own falls back to whatever the machine has:
- * Playwright installs Liberation Sans with its system packages.
+ * that measure what fits in a row; a cancel request is never answered.
  */
 export async function openMeasuredActivity(page: Page, runs: object[]) {
   await page.clock.install({ time: NOW - 5_000 });
@@ -105,9 +104,7 @@ export async function openMeasuredActivity(page: Page, runs: object[]) {
     { arg: { fixture, runs }, state: {} },
   );
   await page.goto('/');
-  await page.addStyleTag({
-    content: ":root { font-family: Inter, 'Liberation Sans', sans-serif; }",
-  });
+  await useMeasuredFont(page);
   await page.clock.pauseAt(NOW);
   // By key: the maximize button is named in the panel's language.
   await page.keyboard.press('Control+2');

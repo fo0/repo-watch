@@ -1,6 +1,7 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Page } from './support/test';
 import { openPage } from './support/demo';
+import { useMeasuredFont } from './support/font';
 import { installTauriMock, pushSnapshot, readCalls } from './support/tauriMock';
 
 /**
@@ -454,11 +455,7 @@ for (const locale of ['de-DE', 'en-US'])
         page,
       }) => {
         const panel = await openPanel(page, [], { width });
-        // One known font: what fits must not depend on the machine's own.
-        await page.addStyleTag({
-          content:
-            ":root { font-family: Inter, 'Liberation Sans', sans-serif; }",
-        });
+        await useMeasuredFont(page);
         // From the row's corner: sections and notices above it come and go.
         const box = (selector: string) =>
           row(page).evaluate((item, selector) => {

@@ -1,6 +1,7 @@
 import fixture from '../fixtures/demo.json' with { type: 'json' };
 import { expect, test, type Locator, type Page } from './support/test';
 import { startableFavorite } from './support/demo';
+import { useMeasuredFont } from './support/font';
 import { installTauriMock } from './support/tauriMock';
 
 /**
@@ -120,10 +121,7 @@ async function openPanel(
     { arg: { snapshot }, state: { runs } },
   );
   await page.goto('/');
-  // One known font: what fits must not depend on the machine's own.
-  await page.addStyleTag({
-    content: ":root { font-family: Inter, 'Liberation Sans', sans-serif; }",
-  });
+  await useMeasuredFont(page);
   await expect(page.locator('.pin-row')).toHaveCount(pins.length);
   return mock;
 }
