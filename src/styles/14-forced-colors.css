@@ -101,8 +101,8 @@
     color: GrayText;
   }
   /* Controls off via aria-disabled (a running refresh, status check,
-     update check, favorite change, save, no repository) keep focus but get no
-     system grey. */
+     update check, favorite change, save, cancel on its way, no repository)
+     keep focus but get no system grey. */
   .app-bar .icon-button[aria-disabled='true'],
   .add-button[aria-disabled='true'],
   .app-footer > button[aria-disabled='true'],
@@ -112,6 +112,8 @@
   .favorite-button[aria-disabled='true'],
   .save-pin .secondary-button[aria-disabled='true'],
   .owner-row .secondary-button[aria-disabled='true'],
+  .run-links .run-cancel[aria-disabled='true'],
+  .live-row .live-cancel[aria-disabled='true'],
   .pin-row .pin-heart[aria-disabled='true'] {
     color: GrayText;
   }
