@@ -130,8 +130,9 @@
   gap: 6px;
   white-space: nowrap;
 }
-/* Next to a named run there is no room for the tag in a narrow window; the
-   workflows of the expanded card say it too. */
+/* Next to a named run there is no room for „Nur Lesen“ in a narrow window:
+   it goes to assistive tech, and the expanded card says it at each workflow
+   that has a manual start. */
 @media (max-width: 460px) {
   .repository-status:has(.repository-open) ~ .repository-tag {
     position: absolute;
@@ -210,6 +211,9 @@
 .repository-action + .repository-action {
   border-top: 1px solid var(--border);
 }
+.repository-action > .run-line {
+  height: 36px;
+}
 /* Three steps as a row gets narrower: the branch or reason shortens and drops
    out, onto a clipped second line; then the run state's text does
    (22-run-parts.css); then the name shortens. The button's accessible name has
@@ -273,9 +277,6 @@
   border-radius: 50%;
   background: var(--border-strong);
   flex-shrink: 0;
-}
-.repository-action > .run-state {
-  line-height: 28px;
 }
 .favorite-button {
   min-width: 32px;

@@ -46,6 +46,11 @@ const RUNS = [
 ];
 const state = (page: Page, workflow: Flow) =>
   workflowRow(page, workflow).locator('.run-state');
+/** Its icon or dot: the button, unless there is no run to open. */
+const mark = (page: Page, workflow: Flow) =>
+  state(page, workflow).locator('.run-state-mark');
+const words = (page: Page, workflow: Flow) =>
+  state(page, workflow).locator('.run-state-text');
 const stop = (page: Page, workflow: Flow) =>
   workflowRow(page, workflow).locator('.run-stop');
 const name = (page: Page, workflow: Flow) =>
@@ -165,19 +170,21 @@ for (const text of [
           name: `${REPO} · ${spoken}`,
           exact: true,
         });
-        await expect(button).toHaveText(shown);
-        await expect(button).toHaveAttribute('data-run', `${KIT}:${id}`);
-        await expect(button).toHaveAttribute(
-          'title',
-          `${tooltip}\n${text.history}`,
+        await expect(state(page, workflow)).toHaveText(shown);
+        await expect(state(page, workflow)).toHaveAttribute(
+          'data-run',
+          `${KIT}:${id}`,
         );
+        for (const part of [button, words(page, workflow)])
+          await expect(part).toHaveAttribute(
+            'title',
+            `${tooltip}\n${text.history}`,
+          );
       }
       // Known by time only: text without a run to open.
       await expect(state(page, SYNC)).toHaveText(text.bare[0]);
-      await expect(state(page, SYNC)).toHaveAttribute('title', text.bare[1]);
-      await expect(
-        workflowRow(page, SYNC).locator('button.run-state'),
-      ).toHaveCount(0);
+      await expect(words(page, SYNC)).toHaveAttribute('title', text.bare[1]);
+      await expect(mark(page, SYNC)).toHaveCount(0);
       await expect(state(page, NEVER)).toHaveCount(0);
       // The name keeps what it said; its tooltip leaves the run to the state.
       for (const [index, workflow] of [BUILD, WAIT].entries()) {
@@ -221,14 +228,18 @@ test('two clicks on the stop cancel the run once; nothing beside it moves', asyn
   await openRows(page);
   const places = () =>
     workflowRow(page, BUILD).evaluate((row) =>
-      ['.action-copy', '.run-state', '.favorite-button', '.action-start'].map(
-        (selector) => {
-          const { x, y, width } = row
-            .querySelector(selector)!
-            .getBoundingClientRect();
-          return [x, y, width];
-        },
-      ),
+      [
+        '.action-copy',
+        '.run-state-mark',
+        '.run-state-text',
+        '.favorite-button',
+        '.action-start',
+      ].map((selector) => {
+        const { x, y, width } = row
+          .querySelector(selector)!
+          .getBoundingClientRect();
+        return [x, y, width];
+      }),
     );
   const before = await places();
   const button = stop(page, BUILD);
@@ -244,7 +255,7 @@ test('two clicks on the stop cancel the run once; nothing beside it moves', asyn
   await button.click();
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   await expect(button).toBeFocused();
-  await expect(state(page, BUILD)).toHaveAccessibleName(
+  await expect(mark(page, BUILD)).toHaveAccessibleName(
     `${REPO} · Build #9001 · Wird abgebrochen · 6 min · meist 12 min`,
   );
   await button.dispatchEvent('click');
@@ -261,15 +272,15 @@ test('the run state opens its run in the Verlauf; Esc returns to it, also of a n
   const details = (id: number) =>
     page.locator(`article.run[data-run="${KIT}:${id}"] .run-button`);
   // Of several open runs it is the leading one.
-  for (const [workflow, id] of [
-    [CHECKS, 9002],
-    [NIGHTLY, 9006],
+  for (const [workflow, id, part] of [
+    [CHECKS, 9002, mark],
+    [NIGHTLY, 9006, words],
   ] as const) {
-    await state(page, workflow).click();
+    await part(page, workflow).click();
     await expect(details(id)).toHaveAttribute('aria-expanded', 'true');
     await expect(details(id)).toBeFocused();
     await page.keyboard.press('Escape');
-    await expect(state(page, workflow)).toBeFocused();
+    await expect(mark(page, workflow)).toBeFocused();
   }
   await page.keyboard.press('Enter');
   await expect(details(9006)).toBeFocused();
@@ -280,7 +291,7 @@ test('the run state opens its run in the Verlauf; Esc returns to it, also of a n
   await expect(details(9010)).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(state(page, NIGHTLY)).toHaveAttribute('data-run', `${KIT}:9010`);
-  await expect(state(page, NIGHTLY)).toBeFocused();
+  await expect(mark(page, NIGHTLY)).toBeFocused();
 });
 
 for (const where of ['overview', 'repos'] as const)
@@ -302,21 +313,66 @@ for (const where of ['overview', 'repos'] as const)
     await refresh(page);
     await expect(stop(page, BUILD)).toHaveCount(0);
     await expect(state(page, BUILD)).toHaveAttribute('data-tone', 'ok');
-    await expect(state(page, BUILD)).toBeFocused();
+    await expect(mark(page, BUILD)).toBeFocused();
     // The write access goes.
     await reset();
     await mock.configure({ permission: 'read' });
     await refresh(page);
     await expect(page.locator('.run-stop')).toHaveCount(0);
-    await expect(state(page, BUILD)).toBeFocused();
+    await expect(mark(page, BUILD)).toBeFocused();
     // Nothing is known of the workflow any more.
     await reset();
-    await state(page, BUILD).focus();
+    await mark(page, BUILD).focus();
     await mock.configure({ runs: [] });
     await refresh(page);
     await expect(state(page, BUILD)).toHaveCount(0);
     await expect(name(page, BUILD)).toBeFocused();
   });
+
+test('a key held on a stop that goes does not operate what gets its focus', async ({
+  page,
+}) => {
+  const mock = await openRows(page);
+  for (const [runs, next] of [
+    [[run(9001, BUILD, 6, 5)], mark],
+    [[], name],
+  ] as const) {
+    await mock.configure({ runs: RUNS });
+    await refresh(page);
+    await stop(page, BUILD).focus();
+    await page.keyboard.down('Enter');
+    await mock.configure({ runs: [...runs] });
+    await refresh(page);
+    await expect(next(page, BUILD)).toBeFocused();
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(page.locator('.tray')).toHaveAttribute(
+      'data-page',
+      'overview',
+    );
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(next(page, BUILD)).toBeFocused();
+    // A press of its own does.
+    await page.keyboard.press('Enter');
+    if (next === name) await expect(page.getByRole('dialog')).toHaveCount(1);
+    else {
+      await expect(page.locator('.tray')).toHaveAttribute('data-page', 'runs');
+      await page.keyboard.press('Escape');
+      await expect(mark(page, BUILD)).toBeFocused();
+    }
+  }
+});
+
+test('without access a workflow says so, not that it is read-only', async ({
+  page,
+}) => {
+  await openRows(page, { permission: 'denied' });
+  await expect(name(page, BUILD)).toHaveAccessibleName('Build · Kein Zugriff');
+  await expect(name(page, BUILD).locator('small')).toHaveText('Kein Zugriff');
+  await expect(name(page, WAIT)).toHaveAccessibleName(
+    'Deploy · Kein manueller Start',
+  );
+});
 
 for (const where of ['overview', 'repos'] as const)
   test(`a right click opens the run's menu on the run state, the repository's elsewhere (${where})`, async ({
@@ -337,12 +393,20 @@ for (const where of ['overview', 'repos'] as const)
       await page.keyboard.press('Escape');
       await expect(page.getByRole('menu')).toHaveCount(0);
     };
-    await state(page, NIGHTLY).click({ button: 'right' });
-    await expectOnly(runMenu);
-    await expect(state(page, NIGHTLY)).toBeFocused();
+    for (const part of [mark, words]) {
+      await part(page, NIGHTLY).click({ button: 'right' });
+      await expectOnly(runMenu);
+      await expect(mark(page, NIGHTLY)).toBeFocused();
+    }
+    // The key reports no pointer: the menu opens under the button.
+    const place = (await mark(page, NIGHTLY).boundingBox())!;
+    await page.keyboard.press('Shift+F10');
+    const opened = (await runMenu.boundingBox())!;
+    expect(opened.y).toBeCloseTo(place.y + place.height + 4, 0);
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Shift+F10');
     await expectOnly(runMenu);
-    await expect(state(page, NIGHTLY)).toBeFocused();
+    await expect(mark(page, NIGHTLY)).toBeFocused();
 
     await name(page, NIGHTLY).click({ button: 'right' });
     await expectOnly(repoMenu);
@@ -350,10 +414,10 @@ for (const where of ['overview', 'repos'] as const)
     await page.keyboard.press('Shift+F10');
     await expectOnly(repoMenu);
     // Known by time only: plain text has no run to offer.
-    await state(page, SYNC).click({ button: 'right' });
+    await words(page, SYNC).click({ button: 'right' });
     await expectOnly(repoMenu);
 
-    await state(page, NIGHTLY).click({ button: 'middle' });
+    await words(page, NIGHTLY).click({ button: 'middle' });
     await expect
       .poll(() => readCalls(page, 'open_run'))
       .toEqual([{ cmd: 'open_run', args: { url: runUrl(9006) } }]);
@@ -367,8 +431,8 @@ for (const where of ['overview', 'repos'] as const)
     await expect(card(page)).toHaveCount(0);
     await page.locator('.search-field input').fill('launch-kit');
     await expect(state(page, NIGHTLY)).toHaveText('vor 2 Std.');
-    await expect(page.locator('button.run-state')).toHaveCount(0);
-    await state(page, NIGHTLY).click({ button: 'right' });
+    await expect(page.locator('button.run-state-mark')).toHaveCount(0);
+    await words(page, NIGHTLY).click({ button: 'right' });
     await expectOnly(repoMenu);
   });
 
@@ -376,12 +440,12 @@ test('the open menu of a run that ends gives focus back to its row', async ({
   page,
 }) => {
   const mock = await openRows(page, { page: 'repos' });
-  await state(page, BUILD).click({ button: 'right' });
+  await mark(page, BUILD).click({ button: 'right' });
   await expect(page.getByRole('menuitem').first()).toBeFocused();
   await mock.configure({ runs: [run(9001, BUILD, 6, 5), ...RUNS.slice(1)] });
   await refresh(page);
   await expect(page.getByRole('menu')).toHaveCount(0);
-  await expect(state(page, BUILD)).toBeFocused();
+  await expect(mark(page, BUILD)).toBeFocused();
 });
 
 test('heart and start keep their place when a run comes and goes', async ({
@@ -415,86 +479,135 @@ test('heart and start keep their place when a run comes and goes', async ({
 const LONG = flow(108, 'Nightly cross-platform release build');
 const BRANCH = flow(109, 'Release');
 const QUEUED = flow(110, 'Archive', { dispatch: false });
-for (const width of [480, 360])
-  test(`texts are whole, shortened or gone, never cut, at ${width}px`, async ({
-    page,
-  }) => {
-    const flows = [...FLOWS, LONG, BRANCH, QUEUED];
-    await openRows(page, {
-      width,
-      flows,
-      runs: [
-        ...RUNS,
-        run(9030, LONG, 4, 3, open('in_progress', 'develop')),
-        run(9031, BRANCH, 11, 10, open('in_progress', 'feature/tray-badge')),
-        run(9032, QUEUED, 1, 1, open('queued')),
-      ],
-    });
-    const rows = await card(page)
-      .locator('.repository-action')
-      .evaluateAll((items) =>
-        items.map((row) => {
-          const find = (selector: string) => row.querySelector(selector);
-          const box = (selector: string) =>
-            find(selector)?.getBoundingClientRect();
-          const copy = box('.action-copy')!;
-          const [state, mark, text] = [
-            box('.run-state'),
-            box('.run-state-mark'),
-            box('.run-state-text'),
-          ];
-          const branch = find('.run-state-branch');
-          const [title, detail] = [find('strong')!, box('small')!];
-          return {
-            name: title.textContent!.trim(),
-            height: row.getBoundingClientRect().height,
-            nameWhole: title.scrollWidth <= title.clientWidth,
-            detail:
-              detail.top >=
-              find('strong')!.parentElement!.getBoundingClientRect().bottom
-                ? 'gone'
-                : detail.width >= 27.9
-                  ? 'shown'
-                  : 'cut',
-            branch: branch && {
-              width: branch.clientWidth,
-              whole: branch.scrollWidth <= branch.clientWidth,
-            },
-            state: state && {
-              apart: state.left >= copy.right - 0.1,
-              markWhole:
-                !mark!.width ||
-                (mark!.left >= state.left && mark!.right <= state.right),
-              text:
-                text!.top >= state.bottom
-                  ? 'gone'
-                  : text!.left >= state.left - 0.1 &&
-                      text!.right <= state.right + 0.1
-                    ? 'whole'
-                    : 'cut',
-            },
-          };
-        }),
-      );
-    expect(rows).toHaveLength(flows.length);
-    // One height in every state; the first row has no line above it.
-    const [first, ...others] = rows.map((row) => row.height);
-    expect(new Set(others)).toEqual(new Set([first! + 1]));
-    for (const row of rows) {
-      expect(row.detail).not.toBe('cut');
-      if (!row.state) continue;
-      expect(row.state).toMatchObject({ apart: true, markWhole: true });
-      expect(row.state.text).not.toBe('cut');
-      // In turn: the detail goes before the state's text, that before the name.
-      if (row.state.text === 'gone') expect(row.detail).toBe('gone');
-      else expect(row.nameWhole).toBe(true);
-      if (row.state.text === 'whole' && row.branch && !row.branch.whole)
-        expect(row.branch.width).toBeGreaterThanOrEqual(43);
-    }
-    const shown = Object.fromEntries(
-      rows.map((row) => [row.name, row.state?.text]),
-    );
-    expect(shown[BUILD.name]).toBe('whole');
-    expect(shown[BRANCH.name]).toBe('whole');
-    expect(shown[LONG.name]).toBe('gone');
+const ENDED = flow(111, 'Weekly cross-platform release build');
+const LONG_BRANCH = flow(112, 'Symbols');
+const LONG_WAIT = flow(113, 'Monthly cross-platform release build');
+const LONG_TIME = flow(114, 'Yearly cross-platform release build', {
+  lastRunAt: ago(3 * 24 * 60),
+});
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(`room for the texts of a row (${locale})`, () => {
+    test.use({ locale });
+    for (const width of [500, 480, 440, 420, 400, 360])
+      test(`they are whole, shortened or gone, never cut, at ${width}px`, async ({
+        page,
+      }) => {
+        const flows = [
+          ...FLOWS,
+          LONG,
+          BRANCH,
+          QUEUED,
+          ENDED,
+          LONG_BRANCH,
+          LONG_WAIT,
+          LONG_TIME,
+        ];
+        // The still icon has a box that can be measured.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await openRows(page, {
+          width,
+          flows,
+          runs: [
+            ...RUNS,
+            run(9030, LONG, 4, 3, open('in_progress', 'develop')),
+            run(9031, BRANCH, 11, 10, open('in_progress', 'feature/tray')),
+            run(9032, QUEUED, 1, 1, open('queued')),
+            run(9033, ENDED, 125, 5),
+            run(
+              9034,
+              LONG_BRANCH,
+              11,
+              10,
+              open('in_progress', 'feature/a-branch-of-30-letters'),
+            ),
+            run(9035, LONG_WAIT, 14, 13, open('waiting')),
+          ],
+        });
+        const rows = await card(page)
+          .locator('.repository-action')
+          .evaluateAll((items) =>
+            items.map((row) => {
+              const find = (selector: string) => row.querySelector(selector);
+              const box = (selector: string) =>
+                find(selector)?.getBoundingClientRect();
+              const [line, copy] = [box('.run-line')!, box('.action-copy')!];
+              const [mark, shape, text] = [
+                box('.run-state-mark'),
+                box('.run-state-mark > :last-child'),
+                box('.run-state-text'),
+              ];
+              const branch = find('.run-state-branch');
+              const [title, detail] = [find('strong')!, box('small')!];
+              return {
+                name: title.textContent!.trim(),
+                height: row.getBoundingClientRect().height,
+                nameWhole: title.scrollWidth <= title.clientWidth,
+                // To what follows the name; its own hit area ends 2 px behind it.
+                blank:
+                  (shape?.left ?? line.right - 6) -
+                  title.getBoundingClientRect().right,
+                detail:
+                  detail.top >=
+                  title.parentElement!.getBoundingClientRect().bottom
+                    ? 'gone'
+                    : detail.width >= 27.9
+                      ? 'shown'
+                      : 'cut',
+                branch: branch && {
+                  width: branch.clientWidth,
+                  whole: branch.scrollWidth <= branch.clientWidth,
+                },
+                state: text && {
+                  apart:
+                    (shape?.left ??
+                      (text.top < line.bottom ? text.left : 1e4)) >=
+                    copy.right - 0.1,
+                  markWhole:
+                    !mark ||
+                    (shape!.right <= line.right && mark.bottom <= line.bottom),
+                  text:
+                    text.top >= line.bottom
+                      ? 'gone'
+                      : text.left >= line.left && text.right <= line.right
+                        ? 'whole'
+                        : 'cut',
+                },
+              };
+            }),
+          );
+        expect(rows).toHaveLength(flows.length);
+        // One height in every state; the first row has no line above it.
+        const [first, ...others] = rows.map((row) => row.height);
+        expect(new Set(others)).toEqual(new Set([first! + 1]));
+        for (const row of rows) {
+          expect(row.detail).not.toBe('cut');
+          if (!row.state) continue;
+          expect(row.state).toMatchObject({ apart: true, markWhole: true });
+          expect(row.state.text).not.toBe('cut');
+          // In turn: the detail goes before the state's text, that before the
+          // name, which then has its room.
+          if (row.state.text === 'whole') expect(row.nameWhole).toBe(true);
+          if (!row.nameWhole) {
+            expect(row.detail).toBe('gone');
+            expect(row.blank).toBeLessThanOrEqual(6 + 2 + 2);
+          }
+          // In a narrow window the time stands without its branch.
+          if (row.branch && width <= 400) expect(row.branch.width).toBe(0);
+          else if (
+            row.state.text === 'whole' &&
+            row.branch &&
+            !row.branch.whole
+          )
+            expect(row.branch.width).toBeGreaterThanOrEqual(43);
+        }
+        const shown = Object.fromEntries(
+          rows.map((row) => [row.name, row.state?.text]),
+        );
+        // „Starten…“ still has its word at 420 px: 44 px of a branch do not fit.
+        const branches = width === 420 ? [] : [BRANCH, LONG_BRANCH];
+        for (const { name } of [BUILD, DOCS, ...branches])
+          expect(shown[name]).toBe('whole');
+        for (const { name } of [LONG, LONG_WAIT])
+          expect(shown[name]).toBe('gone');
+      });
   });

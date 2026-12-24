@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { minuteClock } from './clock';
+  import { ignoreHeld } from './focus';
   import { lastRunMoment, runDuration, runningTime } from './format';
   import { m } from './i18n/index.svelte';
   import type { LastRun } from './repoActivity';
@@ -83,53 +84,67 @@
   });
 </script>
 
-<!-- A running run turns a spinner, or shows the still icon when reduced motion
-     is asked for (22-run-parts.css picks one). The text drops out whole when
-     the row has no room for it; icon and dot stay. Without either an empty
-     mark leads, since only what follows something on the line wraps. -->
-{#snippet content()}{#if open && tone}<span class="run-state-mark">
-      {#if open.running}<Icon
-          name="spinner"
-          size={12}
-          class="run-spinner"
-        />{/if}<Icon name={TONE_ICON[tone]} size={12} />
-    </span><span
-      class="run-state-text"
-      class:with-branch={branch}
-      style:--letters={branch?.length}
-    >
-      {#if branch}<span class="run-state-branch">
-          {branch}
-        </span><span>
-          &nbsp;·&nbsp;{text}
-        </span>{:else}{text}{/if}
-    </span>{:else}<span
-      class="run-state-mark"
-      class:tone-dot={tone}
+<!-- Two items of the row's line (`.run-line`): the icon or dot, which is the
+     button, and the text, which drops out whole when the line has no room for
+     it and opens the run too, as a label. Both carry the tooltip: a label's own
+     would be read as one more name. A running run turns a spinner, or shows the
+     still icon when reduced motion is asked for (22-run-parts.css picks one).
+     Focus may come from a stop that went while its key was held. -->
+{#snippet mark()}{#if open && tone}{#if open.running}<Icon
+        name="spinner"
+        size={12}
+        class="run-spinner"
+      />{/if}<Icon name={TONE_ICON[tone]} size={12} />{:else}<span
+      class="tone-dot"
       data-tone={tone}
-    ></span><time class="run-state-text" datetime={moment.datetime}>
-      {text}
-    </time>{/if}{/snippet}
+    ></span>{/if}{/snippet}
 
-{#if run && show}<button
+{#snippet words()}<span
+    class="run-state-text"
+    class:with-branch={branch}
+    style:--letters={branch?.length}
+    role={tone ? undefined : 'img'}
+    aria-label={tone ? undefined : label}
+    aria-hidden={tone ? 'true' : undefined}
+    {title}
+  >
+    {#if branch}<span class="run-state-branch">
+        {branch}
+      </span><span>
+        <span class="run-state-separator">&nbsp;·&nbsp;</span>{text}
+      </span>{:else if open}{text}{:else}<time datetime={moment.datetime}>
+        {text}
+      </time>{/if}
+  </span>{/snippet}
+
+{#if run && show}<label
     class="run-state"
     class:open
     data-run={runKey(run)}
     data-tone={tone}
-    data-focus-key={focusKey}
-    aria-label={label}
-    {title}
-    onclick={show}
   >
-    {@render content()}
-  </button>{:else}<span
+    <button
+      class="run-state-mark"
+      data-focus-key={focusKey}
+      aria-label={label}
+      {title}
+      onclick={show}
+      onkeydown={ignoreHeld}
+    >
+      {@render mark()}
+    </button>{@render words()}
+  </label>{:else}<span
     class="run-state"
     class:open
     data-run={run && runKey(run)}
     data-tone={tone}
-    role="img"
-    aria-label={label}
-    {title}
   >
-    {@render content()}
+    {#if tone}<span
+        class="run-state-mark"
+        role="img"
+        aria-label={label}
+        {title}
+      >
+        {@render mark()}
+      </span>{/if}{@render words()}
   </span>{/if}

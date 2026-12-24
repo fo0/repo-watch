@@ -3,6 +3,7 @@
   import RunProgress from './RunProgress.svelte';
   import RunState from './RunState.svelte';
   import RunStop from './RunStop.svelte';
+  import { ignoreHeld } from './focus';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
   import { workflowRun } from './repoActivity';
@@ -47,9 +48,11 @@
   const detail = $derived(
     !workflow.dispatch
       ? text.noManualStart
-      : repo.permission !== 'write'
-        ? text.readOnly
-        : repo.defaultBranch,
+      : repo.permission === 'denied'
+        ? text.noAccess
+        : repo.permission !== 'write'
+          ? text.readOnly
+          : repo.defaultBranch,
   );
   const last = $derived(workflowRun(runs, workflow));
   /** The only open run: the row shows its progress and stops it. */
@@ -57,40 +60,44 @@
 </script>
 
 <!-- What the workflow does sits before the heart, so heart and start keep
-     their place when a run comes or goes. -->
+     their place when a run comes or goes. A stop that goes while its key is
+     held leaves focus to the run state or the name: neither takes the key. -->
 <div class="repository-action">
-  <button
-    class="action-copy"
-    onclick={onOpen}
-    aria-label={`${workflow.name} · ${detail}${locked.length ? ` · ${text.uncertain} (${locked.join(', ')})` : ''}`}
-    title={can.openReason ?? `${workflow.name} · ${detail}`}
-    disabled={!can.canOpen}
-  >
-    <span class="action-dot"></span>
-    <span>
-      <strong>
-        {workflow.name}{#if locked.length}<span
-            class="row-warning"
-            role="img"
-            aria-label={`${text.uncertain} · ${locked.join(', ')}`}
-            title={`${text.uncertain} · ${locked.join(', ')}`}
-          >
-            <Icon name="warning" size={12} />
-          </span>{/if}
-      </strong><small>{detail}</small>
-    </span>
-  </button>
-  {#if last}<RunState
-      {last}
-      repo={fullRepo(repo)}
-      {access}
-      focusKey={`workflow-run:${repo.id}:${workflow.id}`}
-      several={last.open > 1 ? last.open : 0}
-      branch={open && open.branch !== repo.defaultBranch
-        ? open.branch
-        : undefined}
-      {demo}
-    />{/if}
+  <div class="run-line">
+    <button
+      class="action-copy"
+      onclick={onOpen}
+      onkeydown={ignoreHeld}
+      aria-label={`${workflow.name} · ${detail}${locked.length ? ` · ${text.uncertain} (${locked.join(', ')})` : ''}`}
+      title={can.openReason ?? `${workflow.name} · ${detail}`}
+      disabled={!can.canOpen}
+    >
+      <span class="action-dot"></span>
+      <span>
+        <strong>
+          {workflow.name}{#if locked.length}<span
+              class="row-warning"
+              role="img"
+              aria-label={`${text.uncertain} · ${locked.join(', ')}`}
+              title={`${text.uncertain} · ${locked.join(', ')}`}
+            >
+              <Icon name="warning" size={12} />
+            </span>{/if}
+        </strong><small>{detail}</small>
+      </span>
+    </button>
+    {#if last}<RunState
+        {last}
+        repo={fullRepo(repo)}
+        {access}
+        focusKey={`workflow-run:${repo.id}:${workflow.id}`}
+        several={last.open > 1 ? last.open : 0}
+        branch={open && open.branch !== repo.defaultBranch
+          ? open.branch
+          : undefined}
+        {demo}
+      />{/if}
+  </div>
   {#if open}<RunStop run={open} repo={fullRepo(repo)} {access} />{/if}
   <button
     class="icon-button favorite-button"

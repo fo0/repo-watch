@@ -191,6 +191,12 @@
     background: Highlight;
   }
 
+  /* The text of a run state that opens its run looks like its button, the icon
+     beside it (the attribute outranks the later colours in 22-run-parts.css). */
+  label.run-state[data-run] > .run-state-text {
+    color: ButtonText;
+  }
+
   /* Run strip: fills would all turn into the canvas. System colours keep the
      cells apart: success solid, failure Mark, running a Highlight outline that
      fills up, other runs a text-coloured ring and empty cells a grey one. */

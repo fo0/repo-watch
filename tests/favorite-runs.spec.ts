@@ -71,6 +71,8 @@ async function openPanel(
     flows = FLOWS,
     runs = RUNS as object[],
     label = 'Flow',
+    repo = 'launch-kit-demo',
+    ref = 'main',
     hidden = [] as object[],
   } = {},
 ) {
@@ -88,6 +90,9 @@ async function openPanel(
     stale: false,
     connectivity: 'online',
     message: undefined,
+    repos: fixture.repos.map((item) =>
+      item.id === KIT ? { ...item, name: repo } : item,
+    ),
     workflows: flows.map((id) => ({
       ...fixture.workflows[0]!,
       id,
@@ -101,6 +106,7 @@ async function openPanel(
       id: `pin-${id}`,
       workflowId: id,
       label: `${label} ${id}`,
+      ref,
       inputs: {},
     })),
   };
@@ -130,6 +136,11 @@ async function openPanel(
 const row = (page: Page, id: number) =>
   page.locator(`.pin-row[data-pin-id="pin-${id}"]`);
 const state = (page: Page, id: number) => row(page, id).locator('.run-state');
+/** Its icon or dot: the button, unless there is no run to open. */
+const mark = (page: Page, id: number) =>
+  state(page, id).locator('.run-state-mark');
+const words = (page: Page, id: number) =>
+  state(page, id).locator('.run-state-text');
 const menu = (page: Page) => page.locator('[role="menu"][data-run]');
 const refresh = (page: Page) => page.keyboard.press('F5');
 
@@ -204,20 +215,32 @@ for (const text of [
           name: `${REPO} · Flow ${flow} #${id} · ${name}`,
           exact: true,
         });
-        await expect(button).toHaveClass(/run-state/);
-        await expect(button).toHaveText(shown);
-        await expect(button).toHaveAttribute('data-tone', tone);
-        await expect(button).toHaveAttribute('data-run', `${KIT}:${id}`);
-        await expect(button).toHaveAttribute(
-          'title',
-          `${tooltip}\n${text.history}`,
+        await expect(button).toHaveClass(/run-state-mark/);
+        await expect(state(page, flow)).toHaveText(shown);
+        await expect(state(page, flow)).toHaveAttribute('data-tone', tone);
+        await expect(state(page, flow)).toHaveAttribute(
+          'data-run',
+          `${KIT}:${id}`,
         );
+        // Icon and text answer alike; assistive tech has it all from the button.
+        for (const part of [button, words(page, flow)])
+          await expect(part).toHaveAttribute(
+            'title',
+            `${tooltip}\n${text.history}`,
+          );
+        await expect(words(page, flow)).toHaveAttribute('aria-hidden', 'true');
       }
       // Known by time only: text without a run to open.
       const bare = state(page, 108);
       await expect(bare).toHaveText(text.bare[0]);
-      await expect(bare).toHaveAttribute('title', text.bare[1]);
-      await expect(row(page, 108).locator('button.run-state')).toHaveCount(0);
+      await expect(bare.locator('[title]')).toHaveAttribute(
+        'title',
+        text.bare[1],
+      );
+      await expect(
+        row(page, 108).getByRole('img', { name: text.bare[1], exact: true }),
+      ).toHaveCount(1);
+      await expect(mark(page, 108)).toHaveCount(0);
       // A run on another branch is not the favorite's; 109 never ran.
       for (const flow of [107, 109])
         await expect(state(page, flow)).toHaveCount(0);
@@ -258,11 +281,14 @@ test('a click opens the run in the Verlauf; Esc returns to the run state, also o
   await openPage(page, 'overview');
   const details = (id: number) =>
     page.locator(`article.run[data-run="${KIT}:${id}"] .run-button`);
-  await state(page, 106).click();
-  await expect(details(9006)).toHaveAttribute('aria-expanded', 'true');
-  await expect(details(9006)).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(state(page, 106)).toBeFocused();
+  // A click on the text is one on the icon.
+  for (const part of [mark, words]) {
+    await part(page, 106).click();
+    await expect(details(9006)).toHaveAttribute('aria-expanded', 'true');
+    await expect(details(9006)).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(mark(page, 106)).toBeFocused();
+  }
 
   await page.keyboard.press('Enter');
   await expect(details(9006)).toBeFocused();
@@ -273,32 +299,39 @@ test('a click opens the run in the Verlauf; Esc returns to the run state, also o
   await expect(details(9010)).toHaveCount(1);
   await page.keyboard.press('Escape');
   await expect(state(page, 106)).toHaveAttribute('data-run', `${KIT}:9010`);
-  await expect(state(page, 106)).toBeFocused();
+  await expect(mark(page, 106)).toBeFocused();
 });
 
 test('a run whose repository is hidden is plain text; focus on its button goes to the name', async ({
   page,
 }) => {
   const mock = await openPanel(page, { flows: [101, 106] });
-  await state(page, 106).focus();
+  await mark(page, 106).focus();
   // A changed state keeps focus on the same button.
   await mock.configure({
     runs: [...RUNS, run(9010, 106, 1, 1, open('in_progress'))],
   });
   await refresh(page);
   await expect(state(page, 106)).toHaveText('1 min');
-  await expect(state(page, 106)).toBeFocused();
+  await expect(mark(page, 106)).toBeFocused();
 
   await mock.configure({
     hidden: [{ accountId: 'demo-personal', repoId: KIT }],
   });
   await refresh(page);
-  await expect(page.locator('button.run-state')).toHaveCount(0);
+  await expect(page.locator('button.run-state-mark')).toHaveCount(0);
   await expect(state(page, 106)).toHaveText('1 min');
+  // Its icon still says what it is.
+  await expect(
+    row(page, 106).getByRole('img', {
+      name: `${REPO} · Flow 106 #9010 · Läuft · 1 min`,
+      exact: true,
+    }),
+  ).toHaveCount(1);
   await expect(row(page, 106).locator('.pin-open')).toBeFocused();
   await mock.configure({ hidden: [] });
   await refresh(page);
-  await state(page, 101).focus();
+  await mark(page, 101).focus();
   // The last known run goes, and the state with it.
   await mock.configure({ runs: [] });
   await refresh(page);
@@ -313,9 +346,14 @@ for (const where of ['overview', 'favorites'] as const)
     const mock = await openPanel(page, { flows: [101, 106, 109] });
     await openPage(page, where);
     const item = page.getByRole('menuitem', { name: 'Auf GitHub öffnen' });
-    for (const control of ['.pin-open', '.run-state', '.pin-heart']) {
-      const button = row(page, 106).locator(control);
-      await button.click({ button: 'right' });
+    for (const [target, control] of [
+      ['.pin-open'],
+      ['.run-state-mark'],
+      ['.run-state-text', '.run-state-mark'],
+      ['.pin-heart'],
+    ]) {
+      const button = row(page, 106).locator(control ?? target!);
+      await row(page, 106).locator(target!).click({ button: 'right' });
       await expect(menu(page)).toHaveAccessibleName(`${REPO} · Flow 106 #9006`);
       await expect(item).toBeFocused();
       await page.keyboard.press('Escape');
@@ -333,10 +371,11 @@ for (const where of ['overview', 'favorites'] as const)
     // A middle click opens the run on GitHub from the run state only.
     await row(page, 106).locator('.pin-open').click({ button: 'middle' });
     await row(page, 106).locator('.pin-heart').click({ button: 'middle' });
-    await state(page, 106).click({ button: 'middle' });
+    await mark(page, 106).click({ button: 'middle' });
+    await words(page, 106).click({ button: 'middle' });
     await expect
       .poll(() => readCalls(page, 'open_run'))
-      .toEqual([{ cmd: 'open_run', args: { url: url(9006) } }]);
+      .toEqual(Array(2).fill({ cmd: 'open_run', args: { url: url(9006) } }));
 
     // The menu of a run that ends goes; its row is still there for the focus.
     await row(page, 101).locator('.pin-heart').click({ button: 'right' });
@@ -363,7 +402,7 @@ for (const where of ['overview', 'favorites'] as const)
         await row(page, 106).evaluate((item) =>
           item.removeAttribute('data-run'),
         );
-      await state(page, 106).focus();
+      await mark(page, 106).focus();
       await page.keyboard.press('Shift+F10');
       await expect(items(page).first()).toBeFocused();
       return mock;
@@ -380,9 +419,9 @@ for (const where of ['overview', 'favorites'] as const)
         for (const close of ['Escape', 'Tab', 'Enter']) {
           await mock.configure(change);
           await refresh(page);
-          await expect(row(page, 106).locator('button.run-state')).toHaveCount(
-            0,
-          );
+          await expect(
+            row(page, 106).locator('button.run-state-mark'),
+          ).toHaveCount(0);
           await expect(items(page).first()).toBeFocused();
           await page.keyboard.press(close);
           await expect(menu(page)).toHaveCount(0);
@@ -394,7 +433,7 @@ for (const where of ['overview', 'favorites'] as const)
           ).toBeFocused();
           await mock.configure({ runs: RUNS, hidden: [] });
           await refresh(page);
-          await state(page, 106).and(page.locator('button')).focus();
+          await row(page, 106).locator('button.run-state-mark').focus();
           await page.keyboard.press('Shift+F10');
           await expect(items(page).first()).toBeFocused();
         }
@@ -417,7 +456,7 @@ for (const where of ['overview', 'favorites'] as const)
       const mock = await openMenu(page, true);
       await mock.configure({ hidden: HIDDEN });
       await refresh(page);
-      await expect(page.locator('button.run-state')).toHaveCount(0);
+      await expect(page.locator('button.run-state-mark')).toHaveCount(0);
       await expect(menu(page)).toHaveCount(0);
       await expect(name(page)).toBeFocused();
     });
@@ -434,78 +473,135 @@ for (const where of ['overview', 'favorites'] as const)
     });
   });
 
-for (const width of [480, 360])
-  for (const label of ['F', 'Flow', 'Nightly Windows x64 release build'])
-    test(`the text of a run state is whole or gone at ${width}px („${label}“)`, async ({
-      page,
-    }) => {
-      await openPanel(page, { width, label });
-      const rows = await page.locator('.pin-row').evaluateAll((items) =>
-        items.map((item) => {
-          const find = (selector: string) => item.querySelector(selector);
-          const box = (selector: string) =>
-            find(selector)?.getBoundingClientRect();
-          const cut = (selector: string) => {
-            // Measured by its text: the element asks for room of its own.
-            const node = find(selector)!;
-            const range = document.createRange();
-            range.selectNodeContents(node);
-            return range.getBoundingClientRect().width > node.clientWidth + 1;
-          };
-          const [state, mark, text] = [
-            box('.run-state'),
-            box('.run-state-mark'),
-            box('.run-state-text'),
-          ];
-          return {
-            height: item.getBoundingClientRect().height,
-            open: item.classList.contains('open-run'),
-            repoCut: cut('.pin-repo'),
-            labelCut: cut('.pin-label'),
-            labelWidth: box('.pin-label')!.width,
-            chip: box('.branch-chip')!.left,
-            tone: find('.run-state')?.getAttribute('data-tone'),
-            state: state && {
-              right: state.right,
-              markWhole:
-                mark!.left >= state.left &&
-                mark!.right <= state.right &&
-                mark!.bottom <= state.bottom,
-              markWidth: mark!.width,
-              text:
-                text!.top >= state.bottom
-                  ? 'gone'
-                  : text!.left >= state.left && text!.right <= state.right
-                    ? 'whole'
-                    : 'cut',
-            },
-          };
-        }),
-      );
-      expect(rows).toHaveLength(FLOWS.length);
-      // Every state has the same height and leaves what follows in its place.
-      expect(new Set(rows.map((item) => item.height)).size).toBe(1);
-      expect(new Set(rows.map((item) => item.chip)).size).toBe(1);
-      expect(
-        new Set(rows.flatMap(({ state }) => state?.right ?? [])).size,
-      ).toBe(1);
-      for (const item of rows) {
-        if (!item.state) continue;
-        expect(item.state.text).not.toBe('cut');
-        if (item.tone) {
-          expect(item.state.markWhole).toBe(true);
-          expect(item.state.markWidth).toBeGreaterThanOrEqual(7);
+test('Tab goes from the name to the run state and on to the row’s other controls', async ({
+  page,
+}) => {
+  await openPanel(page, { flows: [101, 106] });
+  await row(page, 101).locator('.pin-open').focus();
+  for (const control of [
+    '.run-state-mark',
+    '.pin-edit',
+    '.pin-heart',
+    '.run-stop',
+  ]) {
+    await page.keyboard.press('Tab');
+    await expect(row(page, 101).locator(control)).toBeFocused();
+  }
+});
+
+/** The least room the name of an open run keeps while its text shows. */
+const NAME = 48;
+const WIDTHS = [500, 480, 440, 420, 400, 360];
+const BRANCH = 'feature/a-branch-of-30-letters';
+for (const locale of ['de-DE', 'en-US'])
+  test.describe(`room for the text of a run state (${locale})`, () => {
+    test.use({ locale });
+    for (const [what, names] of [
+      ['a short name', { label: 'F' }],
+      ['a name of two words', { label: 'Nightly build' }],
+      ['a long name', { label: 'Nightly Windows x64 release build' }],
+      [
+        'long names all over',
+        {
+          label: 'Nightly Windows x64 release and symbols',
+          repo: 'launch-kit-release-tools-dem',
+          ref: BRANCH,
+        },
+      ],
+    ] as const)
+      test(`it is whole, or gone and its room the name’s: ${what}`, async ({
+        page,
+      }) => {
+        // The still icon has a box that can be measured.
+        await page.emulateMedia({ reducedMotion: 'reduce' });
+        await openPanel(page, {
+          ...names,
+          runs: RUNS.map((item) => ({
+            ...item,
+            branch: 'ref' in names ? names.ref : item.branch,
+          })),
+        });
+        for (const width of WIDTHS) {
+          await page.setViewportSize({ width, height: 760 });
+          const rows = await page.locator('.pin-row').evaluateAll((items) =>
+            items.map((item) => {
+              const find = (selector: string) => item.querySelector(selector);
+              const box = (selector: string) =>
+                find(selector)?.getBoundingClientRect();
+              const cut = (selector: string) => {
+                // Measured by its text: the element asks for room of its own.
+                const node = find(selector)!;
+                const range = document.createRange();
+                range.selectNodeContents(node);
+                return (
+                  range.getBoundingClientRect().width > node.clientWidth + 1
+                );
+              };
+              const line = box('.run-line')!;
+              const [mark, shape, text] = [
+                box('.run-state-mark'),
+                box('.run-state-mark > :last-child'),
+                box('.run-state-text'),
+              ];
+              const [label, chip] = [box('.pin-label')!, box('.branch-chip')!];
+              // Where the room of the name ends.
+              const next = shape?.left ?? chip.left;
+              return {
+                height: item.getBoundingClientRect().height,
+                gap: parseFloat(getComputedStyle(item).columnGap),
+                open: item.classList.contains('open-run'),
+                repoCut: cut('.pin-repo'),
+                labelCut: cut('.pin-label'),
+                labelWidth: label.width,
+                blank: next - label.right,
+                chip: chip.left,
+                mark: mark && {
+                  whole:
+                    shape!.right <= line.right &&
+                    mark.top >= line.top &&
+                    mark.bottom <= line.bottom,
+                  width: mark.width,
+                },
+                text:
+                  text &&
+                  (text.top >= line.bottom
+                    ? 'gone'
+                    : text.left >= line.left && text.right <= line.right
+                      ? 'whole'
+                      : 'cut'),
+                chipGap: text && chip.left - text.right,
+              };
+            }),
+          );
+          expect(rows).toHaveLength(FLOWS.length);
+          // Every state has the same height and leaves what follows in its place.
+          expect(new Set(rows.map((item) => item.height)).size).toBe(1);
+          expect(new Set(rows.map((item) => item.chip)).size).toBe(1);
+          for (const item of rows) {
+            expect(item.text).not.toBe('cut');
+            if (item.mark)
+              expect(item.mark).toEqual({ whole: true, width: 24 });
+            expect(item.blank).toBeGreaterThanOrEqual(
+              item.text === 'whole' && !item.mark ? 0 : item.gap - 0.1,
+            );
+            if (item.text === 'whole') {
+              // While the text shows, no repository is shortened, nor the name
+              // of a favorite that does not run.
+              expect(item.chipGap).toBeCloseTo(item.gap, 1);
+              expect(item.repoCut).toBe(false);
+              if (item.open)
+                expect(item.labelWidth).toBeGreaterThanOrEqual(NAME - 0.1);
+              else expect(item.labelCut).toBe(false);
+            } else if (item.labelCut)
+              expect(item.blank).toBeLessThanOrEqual(item.gap + 2);
+          }
+          const shown = rows.map((item) => item.text);
+          if (width === 500 && !('ref' in names))
+            expect(shown).toContain('whole');
+          if (width === 360) expect(shown).toContain('gone');
         }
-        if (item.state.text === 'gone') continue;
-        // While the text shows, no repository is shortened, nor the name of a
-        // favorite that does not run; an open run leaves it 48 px.
-        expect(item.repoCut).toBe(false);
-        if (item.open) expect(item.labelWidth).toBeGreaterThanOrEqual(47.9);
-        else expect(item.labelCut).toBe(false);
-      }
-      const shown = rows.map((item) => item.state?.text);
-      expect(shown).toContain(width === 480 ? 'whole' : 'gone');
-    });
+      });
+  });
 
 test('run state, stop and progress line stay visible in forced colors', async ({
   page,

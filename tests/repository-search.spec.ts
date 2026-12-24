@@ -254,7 +254,7 @@ test.describe('native', () => {
     await expect(sync.locator('small')).toHaveText('main');
     const last = body.locator('.run-state');
     await expect(last).toHaveText('vor 3 Tagen');
-    await expect(last).toHaveAttribute(
+    await expect(last.locator('.run-state-text')).toHaveAttribute(
       'title',
       'Letzter Run: 29.10.2026, 08:00',
     );

@@ -70,14 +70,14 @@
     void [groups, access];
     restoreFocus = holdFocus((active) => {
       const next = nearestRow(active, 'data-repo-id', '.repository-toggle');
-      const row = active.matches('.run-state, .run-stop')
+      const row = active.matches('.run-state-mark, .run-stop')
         ? active.closest('.repository-action')
         : null;
       if (!next || !row) return next;
       return () =>
         [
           active,
-          row.querySelector<HTMLElement>('button.run-state'),
+          row.querySelector<HTMLElement>('button.run-state-mark'),
           row.querySelector<HTMLElement>('.action-copy'),
         ].find(usable) ?? next();
     });
@@ -124,6 +124,9 @@
       repoId: group.repo.id,
     }).length}
     {@const status = group.status}
+    <!-- Without access nothing tells whether a known open run still runs. -->
+    {@const openRun =
+      group.repo.permission === 'denied' ? undefined : status?.open}
     <!-- An older cache does not say whether a repository without access was
          ever read, so nothing known of it counts as not read. -->
     {@const read =
@@ -179,7 +182,7 @@
                       class:sr-only={!!group.last}
                     >
                       {m().repos.list.workflows(group.workflows.length)}
-                    </span>{/if}{#if status?.open}{@const run = status.open}
+                    </span>{/if}{#if status && openRun}{@const run = openRun}
                     {@const elapsed = runDuration(
                       run,
                       $minuteClock,
@@ -213,7 +216,7 @@
                       <span>{m().repos.list.noRunsYet}</span>
                     </span>{/if}{#if group.repo.permission !== 'write'}{@render tag(
                       group.repo,
-                    )}{/if}{#if group.last && !status?.open}<span
+                    )}{/if}{#if group.last && !openRun}<span
                       class="repository-last"
                     >
                       <span>

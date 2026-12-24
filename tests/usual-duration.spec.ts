@@ -467,7 +467,7 @@ for (const text of [
         run(8001, NIGHTLY, 125, 5, { conclusion: 'failure' }),
       ]);
       const row = pinRow(page, 'Nightly');
-      await expect(row.locator('.run-state')).toHaveAttribute(
+      await expect(row.locator('.run-state-mark')).toHaveAttribute(
         'title',
         `${text.ended}\n${text.history}`,
       );
@@ -519,7 +519,7 @@ for (const width of [480, 360])
       pinRow(page, 'Desktop build').locator('.run-state.open svg').first(),
     ).toBeVisible();
     await expect(
-      pinRow(page, 'Archive sync').locator('.run-state'),
+      pinRow(page, 'Archive sync').locator('.run-state-text'),
     ).toHaveAttribute('title', 'Letzter Run: 29.10.2026, 12:00');
 
     const card = page.locator(`[data-repo-id="${KIT}"]`);
@@ -538,7 +538,7 @@ for (const width of [480, 360])
       'ok',
     );
     await expect(action('Archive sync').locator('.tone-dot')).toHaveCount(0);
-    await expect(action('Nightly').locator('.run-state')).toHaveAttribute(
+    await expect(action('Nightly').locator('.run-state-mark')).toHaveAttribute(
       'title',
       'Letzter Run: 01.11.2026, 09:55 · Fehlgeschlagen\nIm Verlauf anzeigen',
     );
@@ -565,15 +565,14 @@ for (const width of [360, 480])
         const rect = (selector: string) =>
           row.querySelector(selector)!.getBoundingClientRect();
         const name = row.querySelector('.pin-label')!;
-        const [state, dot] = [rect('.run-state'), rect('.tone-dot')];
+        const [line, dot] = [rect('.run-line'), rect('.tone-dot')];
         return {
           height: row.getBoundingClientRect().height,
           cut: name.scrollWidth > name.clientWidth,
           name: rect('.pin-label').width,
-          time: rect('.run-state-text').top < state.bottom,
-          branchGap: Math.round(rect('.branch-chip').left - state.right),
-          dotWhole:
-            dot.right <= state.right + 0.5 && dot.bottom <= state.bottom,
+          time: rect('.run-state-text').top < line.bottom,
+          branch: rect('.branch-chip').left,
+          dotWhole: dot.right <= line.right + 0.5 && dot.bottom <= line.bottom,
         };
       });
     const short = await measure('Nightly');
@@ -582,7 +581,7 @@ for (const width of [360, 480])
     // The long name takes the room of its time before it shortens.
     expect(long).toMatchObject({ cut: true, time: false, dotWhole: true });
     expect(long.name).toBeGreaterThan(short.name);
-    expect(long.branchGap).toBe(short.branchGap);
+    expect(long.branch).toBe(short.branch);
     expect(long.height).toBe(short.height);
   });
 
@@ -594,13 +593,13 @@ test('without room for the time the dot stays and the repository keeps its width
     pinRow(page, 'Nightly').evaluate((row) => {
       const rect = (selector: string) =>
         row.querySelector(selector)!.getBoundingClientRect();
-      const state = rect('.run-state');
+      const line = rect('.run-line');
       const dot = row.querySelector('.tone-dot')?.getBoundingClientRect();
       return {
         repo: rect('.pin-repo').width,
         dotWhole:
-          !!dot && dot.right <= state.right + 0.5 && dot.bottom <= state.bottom,
-        timeGone: rect('.run-state-text').top >= state.bottom,
+          !!dot && dot.right <= line.right + 0.5 && dot.bottom <= line.bottom,
+        timeGone: rect('.run-state-text').top >= line.bottom,
       };
     });
   const shown = await measure();
@@ -619,6 +618,8 @@ for (const [kit, room] of [
   test(`a running favorite of a ${kit.length}-character repository ${room ? 'says how long' : 'keeps its name, the icon alone says it runs'}`, async ({
     page,
   }) => {
+    // The still icon has a box that can be measured.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await openPanel(page, [RUNNING, run(8001, NIGHTLY, 125, 5)], {
       kit,
       pins: [BUILD, NIGHTLY],
@@ -627,9 +628,9 @@ for (const [kit, room] of [
       pinRow(page, label).evaluate((row) => {
         const rect = (selector: string) =>
           row.querySelector(selector)!.getBoundingClientRect();
-        const [state, icon, text] = [
-          rect('.run-state'),
-          rect('.run-state-mark'),
+        const [line, icon, text] = [
+          rect('.run-line'),
+          rect('.run-state-mark > :last-child'),
           rect('.run-state-text'),
         ];
         return {
@@ -637,9 +638,9 @@ for (const [kit, room] of [
           name: rect('.pin-label').width,
           iconWhole:
             icon.width > 0 &&
-            icon.right <= state.right + 0.5 &&
-            icon.bottom <= state.bottom,
-          word: text.top < state.bottom,
+            icon.right <= line.right + 0.5 &&
+            icon.bottom <= line.bottom,
+          word: text.top < line.bottom,
           wordGap: Math.round(text.left - icon.right),
           branchGap: Math.round(rect('.branch-chip').left - text.right),
         };

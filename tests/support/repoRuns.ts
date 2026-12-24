@@ -127,11 +127,6 @@ export async function openRepoRuns(
   await page.evaluate(() =>
     document.dispatchEvent(new Event('visibilitychange')),
   );
-  // The fills move there for 5 s of real time.
-  await page.evaluate(() => {
-    for (const animation of document.getAnimations())
-      if (animation instanceof CSSTransition) animation.finish();
-  });
   // By key: the maximize button is named in the panel's language.
   if (where === 'repos') await page.keyboard.press('Control+1');
   await expect(page.locator('.tray')).toHaveAttribute('data-page', where);

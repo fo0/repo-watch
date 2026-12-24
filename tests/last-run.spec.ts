@@ -114,7 +114,7 @@ test.describe('demo', () => {
       '2026-10-31T09:35:00Z',
     );
     // Its tooltip has the exact time; the name's does not repeat the run.
-    await expect(ended).toHaveAttribute(
+    await expect(ended.locator('.run-state-mark')).toHaveAttribute(
       'title',
       'Letzter Run: 31.10.2026, 09:35 · Demo-Zeit · Fehlgeschlagen\nIm Verlauf anzeigen',
     );
@@ -132,7 +132,7 @@ test.describe('demo', () => {
     await expect(running).toHaveText('1 min');
     await expect(running).toHaveAttribute('data-tone', 'run');
     await expect(running).toHaveCSS('color', 'rgb(108, 182, 255)');
-    await expect(running).toHaveAttribute(
+    await expect(running.locator('.run-state-mark')).toHaveAttribute(
       'title',
       'Läuft seit 1 min\nIm Verlauf anzeigen',
     );
@@ -146,10 +146,10 @@ test.describe('demo', () => {
       await openPage(page, where);
       const windows = pinRow(page, 'Windows build');
       const running = windows.locator('.run-state');
-      await expect(running).toBeVisible();
+      await expect(running.locator('.run-state-mark')).toBeVisible();
       await expect(running).toHaveAttribute('data-tone', 'run');
       await expect(running).toHaveText('1 min');
-      await expect(running).toHaveAttribute(
+      await expect(running.locator('.run-state-mark')).toHaveAttribute(
         'title',
         'Läuft seit 1 min\nIm Verlauf anzeigen',
       );
@@ -224,7 +224,7 @@ test('native: last runs come from the history or the core’s lookup', async ({
   const state = windows.locator('.run-state');
   await expect(state).toHaveText('vor 3 Tagen');
   await expect(state).toHaveAttribute('data-tone', 'ok');
-  await expect(state).toHaveAttribute(
+  await expect(state.locator('.run-state-mark')).toHaveAttribute(
     'title',
     'Letzter Run: 29.10.2026, 08:00 · Erfolgreich\nIm Verlauf anzeigen',
   );
@@ -243,7 +243,7 @@ test('native: last runs come from the history or the core’s lookup', async ({
   await expect(site.locator('.repository-status')).toHaveCount(0);
   await site.locator('.repository-toggle').click();
   await expect(site.locator('.run-state')).toHaveText('vor 5 Tagen');
-  await expect(site.locator('.run-state')).toHaveAttribute(
+  await expect(site.locator('.run-state-text')).toHaveAttribute(
     'title',
     'Letzter Run: 27.10.2026, 12:00',
   );

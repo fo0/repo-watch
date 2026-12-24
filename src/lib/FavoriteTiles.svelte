@@ -55,7 +55,7 @@
   $effect.pre(() => {
     void [pins, access];
     restoreFocus = holdFocus((active) =>
-      active.matches('.run-state')
+      active.matches('.run-state-mark')
         ? nearestRow(active, 'data-pin-id', '.pin-open')
         : undefined,
     );
@@ -90,25 +90,27 @@
       data-pin-id={pin.id}
       data-run={last?.run && runKey(last.run)}
     >
-      <button
-        class="pin-open"
-        onclick={() => can.canOpen && onConfigure(pin)}
-        aria-label={names.open}
-        title={can.openReason ??
-          `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}`}
-        aria-disabled={can.canOpen ? undefined : 'true'}
-      >
-        <strong class="pin-repo">{short}</strong><span class="pin-label">
-          {pin.label}
-        </span>
-      </button>
-      {#if last}<RunState
-          {last}
-          {repo}
-          {access}
-          focusKey={`pin-run:${pin.id}`}
-          {demo}
-        />{/if}
+      <div class="run-line">
+        <button
+          class="pin-open"
+          onclick={() => can.canOpen && onConfigure(pin)}
+          aria-label={names.open}
+          title={can.openReason ??
+            `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}`}
+          aria-disabled={can.canOpen ? undefined : 'true'}
+        >
+          <strong class="pin-repo">{short}</strong><span class="pin-label">
+            {pin.label}
+          </span>
+        </button>
+        {#if last}<RunState
+            {last}
+            {repo}
+            {access}
+            focusKey={`pin-run:${pin.id}`}
+            {demo}
+          />{/if}
+      </div>
       <span class="branch-chip">
         <Icon name="branch" size={11} /><span>{pin.ref}</span>
       </span>

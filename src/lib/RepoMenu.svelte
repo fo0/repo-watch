@@ -70,13 +70,13 @@
   }
 
   // A right click on the repository's row opens the same menu at the pointer,
-  // but on a run state that is a button: there the run's own menu opens.
+  // but on a run state that opens its run: there the run's own menu opens.
   $effect(() => {
     const row = trigger?.closest<HTMLElement>('[data-repo-id]');
     if (!row) return;
     const onContext = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
-      if (target?.closest('button.run-state')) return;
+      if (target?.closest('label.run-state')) return;
       event.preventDefault();
       // Inside the open menu a right click changes nothing.
       if (target?.closest('[role="menu"]')) return;

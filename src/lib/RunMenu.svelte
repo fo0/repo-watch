@@ -91,7 +91,7 @@
    * The row under an event with its run and the button that gets focus back:
    * the one that is the row, or, where a run state names the run beside other
    * controls, the control the event came from. `state` is that run state; it
-   * lies in the row or is all of it.
+   * lies in the row or is all of it, and its text stands for its button.
    */
   function hit({ target }: MouseEvent) {
     if (!(target instanceof Element)) return null;
@@ -102,8 +102,10 @@
     const state = row.matches('.run-state')
       ? row
       : row.querySelector<HTMLElement>('.run-state');
-    const trigger =
-      (state && target.closest('button')) ?? row.querySelector('button');
+    const control = state?.contains(target)
+      ? state.querySelector('button')
+      : state && target.closest('button');
+    const trigger = control ?? row.querySelector('button');
     if (!trigger) return null;
     return { target, row, state, run, trigger, inMenu: row.role === 'menu' };
   }
@@ -167,7 +169,8 @@
     data-run={opening.key}
     use:place={{
       trigger: opening.trigger,
-      owner: opening.row,
+      // A run state has no box of its own.
+      owner: opening.row.matches('.run-state') ? undefined : opening.row,
       pointer: opening.pointer,
       onClose: close,
     }}

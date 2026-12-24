@@ -332,7 +332,7 @@ test('compact rows keep the repository, account context and click targets at 360
     'title',
     `example-org/runner-tools-demo · ${label} · main · team-demo`,
   );
-  await expect(card.locator('.run-state')).toHaveAttribute(
+  await expect(card.locator('.run-state-mark')).toHaveAttribute(
     'title',
     /^Wartet seit \d+ min\nIm Verlauf anzeigen$/,
   );

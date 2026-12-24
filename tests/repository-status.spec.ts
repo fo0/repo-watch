@@ -158,6 +158,24 @@ for (const text of [
       });
   });
 
+for (const width of [480, 360])
+  test(`without access an open run is neither named nor timed at ${width}px`, async ({
+    page,
+  }) => {
+    await openRepoRuns(page, {
+      flows: FLOWS,
+      runs: [RUNNING],
+      permission: 'denied',
+      width,
+    });
+    await expect(status(page)).toHaveText('Läuft');
+    await expect(card(page).locator('.repository-open')).toHaveCount(0);
+    const tag = card(page).locator('.repository-tag');
+    await expect(tag).toHaveText('Kein Zugriff');
+    expect((await tag.boundingBox())!.width).toBeGreaterThan(40);
+    await expect(time(page).locator('time')).toHaveText('vor 6 Min.');
+  });
+
 /** Half of its usual time, beyond it, unknown, waiting: newest first. */
 const CELLS = [
   run(9004, CHECKS, 3, 2, open('waiting')),
