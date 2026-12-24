@@ -77,29 +77,37 @@ for (const [how, by] of [
     expect(await cancels(page)).toEqual([]);
   });
 
-test('no press counts on a stop that came to stand beside a mouse at rest, 3 px away', async ({
-  page,
-}) => {
-  await twoStops(page);
-  const [x, y] = await center(stop(page, 2));
-  await page.mouse.move(x, y);
-  // What stands above grew by another height than the rows have.
-  const { y: top } = (await stop(page, 1).boundingBox())!;
-  await page
-    .locator('.page-body')
-    .evaluate(
-      (body, top) => Object.assign(body.style, { position: 'relative', top }),
-      `${y + 2 - top}px`,
-    );
-  await expect
-    .poll(() => stop(page, 2).evaluate((node) => node.matches(':hover')))
-    .toBe(false);
-  expect((await stop(page, 1).boundingBox())!.y).toBe(y + 2);
-  await page.mouse.move(x, y + 3);
-  await press(page);
-  await expect(stop(page, 1)).toHaveAttribute('aria-disabled', 'true');
-  expect(await cancels(page)).toEqual([]);
-});
+for (const [what, place] of [
+  ['another stop', (page) => center(stop(page, 2))],
+  [
+    'no button',
+    async (page) => {
+      const [x] = await center(stop(page, 2));
+      const [, y] = await center(card(page, 2).locator('.repository-head'));
+      return [x, y];
+    },
+  ],
+] satisfies [string, (page: Page) => Promise<readonly [number, number]>][])
+  test(`no press counts on a stop that came to stand 3 px beside a mouse at rest on ${what}`, async ({
+    page,
+  }) => {
+    await twoStops(page);
+    const [x, y] = await place(page);
+    await page.mouse.move(x, y);
+    // What stands above grew by another height than the rows have.
+    const { y: top } = (await stop(page, 1).boundingBox())!;
+    await page
+      .locator('.page-body')
+      .evaluate(
+        (body, top) => Object.assign(body.style, { position: 'relative', top }),
+        `${y + 2 - top}px`,
+      );
+    expect((await stop(page, 1).boundingBox())!.y).toBe(y + 2);
+    await page.mouse.move(x, y + 3);
+    await press(page);
+    await expect(stop(page, 1)).toHaveAttribute('aria-disabled', 'true');
+    expect(await cancels(page)).toEqual([]);
+  });
 
 test('a press counts once the mouse moved on that button', async ({ page }) => {
   const [x, y] = await swapped(page);

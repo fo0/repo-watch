@@ -6,11 +6,16 @@ const STILL = 4;
 /** How long the list may go on moving after a turn of the wheel. */
 const SCROLL_MS = 1000;
 
-/** The button that starts or stops a run at once (`RunStop`), if this is one. */
-const buttonOf = (target: EventTarget | null) =>
-  target instanceof Element ? target.closest('.run-stop-slot > button') : null;
+/**
+ * What a mouse on `target` aims at: the whole button that starts or stops a run
+ * (`RunStop`), else the very element.
+ */
+const aimOf = (target: EventTarget | null) =>
+  target instanceof Element
+    ? (target.closest('.run-stop-slot > button') ?? target)
+    : null;
 
-/** What the mouse was last brought onto, null for anything else. */
+/** What the mouse was last brought onto. */
 let aimed: Element | null = null;
 /** Where the mouse was then; outside the window at first. */
 let x = -1;
@@ -18,8 +23,8 @@ let y = -1;
 /** `performance.now()` of the last turn of the wheel. */
 let scrolled = -Infinity;
 
-function bring(button: Element | null, event: PointerEvent) {
-  aimed = button;
+function bring(onto: Element | null, event: PointerEvent) {
+  aimed = onto;
   x = event.clientX;
   y = event.clientY;
 }
@@ -35,9 +40,9 @@ export function trackMouse(event: PointerEvent) {
   if (
     Math.hypot(event.clientX - x, event.clientY - y) >= STILL ||
     performance.now() - scrolled < SCROLL_MS ||
-    buttonOf(document.elementFromPoint(x, y)) === aimed
+    aimOf(document.elementFromPoint(x, y)) === aimed
   )
-    bring(buttonOf(event.target), event);
+    bring(aimOf(event.target), event);
 }
 
 export const trackWheel = () => void (scrolled = performance.now());
