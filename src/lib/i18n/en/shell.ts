@@ -8,6 +8,8 @@ export const shell: typeof German = {
     refreshTitle: (demo: boolean) =>
       `Refresh ${demo ? 'demo' : 'GitHub'} status (F5)`,
     settings: 'Settings',
+    activeRuns: (n: number) => (n === 1 ? '1 active run' : `${n} active runs`),
+    historyKey: (key: number) => `Ctrl+${key}`,
   },
   footer: {
     stamp: (time: string) => `As of ${time}`,

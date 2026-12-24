@@ -75,10 +75,10 @@ async function native(page: Page, saved: string | null = null, connected = 2) {
 }
 
 test.describe('native', () => {
-  test('a long account name shortens at 401px, the brand stays whole', async ({
+  test('a long account name shortens at 441px, the brand stays whole', async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 401, height: 760 });
+    await page.setViewportSize({ width: 441, height: 760 });
     await native(page, 'github-device-42');
     const cut = (selector: string) =>
       page

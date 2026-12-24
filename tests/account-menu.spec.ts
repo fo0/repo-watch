@@ -1,5 +1,9 @@
 import { expect, test } from './support/test';
-import { accountMenuButton, chooseAccount } from './support/demo';
+import {
+  accountMenuButton,
+  chooseAccount,
+  historyButton,
+} from './support/demo';
 import {
   accountNames,
   action,
@@ -109,9 +113,7 @@ test.describe('browser demo', () => {
     await expect(action(page, 'Konten verwalten …')).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(menu(page)).toHaveCount(0);
-    await expect(
-      page.getByRole('button', { name: 'Aktualisieren', exact: true }),
-    ).toBeFocused();
+    await expect(historyButton(page)).toBeFocused();
   });
 
   test('switching the account with the keyboard changes the shown data', async ({

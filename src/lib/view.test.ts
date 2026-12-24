@@ -97,6 +97,34 @@ describe('PanelView', () => {
     expect(view.filter).toBe('failed');
   });
 
+  it('the Verlauf button toggles the page and lists the open runs it counts', async () => {
+    const { view } = setup();
+    const opener = {} as HTMLElement;
+    for (const [before, openRuns, after] of [
+      ['all', true, 'all'],
+      ['active', true, 'active'],
+      ['failed', true, 'all'],
+      ['recent', true, 'all'],
+      ['failed', false, 'failed'],
+      ['recent', false, 'recent'],
+    ] as const) {
+      view.filter = before;
+      view.toggleHistory(openRuns, opener);
+      expect(view.page).toBe('runs');
+      expect(view.opener).toBe(opener);
+      expect(view.filter).toBe(after);
+      // Going back leaves a filter chosen meanwhile alone.
+      view.filter = 'failed';
+      view.toggleHistory(openRuns, opener);
+      expect(view.page).toBe('overview');
+      expect(view.filter).toBe('failed');
+    }
+    // From another page it opens the Verlauf, not the overview.
+    await view.open('repos');
+    view.toggleHistory(false, opener);
+    expect(view.page).toBe('runs');
+  });
+
   it('shows a run in the unfiltered Verlauf with its details open', async () => {
     const { panel, view } = setup();
     view.query = 'kit';

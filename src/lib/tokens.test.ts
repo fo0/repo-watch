@@ -162,6 +162,15 @@ describe.each(Object.entries(THEMES))('%s theme contrast', (_, theme) => {
     },
   );
 
+  // The badge of the Verlauf button: running, waiting and queued.
+  it.each(['--run', '--wait', '--text-2'])(
+    '--on-accent reaches 4.5:1 on a badge in %s',
+    (tone) => {
+      const ratio = contrast(paint(theme, '--on-accent'), paint(theme, tone));
+      expect(ratio).toBeGreaterThanOrEqual(4.5);
+    },
+  );
+
   it('--text-2 reaches 4.5:1 on a --tag, on the row and the hovered row', () => {
     for (const surface of ['--raised', '--hover']) {
       const ratio = contrast(

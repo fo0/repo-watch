@@ -6,6 +6,10 @@ export const shell = {
     refreshTitle: (demo: boolean) =>
       `${demo ? 'Demo' : 'GitHub'}-Status aktualisieren (F5)`,
     settings: 'Einstellungen',
+    /** The Verlauf button's accessible name: „Verlauf, 4 aktive Runs“. */
+    activeRuns: (n: number) => (n === 1 ? '1 aktiver Run' : `${n} aktive Runs`),
+    /** Ends its tooltip: „Verlauf · 4 aktiv · Strg+2“. */
+    historyKey: (key: number) => `Strg+${key}`,
   },
   footer: {
     stamp: (time: string) => `Stand ${time}`,

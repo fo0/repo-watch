@@ -23,8 +23,8 @@
   position: relative;
 }
 
-/* App bar: brand, account menu, refresh and settings in one row; a long
-   account name shortens, never the brand. */
+/* App bar: brand, account menu, Verlauf, refresh and settings in one row; a
+   long account name shortens, never the brand or a button. */
 .app-bar {
   display: flex;
   align-items: center;
@@ -105,7 +105,7 @@
   align-items: center;
   gap: 8px;
   min-width: 0;
-  max-width: 210px;
+  max-width: 200px;
   min-height: 34px;
   padding: 4px 8px 4px 4px;
   border: 1px solid var(--border);
@@ -270,6 +270,48 @@
   min-width: 34px;
   min-height: 34px;
   border-radius: 9px;
+}
+/* The Verlauf button in the tone of the open runs, also under the pointer. */
+.history-button {
+  position: relative;
+}
+.history-button[data-tone='run'] {
+  --tone: var(--run);
+}
+.history-button[data-tone='wait'] {
+  --tone: var(--wait);
+}
+.history-button[data-tone='queue'] {
+  --tone: var(--text-2);
+}
+.app-bar .history-button[data-tone],
+.app-bar .history-button[data-tone]:hover {
+  color: var(--tone);
+}
+/* On the open Verlauf: framed, so it is not the fill alone that says so. A
+   border would move the badge. */
+.app-bar .history-button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1px var(--text-3);
+  background: var(--hover);
+}
+/* Out of the layout and above the glyph's middle; its ring keeps the number
+   apart from the glyph and the frame. */
+.history-badge {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  min-width: 18px;
+  padding: 0 3px;
+  border: 1px solid var(--surface);
+  border-radius: 9px;
+  background: var(--tone);
+  color: var(--on-accent);
+  font-size: var(--font-size-meta);
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
 }
 .icon-button.small {
   padding: 3px;

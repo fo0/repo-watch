@@ -104,6 +104,22 @@ export class PanelView {
     else void this.open(page);
   };
 
+  /**
+   * The app bar's Verlauf button: opens the Verlauf, or goes back from it.
+   * With open runs a filter that hides them („Fehlgeschlagen“,
+   * „Abgeschlossen“) gives way to „Alle“, so the runs its badge counts are
+   * listed.
+   */
+  toggleHistory = (openRuns: boolean, opener: HTMLElement) => {
+    if (this.page === 'runs') {
+      this.back();
+      return;
+    }
+    if (openRuns && (this.filter === 'failed' || this.filter === 'recent'))
+      this.filter = 'all';
+    void this.open('runs', { opener });
+  };
+
   /** Returns to the overview; false when it is already shown (Esc chain). */
   back = () => {
     if (this.page === 'overview') return false;

@@ -17,6 +17,7 @@
   import { m } from './lib/i18n/index.svelte';
   import { Modals } from './lib/modals.svelte';
   import { Panel } from './lib/panel.svelte';
+  import { visibleRuns } from './lib/runs';
   import { createShortcuts } from './lib/shortcuts';
   import type { Snapshot } from './lib/types';
   import { scheduleUpdateChecks } from './lib/updateSchedule';
@@ -44,6 +45,13 @@
   const accountId = $derived(panel.accountId);
   /** Footer and account dot follow the active account, not every account. */
   const health = $derived(snapshot && accountState(snapshot, accountId));
+
+  /** The Verlauf button counts every open run, whatever the search says. */
+  const openRuns = $derived(
+    panel.viewSnapshot
+      ? visibleRuns(panel.viewSnapshot, accountId, '', 'active')
+      : [],
+  );
 
   let demoAccountConnected = $state(false);
   let searchField = $state<ReturnType<typeof SearchField>>();
@@ -167,8 +175,11 @@
       ready={!!snapshot}
       {canRefresh}
       busy={panel.settingsBusy}
+      {openRuns}
+      historyOpen={view.page === 'runs'}
       onAccountChange={changeAccount}
       onHome={goHome}
+      onHistory={(opener) => view.toggleHistory(openRuns.length > 0, opener)}
       onConnect={() => modals.show('connect')}
       onManageAccounts={() => openSettings('accounts')}
       onRefresh={() => void refreshPanel()}

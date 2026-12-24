@@ -117,6 +117,26 @@
   .pin-row .pin-heart[aria-disabled='true'] {
     color: GrayText;
   }
+  /* The Verlauf button: badge and pressed state are fills. On the pressed
+     button the badge swaps to the canvas: Highlight may be translucent. The
+     selector outranks the hover fill in 01-shell.css. */
+  .app-bar .icon-button.history-button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    box-shadow: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .history-button .history-badge {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .history-button[aria-pressed='true'] .history-badge {
+    border-color: CanvasText;
+    background: Canvas;
+    color: CanvasText;
+  }
   .primary-button[aria-disabled='true'] {
     border-color: GrayText;
     color: GrayText;

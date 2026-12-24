@@ -45,9 +45,10 @@
     padding-top: 14px;
   }
 }
-/* The 360px minimum window: the brand heading keeps only its icon (the name
-   stays for assistive tech), so the account menu keeps room for its name. */
-@media (max-width: 400px) {
+/* Narrow windows, 360px at the least: the brand heading keeps only its icon
+   (the name stays for assistive tech), so the account menu keeps about 100px
+   for its name beside the three buttons. */
+@media (max-width: 440px) {
   .brand-name {
     position: absolute;
     width: 1px;

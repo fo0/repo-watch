@@ -25,6 +25,13 @@ export function maximizeButton(page: Page, name: Section) {
   });
 }
 
+/** The app bar's Verlauf button, on every page; its name ends in the count. */
+export function historyButton(page: Page) {
+  return page
+    .locator('.app-bar')
+    .getByRole('button', { name: /^Verlauf(,|$)/ });
+}
+
 /**
  * The back arrow of a maximized page, in the header where the overview
  * section has its maximize button. Only the page named `name` has one.
@@ -37,8 +44,8 @@ export function backButton(page: Page, name: Section) {
 
 /**
  * Shows `name` the way a user gets there: a page's back arrow returns
- * to the overview, a section's maximize button opens its page. Nothing happens when
- * the page is already shown.
+ * to the overview, a section's maximize button opens its page and the app
+ * bar's button the Verlauf. Nothing happens when the page is already shown.
  */
 export async function openPage(page: Page, name: PanelPage) {
   const tray = page.locator('.tray');
@@ -46,7 +53,8 @@ export async function openPage(page: Page, name: PanelPage) {
   if (current === name) return;
   if (current !== 'overview')
     await backButton(page, current as Section).click();
-  if (name !== 'overview') await maximizeButton(page, name).click();
+  if (name === 'runs') await historyButton(page).click();
+  else if (name !== 'overview') await maximizeButton(page, name).click();
   await expect(tray).toHaveAttribute('data-page', name);
 }
 
@@ -58,7 +66,7 @@ export async function expectPage(page: Page, name: PanelPage) {
   else await expect(title).toHaveText(PAGE_TITLES[name]);
 }
 
-/** Loads the browser demo and maximizes the runs: the Verlauf. */
+/** Loads the browser demo and opens the Verlauf. */
 export async function openDemoActivity(page: Page) {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: /RepoWatch/ })).toBeVisible();

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './support/test';
-import { openLaunch, openPage } from './support/demo';
+import { historyButton, openLaunch, openPage } from './support/demo';
 
 /** Resolves a CSS system color in the page, e.g. `Canvas`. */
 const systemColor = (page: Page, color: string) =>
@@ -61,6 +61,25 @@ test('the live dot of „Läuft gerade“ stays visible in forced colors', async
     await systemColor(page, 'Highlight'),
   );
   await expect(dot).toHaveCSS('box-shadow', 'none');
+});
+
+test('the Verlauf button keeps badge and pressed state in forced colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  const button = historyButton(page);
+  const badge = button.locator('.history-badge');
+  const highlight = await systemColor(page, 'Highlight');
+  await expect(badge).toHaveCSS('background-color', highlight);
+  await expect(button).not.toHaveCSS('background-color', highlight);
+  await button.click();
+  await expect(button).toHaveCSS('background-color', highlight);
+  await expect(badge).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Canvas'),
+  );
+  await expect(badge).toHaveCSS('color', await systemColor(page, 'CanvasText'));
 });
 
 test('a stop button whose cancel is on its way is grey in forced colors', async ({
