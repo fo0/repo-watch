@@ -10,7 +10,6 @@ export const favorites: typeof German = {
     uncertain: (name: string) => `Start status uncertain: ${name}`,
   },
   tiles: {
-    running: 'running',
     edit: 'Edit defaults',
     remove: 'Remove favorite',
     start: 'Start',

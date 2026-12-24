@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Run } from './types';
-import { usualDurations } from './usualDuration';
+import { runProgress, usualDurations } from './usualDuration';
 
 // Synthetic runs only.
 const MINUTE = 60_000;
@@ -90,5 +90,24 @@ describe('usual duration', () => {
     ];
     expect(minutes([...broken, run(20, 5), run(21, 5)])).toBeNull();
     expect(minutes([...broken, run(20, 5), run(21, 6), run(22, 7)])).toBe(6);
+  });
+});
+
+describe('run progress', () => {
+  const open = run(0, 0, { status: 'in_progress', conclusion: null });
+  const after = (elapsed: number, usual: number | null) =>
+    runProgress(open, usual && usual * MINUTE, START + elapsed * MINUTE, true);
+
+  it('is the share of the usual time, never below none or above all', () => {
+    expect(after(6, 12)).toBe(0.5);
+    expect(after(12, 12)).toBe(1);
+    expect(after(40, 12)).toBe(1);
+    // GitHub's clock may be ahead of this one.
+    expect(after(-1, 12)).toBe(0);
+  });
+
+  it('is unknown without a usual time', () => {
+    expect(after(6, null)).toBeNull();
+    expect(after(6, 0)).toBeNull();
   });
 });

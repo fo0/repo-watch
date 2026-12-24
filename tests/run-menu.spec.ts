@@ -191,7 +191,7 @@ test('a middle click opens the run once and leaves its row as it is', async ({
   });
   await liveRow(page, 8402).locator('.live-run').click({ button: 'middle' });
   // The stop button is not part of the link.
-  await liveRow(page, 8402).locator('.live-cancel').click({ button: 'middle' });
+  await liveRow(page, 8402).locator('.run-stop').click({ button: 'middle' });
   await expect(page.locator('.tray')).toHaveAttribute('data-page', 'overview');
 
   await openPage(page, 'runs');
@@ -422,7 +422,12 @@ test('the web view’s own menu opens only on text fields and selected text', as
 }) => {
   await openNative(page);
   await watchWebMenu(page);
-  for (const chrome of ['.brand', '.app-footer', '#section-repos', '.pin-row'])
+  for (const chrome of [
+    '.brand',
+    '.app-footer',
+    '#section-repos',
+    '#section-favorites',
+  ])
     await test.step(chrome, async () => {
       await page.locator(chrome).first().click({ button: 'right' });
       expect(await webMenuClosed(page)).toBe(true);

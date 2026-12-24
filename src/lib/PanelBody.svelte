@@ -12,9 +12,9 @@
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
   import { repositoryActivity } from './repoActivity';
+  import { runAccess } from './runAccess';
   import { historyRuns, visibleRuns } from './runs';
   import { matchesTerms, searchTerms } from './search';
-  import { usualDurations } from './usualDuration';
   import { pageTitle, type PanelView } from './view.svelte';
 
   let {
@@ -56,7 +56,14 @@
   const runs = $derived(
     data ? historyRuns(data, accountId, query, view.filter) : [],
   );
-  const usual = $derived(usualDurations(data?.runs ?? []));
+  const access = $derived(
+    runAccess(data, accountId, {
+      canCancel: panel.canCancel,
+      isCancelling: panel.actions.isCancelling,
+      cancel: (run) => void panel.actions.cancelRun(run),
+      showRun: (id) => void view.showRun(id),
+    }),
+  );
   /** Runs a filter chip would list, under the same cap and search. */
   const count = (filter: 'active' | 'failed') =>
     data ? historyRuns(data, accountId, query, filter).length : 0;
@@ -152,7 +159,7 @@
       {groups}
       {repoName}
       {accountName}
-      {usual}
+      {access}
       {searching}
       {setup}
       {onClearQuery}
@@ -172,10 +179,7 @@
           {searching}
           {repoName}
           {repoAccountName}
-          {usual}
-          canCancel={panel.canCancel}
-          isCancelling={panel.actions.isCancelling}
-          onCancel={(run) => void panel.actions.cancelRun(run)}
+          {access}
           onFilter={(next) => (view.filter = next)}
           onToggle={panel.toggleRun}
           {onClearQuery}
@@ -188,6 +192,7 @@
           {pins}
           {repoName}
           {accountName}
+          {access}
           {searching}
           {setup}
           {onClearQuery}

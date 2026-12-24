@@ -2,6 +2,7 @@
   import { onDestroy } from 'svelte';
   import Icon from './Icon.svelte';
   import RunLink, { copyLink } from './RunLink.svelte';
+  import RunProgress from './RunProgress.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
   import { dayTime, runDuration, runMoment, runningTime } from './format';
   import { m } from './i18n/index.svelte';
@@ -123,6 +124,7 @@
         {open ? text.since(elapsed) : moment.relative}
       </time>
     </span>
+    <RunProgress {run} {usual} {demo} />
   </button>
   {#if expanded}<div class="run-details">
       <div class="run-fact">

@@ -130,7 +130,9 @@ async function openPanel(
 const live = (page: Page, id: number) =>
   page.locator('.live-row').filter({ hasText: `#${id}` });
 const line = (page: Page, id: number) =>
-  live(page, id).locator('.live-progress');
+  live(page, id).locator('.run-progress-fill');
+const track = (page: Page, id: number) =>
+  live(page, id).locator('.run-progress');
 const box = async (target: Locator) => (await target.boundingBox())!;
 const pinRow = (page: Page, label: string) =>
   page
@@ -153,12 +155,17 @@ for (const width of [480, 360])
       expect(half.height).toBe(2);
       expect(half.x).toBeCloseTo(row.x, 1);
       expect(half.y + half.height).toBeCloseTo(row.y + row.height, 1);
-      await expect(line(page, 9001)).toHaveAttribute('aria-hidden', 'true');
+      await expect(track(page, 9001)).toHaveAttribute('aria-hidden', 'true');
+      expect((await box(track(page, 9001))).width).toBeCloseTo(row.width, 1);
       // Past the usual 4 min the line is full, never wider than the row.
       const late = await box(live(page, 9002));
       expect((await box(line(page, 9002))).width).toBeCloseTo(late.width, 1);
       for (const id of [9003, 9004, 9005])
         await expect(line(page, id)).toHaveCount(0);
+      // The track alone says that a run with an unknown usual time runs.
+      await expect(track(page, 9003)).toHaveCount(1);
+      for (const id of [9004, 9005])
+        await expect(track(page, id)).toHaveCount(0);
 
       // Rows with and without a line are equally high but for the separator.
       const heights = await page
@@ -171,9 +178,11 @@ for (const width of [480, 360])
     });
   });
 
-test('the line grows with the shared minute clock and stops at the row’s end', async ({
+test('the line grows with its shared clock and stops at the row’s end', async ({
   page,
 }) => {
+  // Without its transition the line is where it goes at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await openPanel(page, [RUNNING, ...history]);
   const share = async () =>
     (await box(line(page, 9001))).width / (await box(live(page, 9001))).width;
@@ -306,9 +315,13 @@ for (const text of [
       await openPanel(page, [
         run(8001, NIGHTLY, 125, 5, { conclusion: 'failure' }),
       ]);
-      const open = pinRow(page, 'Nightly').locator('.pin-open');
-      await expect(open).toHaveAccessibleDescription(
-        `demo-dev/launch-kit-demo · Nightly · main · demo-dev · Personal · demo · ${text.ended}`,
+      const row = pinRow(page, 'Nightly');
+      await expect(row.locator('.run-state')).toHaveAttribute(
+        'title',
+        `${text.ended}\n${text.history}`,
+      );
+      await expect(row.locator('.pin-open')).toHaveAccessibleDescription(
+        'demo-dev/launch-kit-demo · Nightly · main · demo-dev · Personal · demo',
       );
     });
   });
@@ -335,12 +348,11 @@ for (const width of [480, 360])
       const [name, mark, time] = [
         await box(row.locator('.pin-label')),
         await box(dot),
-        await box(row.locator('.pin-last')),
+        await box(row.locator('.run-state-text')),
       ];
-      // Directly after the name's room, on its line.
+      // Behind the name's room, on its line.
       const middle = mark.y + mark.height / 2;
       expect(mark.x).toBeGreaterThan(name.x + name.width);
-      expect(mark.x - name.x - name.width).toBeLessThanOrEqual(8);
       expect(middle).toBeCloseTo(name.y + name.height / 2, 0);
       // At 360px there is no room for the time beside the whole name.
       if (width === 360) continue;
@@ -353,11 +365,11 @@ for (const width of [480, 360])
     for (const label of ['Archive sync', 'Desktop build'])
       await expect(pinRow(page, label).locator('.tone-dot')).toHaveCount(0);
     await expect(
-      pinRow(page, 'Desktop build').locator('.pin-running'),
+      pinRow(page, 'Desktop build').locator('.run-state.open svg').first(),
     ).toBeVisible();
     await expect(
-      pinRow(page, 'Archive sync').locator('.pin-open'),
-    ).toHaveAttribute('title', / · Letzter Run: 29\.10\.2026, 12:00$/);
+      pinRow(page, 'Archive sync').locator('.run-state'),
+    ).toHaveAttribute('title', 'Letzter Run: 29.10.2026, 12:00');
 
     const card = page.locator(`[data-repo-id="${KIT}"]`);
     await expect(card.locator('.repository-head .tone-dot')).toHaveCount(0);
@@ -399,14 +411,15 @@ for (const width of [360, 480])
         const rect = (selector: string) =>
           row.querySelector(selector)!.getBoundingClientRect();
         const name = row.querySelector('.pin-label')!;
-        const [rest, dot] = [rect('.pin-rest'), rect('.tone-dot')];
+        const [state, dot] = [rect('.run-state'), rect('.tone-dot')];
         return {
           height: row.getBoundingClientRect().height,
           cut: name.scrollWidth > name.clientWidth,
           name: rect('.pin-label').width,
-          time: rect('.pin-last').top < rest.bottom,
-          dotGap: Math.round(dot.left - rect('.pin-label').right),
-          dotWhole: dot.right <= rest.right + 0.5 && dot.bottom <= rest.bottom,
+          time: rect('.run-state-text').top < state.bottom,
+          branchGap: Math.round(rect('.branch-chip').left - state.right),
+          dotWhole:
+            dot.right <= state.right + 0.5 && dot.bottom <= state.bottom,
         };
       });
     const short = await measure('Nightly');
@@ -415,7 +428,7 @@ for (const width of [360, 480])
     // The long name takes the room of its time before it shortens.
     expect(long).toMatchObject({ cut: true, time: false, dotWhole: true });
     expect(long.name).toBeGreaterThan(short.name);
-    expect(long.dotGap).toBe(short.dotGap);
+    expect(long.branchGap).toBe(short.branchGap);
     expect(long.height).toBe(short.height);
   });
 
@@ -427,13 +440,13 @@ test('without room for the time the dot stays and the repository keeps its width
     pinRow(page, 'Nightly').evaluate((row) => {
       const rect = (selector: string) =>
         row.querySelector(selector)!.getBoundingClientRect();
-      const rest = rect('.pin-rest');
+      const state = rect('.run-state');
       const dot = row.querySelector('.tone-dot')?.getBoundingClientRect();
       return {
         repo: rect('.pin-repo').width,
         dotWhole:
-          !!dot && dot.right <= rest.right + 0.5 && dot.bottom <= rest.bottom,
-        timeGone: rect('.pin-last').top >= rest.bottom,
+          !!dot && dot.right <= state.right + 0.5 && dot.bottom <= state.bottom,
+        timeGone: rect('.run-state-text').top >= state.bottom,
       };
     });
   const shown = await measure();
@@ -449,43 +462,36 @@ for (const [kit, room] of [
   ['kit-demo', true],
   ['launch-kit-release-tools-dem', false],
 ] as const)
-  test(`a running favorite of a ${kit.length}-character repository ${room ? 'says „läuft“' : 'keeps its name, the icon alone says it runs'}`, async ({
+  test(`a running favorite of a ${kit.length}-character repository ${room ? 'says how long' : 'keeps its name, the icon alone says it runs'}`, async ({
     page,
   }) => {
     await openPanel(page, [RUNNING, run(8001, NIGHTLY, 125, 5)], {
       kit,
       pins: [BUILD, NIGHTLY],
     });
-    const measure = (label: string, mark: string, word: string) =>
-      pinRow(page, label).evaluate(
-        (row, [mark, word]) => {
-          const rect = (selector: string) =>
-            row.querySelector(selector)!.getBoundingClientRect();
-          const [rest, icon, text] = [
-            rect('.pin-rest'),
-            rect(mark!),
-            rect(word!),
-          ];
-          return {
-            height: row.getBoundingClientRect().height,
-            name: rect('.pin-label').width,
-            iconWhole:
-              icon.width > 0 &&
-              icon.right <= rest.right + 0.5 &&
-              icon.bottom <= rest.bottom,
-            word: text.top < rest.bottom,
-            wordGap: Math.round(text.left - icon.right),
-            branchGap: Math.round(rect('.branch-chip').left - text.right),
-          };
-        },
-        [mark, word],
-      );
-    const running = await measure(
-      BUILD[2],
-      '.pin-running',
-      '.pin-running-word',
-    );
-    const ended = await measure('Nightly', '.tone-dot', '.pin-last');
+    const measure = (label: string) =>
+      pinRow(page, label).evaluate((row) => {
+        const rect = (selector: string) =>
+          row.querySelector(selector)!.getBoundingClientRect();
+        const [state, icon, text] = [
+          rect('.run-state'),
+          rect('.run-state-mark'),
+          rect('.run-state-text'),
+        ];
+        return {
+          height: row.getBoundingClientRect().height,
+          name: rect('.pin-label').width,
+          iconWhole:
+            icon.width > 0 &&
+            icon.right <= state.right + 0.5 &&
+            icon.bottom <= state.bottom,
+          word: text.top < state.bottom,
+          wordGap: Math.round(text.left - icon.right),
+          branchGap: Math.round(rect('.branch-chip').left - text.right),
+        };
+      });
+    const running = await measure(BUILD[2]);
+    const ended = await measure('Nightly');
     expect(running).toMatchObject({ iconWhole: true, word: room });
     expect(running.height).toBe(ended.height);
     if (room) expect(running).toMatchObject({ wordGap: 4, branchGap: 6 });
@@ -519,7 +525,7 @@ test('the line and the result dots stay visible in forced colors', async ({
   expect(await dot('Docs')).toBe(await color('CanvasText'));
   expect(await dot('Nightly')).toBe(await color('Mark'));
   // The icon of a running favorite is drawn in the text colour.
-  const icon = pinRow(page, 'Desktop build').locator('.pin-running');
+  const icon = pinRow(page, 'Desktop build').locator('.run-state-mark');
   await expect(icon).toBeInViewport({ ratio: 1 });
   expect(await icon.evaluate((node) => getComputedStyle(node).color)).toBe(
     await color('ButtonText'),

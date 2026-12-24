@@ -1,0 +1,155 @@
+/*
+ * What every row that shows a run shares: its progress, its state and the
+ * two-click stop. Where they stand is up to the file that owns the row.
+ * Tokens from 00-tokens.css only.
+ */
+
+/* Elapsed against usual time, on the lower edge of the positioned row: the
+   list's rounded corner clips it, and it leaves the row's height alone. The
+   track alone stands for an unknown usual time. */
+.run-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--run) 22%, transparent);
+  pointer-events: none;
+}
+/* The transition takes one tick of its clock, so the line never stands. */
+.run-progress-fill {
+  display: block;
+  height: 100%;
+  background: var(--run);
+  transform: scaleX(var(--fill));
+  transform-origin: left;
+  transition: transform 5s linear;
+}
+.run-progress.upright {
+  inset: 0;
+  height: auto;
+}
+.run-progress.upright > .run-progress-fill {
+  transform: scaleY(var(--fill));
+  transform-origin: bottom;
+}
+
+/* What a run does or how it ended, at the right end of its row. It gives way
+   before anything beside it: the text then wraps onto a clipped second line,
+   whole, while icon or dot stay at the right end. The padding is hit area
+   only, the margin takes it back. A row with taller targets sets the line
+   height. */
+.run-state {
+  display: flex;
+  flex: 0 10000 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  justify-content: flex-end;
+  column-gap: 4px;
+  min-width: 0;
+  height: 1lh;
+  margin-inline: -6px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: transparent;
+  font-size: var(--font-size-meta);
+  line-height: 24px;
+  white-space: nowrap;
+}
+/* The icon with the padding; a dot is smaller. */
+.run-state[data-tone] {
+  min-width: 24px;
+}
+.run-state-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  height: 1lh;
+}
+.run-state-text {
+  flex-shrink: 0;
+  color: var(--text-3);
+  font-variant-numeric: tabular-nums;
+}
+.run-state.open > .run-state-text {
+  color: inherit;
+  font-weight: 600;
+}
+button.run-state:hover > .run-state-text {
+  color: var(--text);
+}
+/* Inside the hit area, off the texts beside it. */
+.run-state:focus-visible {
+  outline-offset: -2px;
+}
+/* Running: the spinner turns, unless reduced motion keeps the still icon. */
+.run-spinner {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .run-spinner {
+    display: block;
+    animation: spin 1.6s linear infinite;
+  }
+  .run-spinner + svg {
+    display: none;
+  }
+}
+
+/* One click arms „Abbrechen?“, the second cancels. The slot never changes its
+   size; the armed button grows out of it to the left, on an opaque base over
+   what stands there. */
+.run-stop-slot {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+.run-stop {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--run);
+  font-size: var(--font-size-meta);
+  font-weight: 650;
+  white-space: nowrap;
+}
+/* Filled: an outlined square would read like an empty checkbox. */
+.run-stop > svg:not(.cancel-spinner) {
+  fill: currentColor;
+  stroke: none;
+}
+.run-stop:hover:not([aria-disabled='true']) {
+  background: var(--fail-soft);
+  color: var(--fail);
+}
+.run-stop.armed,
+.run-stop.armed:hover:not([aria-disabled='true']) {
+  padding: 0 10px;
+  border-color: var(--fail-line);
+  background:
+    linear-gradient(var(--fail-soft), var(--fail-soft)), var(--raised);
+  color: var(--fail);
+}
+.run-stop[aria-disabled='true'] {
+  color: var(--text-3);
+  cursor: progress;
+}
+.run-stop:focus-visible {
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cancel-spinner {
+    animation: spin 1.6s linear infinite;
+  }
+}

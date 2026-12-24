@@ -3,9 +3,16 @@ import { accountState } from './accountState';
 import { isHidden } from './hiddenRepos';
 import { isFilteredOut } from './ownerFilter';
 import { fullRepo } from './model';
-import { isActive, recentRuns, repositoryStatus, runStart } from './runs';
+import {
+  byStart,
+  isActive,
+  leadingRun,
+  recentRuns,
+  repositoryStatus,
+  runStart,
+} from './runs';
 import { matchesTerms, searchTerms } from './search';
-import type { Repo, Run, Snapshot, Workflow } from './types';
+import type { Pin, Repo, Run, Snapshot, Workflow } from './types';
 
 /**
  * The repository browser includes selected repos even before their first
@@ -155,4 +162,24 @@ export function lastRun(
     if (inScope(workflow.repoId, workflow.id)) consider(workflow.lastRunAt);
   if (at === null) return null;
   return latest ? { at, active, run: latest } : { at, active };
+}
+
+/**
+ * What a favorite's own target, its workflow on its branch or tag, does or
+ * last did: the leading open run, else the newest known one. The bare time of
+ * `Workflow.lastRunAt` names no branch, so it speaks only while no run of the
+ * workflow is known at all. Null when nothing is known of the target.
+ */
+export function favoriteRun(
+  snapshot: Pick<Snapshot, 'runs' | 'workflows'>,
+  pin: Pick<Pin, 'repoId' | 'workflowId' | 'ref'>,
+): LastRun | null {
+  const ofWorkflow = snapshot.runs.filter(
+    (run) => run.repoId === pin.repoId && run.workflowId === pin.workflowId,
+  );
+  if (!ofWorkflow.length) return lastRun(snapshot, pin.repoId, pin.workflowId);
+  const own = ofWorkflow.filter((run) => run.branch === pin.ref);
+  const run =
+    leadingRun(own) ?? own.sort((a, b) => byStart(a, b) || b.id - a.id)[0];
+  return run ? { at: runStart(run), active: isActive(run), run } : null;
 }

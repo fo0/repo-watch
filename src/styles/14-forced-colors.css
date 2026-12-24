@@ -72,10 +72,15 @@
     box-shadow: none;
   }
 
-  /* So is the line of a running row's usual time (the row outranks the later
-     fill in 18-overview.css). */
-  .live-row .live-progress {
+  /* So is a run's progress: a thin grey track and a Highlight fill of twice
+     its height, as both may be equally bright (the element outranks the later
+     fills in 22-run-parts.css). */
+  span.run-progress {
     forced-color-adjust: none;
+    background: linear-gradient(GrayText, GrayText) bottom / 100% 1px no-repeat
+      Canvas;
+  }
+  span.run-progress-fill {
     background: Highlight;
   }
 
@@ -113,7 +118,7 @@
   .save-pin .secondary-button[aria-disabled='true'],
   .owner-row .secondary-button[aria-disabled='true'],
   .run-links .run-cancel[aria-disabled='true'],
-  .live-row .live-cancel[aria-disabled='true'],
+  .run-stop-slot > .run-stop[aria-disabled='true'],
   .pin-row .pin-heart[aria-disabled='true'] {
     color: GrayText;
   }

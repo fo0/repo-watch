@@ -21,9 +21,9 @@
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
-  import { lastRun, type repositoryActivity } from './repoActivity';
+  import { favoriteRun, type repositoryActivity } from './repoActivity';
+  import type { RunAccess } from './runAccess';
   import type { Pin, Run } from './types';
-  import type { UsualDuration } from './usualDuration';
   import type { PanelView } from './view.svelte';
 
   let {
@@ -35,7 +35,7 @@
     groups,
     repoName,
     accountName,
-    usual,
+    access,
     searching,
     setup,
     onClearQuery,
@@ -51,8 +51,7 @@
     groups: ReturnType<typeof repositoryActivity>;
     repoName: (repoId: string) => string;
     accountName: (accountId: string) => string;
-    /** How long a run's workflow usually takes. */
-    usual: UsualDuration;
+    access: RunAccess;
     /** A non-blank search query is active; it lifts the caps. */
     searching: boolean;
     /** The missing account step, shown instead of the sections. */
@@ -70,7 +69,7 @@
   const showsFavorites = $derived(!searching || pins.length > 0);
   const showsRepos = $derived(!searching || groups.length > 0);
   const pinRun = (pin: Pin) =>
-    panel.snapshot ? lastRun(panel.snapshot, pin.repoId, pin.workflowId) : null;
+    panel.snapshot ? favoriteRun(panel.snapshot, pin) : null;
 
   // A refresh may move the focused row, take it or its stop button away, or
   // several rows at once, and during a search the whole section: focus stays
@@ -81,10 +80,14 @@
   $effect.pre(() => {
     void [shownLive, showsRuns, showsFavorites, showsRepos];
     restoreFocus = holdFocus((active) => {
+      // Also from a run's open menu, which lies outside the sections. A
+      // favorite names its run too, but its row stays when that ends.
+      const row = active.closest('.pin-rows')
+        ? undefined
+        : nearestRow(active, 'data-run', '.live-run');
+      if (row) return row;
       const section = active.closest('.overview-section');
       if (!section) return undefined;
-      const row = nearestRow(active, 'data-run', '.live-run');
-      if (row) return row;
       // „+N weitere“ opens the same page as its section's maximize button.
       const maximize = active.matches('.more-button')
         ? section.querySelector<HTMLElement>('[data-maximize]')
@@ -142,17 +145,7 @@
           runs={shownLive}
           demo={panel.demo}
           {repoName}
-          {usual}
-          canCancel={panel.canCancel}
-          isCancelling={panel.actions.isCancelling}
-          onCancel={(run) => void panel.actions.cancelRun(run)}
-          onShow={(id) => void view.showRun(id)}
-        /><RunMenu
-          runs={shownLive}
-          {repoName}
-          native={panel.native}
-          demo={panel.demo}
-          onNotice={(text, tone) => panel.showNotice(text, tone)}
+          {access}
         />{:else}<p class="section-empty">
           {m().shell.overview.nothingRunning}
         </p>{/if}
@@ -182,6 +175,7 @@
           onRemove={panel.favorites.remove}
           onLaunch={modals.launchPin}
           lastRun={pinRun}
+          {access}
           demo={panel.demo}
         />{:else}<p class="section-empty">
           {m().shell.overview.noFavorites}
@@ -221,4 +215,13 @@
         </p>{/if}
       {@render more('repos', groups.length - shownGroups.length)}
     </section>{/if}
+
+  <!-- One menu for the runs of every section. -->
+  <RunMenu
+    runs={panel.snapshot?.runs ?? []}
+    {repoName}
+    native={panel.native}
+    demo={panel.demo}
+    onNotice={(text, tone) => panel.showNotice(text, tone)}
+  />
 {/if}

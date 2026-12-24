@@ -99,6 +99,8 @@
 
 /* The row is one toggle: status tile, title and meta, status and time. */
 .run-button {
+  position: relative;
+  isolation: isolate;
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -110,6 +112,10 @@
 }
 .run-button:hover {
   background: var(--hover);
+}
+/* Above the row's fill, below its focus ring. */
+.run-button > .run-progress {
+  z-index: -1;
 }
 .run .status-tile {
   width: 30px;

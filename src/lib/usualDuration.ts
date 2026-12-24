@@ -1,4 +1,5 @@
 // How long a workflow usually runs, from the runs the panel already holds.
+import { runElapsed } from './format';
 import { byStart, runTime } from './runs';
 import type { Run } from './types';
 
@@ -49,4 +50,18 @@ export function usualDurations(runs: readonly Run[]): UsualDuration {
       .map(([key, known]) => [key, median(known)]),
   );
   return (run) => usual.get(scope(run)) ?? null;
+}
+
+/**
+ * How far an open run is, against the usual time (ms) of its workflow: 0 to
+ * 1, full once that is over; null while the usual time is unknown.
+ */
+export function runProgress(
+  run: Run,
+  usual: number | null,
+  now: number,
+  live: boolean,
+): number | null {
+  if (!usual) return null;
+  return Math.min(1, Math.max(0, runElapsed(run, now, live) / usual));
 }

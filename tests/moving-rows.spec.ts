@@ -137,7 +137,7 @@ const expectLive = (page: Page, ids: number[]) =>
 
 for (const [what, control] of [
   ['row', '.live-run'],
-  ['stop button', '.live-cancel'],
+  ['stop button', '.run-stop'],
 ] as const)
   test(`the focused ${what} of a run that starts anew moves up with it`, async ({
     page,
@@ -154,10 +154,10 @@ test('a focused stop button that goes with the write access leaves focus on its 
   page,
 }) => {
   const mock = await openLiveRuns(page);
-  await liveRow(page, 9001).locator('.live-cancel').focus();
+  await liveRow(page, 9001).locator('.run-stop').focus();
   await mock.configure({ readOnly: true });
   await page.keyboard.press('F5');
-  await expect(page.locator('.live-cancel')).toHaveCount(0);
+  await expect(page.locator('.run-stop')).toHaveCount(0);
   await expect(liveRow(page, 9001).locator('.live-run')).toBeFocused();
 });
 

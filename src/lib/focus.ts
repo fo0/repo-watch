@@ -113,13 +113,15 @@ export function holdFocus(
  */
 export function nearestRow(
   active: HTMLElement,
-  key: 'data-run' | 'data-repo-id',
+  key: 'data-run' | 'data-repo-id' | 'data-pin-id',
   control: string,
 ) {
   const id = (row: Element) => row.getAttribute(key);
-  const listed = () => [
-    ...document.querySelectorAll(`[${key}]:not([role="menu"])`),
-  ];
+  // Another list may show the same run: only rows with this control count.
+  const listed = () =>
+    [...document.querySelectorAll(`[${key}]`)].filter((row) =>
+      row.querySelector(control),
+    );
   const own = active.closest(`[${key}]`);
   const ids = listed().map(id);
   const at = own ? ids.indexOf(id(own)) : -1;

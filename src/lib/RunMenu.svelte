@@ -2,9 +2,11 @@
   import Icon from './Icon.svelte';
   import { copyLink, openRunLink, openRunLinkAux } from './RunLink.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
+  import { focusLost, usable } from './focus';
   import { m } from './i18n/index.svelte';
   import { menu } from './menu';
   import { place, type Point } from './menuPlace';
+  import { runKey } from './runAccess';
   import { isActive, runLabel } from './runs';
   import { safeGitHubUrl } from './safeGitHubUrl';
   import type { Run } from './types';
@@ -17,7 +19,7 @@
     demo,
     onNotice,
   }: {
-    /** The runs of the list; its rows carry `data-run`, repository and run id. */
+    /** Every run the page's rows show; a row names its own in `data-run`. */
     runs: Run[];
     /** Full repository name, e.g. `owner/name`. */
     repoName: (repoId: string) => string;
@@ -37,18 +39,22 @@
   let opening = $state.raw<Opening | null>(null);
 
   const find = (key: string | undefined) =>
-    runs.find((run) => `${run.repoId}:${run.id}` === key);
+    runs.find((run) => runKey(run) === key);
   /**
    * The run the menu is open for. One that ends leaves the running rows or is
    * drawn anew among the completed ones, so its menu goes with the old row;
-   * the list then moves focus as for the row itself (`holdFocus`).
+   * the list then moves focus as for the row itself (`holdFocus`). A row that
+   * stays, such as a favorite's, gets it back here.
    */
   const run = $derived.by(() => {
     const found = find(opening?.key);
     return found && isActive(found) === opening?.active ? found : undefined;
   });
   $effect(() => {
-    if (opening && !run) opening = null;
+    if (!opening || run) return;
+    const { trigger } = opening;
+    opening = null;
+    if (focusLost() && usable(trigger)) trigger.focus({ preventScroll: true });
   });
 
   const text = $derived(m().runs.row);
@@ -64,14 +70,25 @@
     if (link) action(link);
   }
 
-  /** The row under an event with its run and the button that is the row. */
+  /**
+   * The row under an event with its run and the button that gets focus back:
+   * the one that is the row, or, where a run state names the run beside other
+   * controls, the control the event came from. `state` is that run state; it
+   * lies in the row or is all of it.
+   */
   function hit({ target }: MouseEvent) {
     if (!(target instanceof Element)) return null;
-    const row = target.closest<HTMLElement>('[data-run]');
+    const own = target.closest<HTMLElement>('[data-run]');
+    const row = own?.parentElement?.closest<HTMLElement>('[data-run]') ?? own;
     const run = find(row?.dataset.run);
-    const trigger = row?.querySelector('button');
-    if (!row || !run || !trigger) return null;
-    return { target, row, run, trigger, inMenu: row.role === 'menu' };
+    if (!row || !run) return null;
+    const state = row.matches('.run-state')
+      ? row
+      : row.querySelector<HTMLElement>('.run-state');
+    const trigger =
+      (state && target.closest('button')) ?? row.querySelector('button');
+    if (!trigger) return null;
+    return { target, row, state, run, trigger, inMenu: row.role === 'menu' };
   }
   function onContext(event: MouseEvent) {
     const at = hit(event);
@@ -82,7 +99,7 @@
     const { row, run, trigger } = at;
     trigger.focus({ preventScroll: true });
     opening = {
-      key: `${run.repoId}:${run.id}`,
+      key: runKey(run),
       active: isActive(run),
       row,
       trigger,
@@ -95,12 +112,20 @@
   function onPress(event: MouseEvent) {
     if (event.button === 1 && hit(event)) event.preventDefault();
   }
-  /** A middle click opens the run, except on the row's other controls. */
+  /**
+   * A middle click opens the run, except on the row's other controls; a row
+   * with a run state does so there only.
+   */
   function onAux(event: MouseEvent) {
     const at = hit(event);
     if (!at || at.inMenu) return;
     const control = at.target.closest('a, button');
-    if (control && control !== at.trigger) return;
+    if (
+      at.state
+        ? !at.state.contains(at.target)
+        : control && control !== at.trigger
+    )
+      return;
     const url = safeGitHubUrl(at.run.htmlUrl);
     if (url) openRunLinkAux(event, url, native, linkError);
   }

@@ -149,28 +149,30 @@ test.describe('demo', () => {
     for (const where of ['overview', 'favorites'] as const) {
       await openPage(page, where);
       const windows = pinRow(page, 'Windows build');
-      const running = windows.locator('.pin-running');
+      const running = windows.locator('.run-state');
       await expect(running).toBeVisible();
       await expect(running).toHaveAttribute('data-tone', 'run');
-      await expect(windows.locator('.pin-running-word')).toHaveText('läuft');
+      await expect(running).toHaveText('1 min');
+      await expect(running).toHaveAttribute(
+        'title',
+        'Läuft seit 1 min\nIm Verlauf anzeigen',
+      );
       const open = windows.getByRole('button', {
         name: 'launch-kit-demo · Windows build starten…',
         exact: true,
       });
-      const summary =
-        /· main · demo-dev · Läuft gerade · Letzter Run: 31\.10\.2026, 09:42 · Demo-Zeit$/;
-      await expect(open).toHaveAttribute('title', summary);
-      await expect(open).toHaveAccessibleDescription(summary);
+      // The run state says it; the name's tooltip does not repeat it.
+      await expect(open).toHaveAccessibleDescription(/· main · demo-dev$/);
       const height = (await windows.boundingBox())!.height;
       expect(height).toBeLessThanOrEqual(36);
     }
     // The spinner turns; reduced motion keeps the still activity icon.
-    const spinner = pinRow(page, 'Windows build').locator('.pin-spinner');
+    const spinner = pinRow(page, 'Windows build').locator('.run-spinner');
     await expect(spinner).toHaveCSS('animation-name', 'spin');
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await expect(spinner).toBeHidden();
     await expect(
-      pinRow(page, 'Windows build').locator('.pin-running svg').nth(1),
+      pinRow(page, 'Windows build').locator('.run-state svg').nth(1),
     ).toBeVisible();
   });
 });
@@ -201,6 +203,7 @@ test('native: last runs come from the history or the core’s lookup', async ({
         runs: [
           {
             ...base.runs[4]!,
+            branch: 'main',
             createdAt: '2026-10-29T08:00:00Z',
             updatedAt: '2026-10-29T08:05:00Z',
           },
@@ -222,15 +225,20 @@ test('native: last runs come from the history or the core’s lookup', async ({
   await page.clock.pauseAt(now);
 
   const windows = pinRow(page, 'Windows build');
-  await expect(windows.locator('.pin-last')).toHaveText('vor 3 Tagen');
-  await expect(windows.locator('.pin-running')).toHaveCount(0);
+  const state = windows.locator('.run-state');
+  await expect(state).toHaveText('vor 3 Tagen');
+  await expect(state).toHaveAttribute('data-tone', 'ok');
+  await expect(state).toHaveAttribute(
+    'title',
+    'Letzter Run: 29.10.2026, 08:00 · Erfolgreich\nIm Verlauf anzeigen',
+  );
   await expect(
     windows.getByRole('button', {
       name: 'launch-kit-demo · Windows build starten…',
       exact: true,
     }),
   ).toHaveAccessibleDescription(
-    'demo-dev/launch-kit-demo · Windows build · main · demo-dev · Personal · demo · Letzter Run: 29.10.2026, 08:00 · Erfolgreich',
+    'demo-dev/launch-kit-demo · Windows build · main · demo-dev · Personal · demo',
   );
 
   // No run in the history: the lookup speaks, without „Noch keine Runs“.

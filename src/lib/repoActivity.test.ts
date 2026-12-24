@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/demo.json';
-import { lastActivity, lastRun, repositoryActivity } from './repoActivity';
-import type { Snapshot } from './types';
+import {
+  favoriteRun,
+  lastActivity,
+  lastRun,
+  repositoryActivity,
+} from './repoActivity';
+import type { Run, Snapshot } from './types';
 
 // Synthetic fixtures only.
 const snapshot = () => structuredClone(fixture) as Snapshot;
@@ -262,5 +267,71 @@ describe('repository search', () => {
         ({ repo }) => repo.id === 'demo-extra',
       ),
     ).toBe(true);
+  });
+});
+
+describe('favoriteRun', () => {
+  const pin = { repoId: 'demo-personal-kit', workflowId: 101, ref: 'main' };
+  const run = (id: number, patch: Partial<Run> = {}): Run => ({
+    id,
+    repoId: pin.repoId,
+    workflowId: pin.workflowId,
+    name: 'Desktop build',
+    branch: pin.ref,
+    status: 'in_progress',
+    conclusion: null,
+    createdAt: '2026-10-31T08:00:00Z',
+    updatedAt: '2026-10-31T08:01:00Z',
+    htmlUrl: '',
+    ...patch,
+  });
+  const done = { status: 'completed', conclusion: 'success' } as const;
+  const of = (...runs: Run[]) => favoriteRun({ ...snapshot(), runs }, pin);
+
+  it('prefers the leading open run to a newer finished one', () => {
+    const newer = run(3, { ...done, createdAt: '2026-10-31T09:00:00Z' });
+    const queued = run(2, {
+      status: 'queued',
+      createdAt: '2026-10-31T09:00:00Z',
+    });
+    const waiting = run(1, { status: 'waiting' });
+    expect(of(newer, queued, waiting)).toEqual({
+      at: waiting.createdAt,
+      active: true,
+      run: waiting,
+    });
+  });
+
+  it('else takes the newest one, on a tie the higher number', () => {
+    const [a, b, old] = [
+      run(5, done),
+      run(6, done),
+      run(9, { ...done, createdAt: '2026-10-30T08:00:00Z' }),
+    ];
+    expect(of(old, a, b)).toEqual({ at: b.createdAt, active: false, run: b });
+  });
+
+  it('leaves out other branches, workflows and repositories', () => {
+    const own = run(1, done);
+    const others = [
+      run(2, { branch: 'develop' }),
+      run(3, { workflowId: 102 }),
+      run(4, { repoId: 'demo-personal-site' }),
+    ];
+    expect(of(own, ...others)?.run).toBe(own);
+    expect(of(...others)).toBeNull();
+  });
+
+  it('knows a time alone only while no run of the workflow is known', () => {
+    const at = '2026-10-20T07:00:00Z';
+    const workflows = snapshot().workflows.map((workflow) => ({
+      ...workflow,
+      lastRunAt: at,
+    }));
+    const known = (...runs: Run[]) => favoriteRun({ workflows, runs }, pin);
+    expect(known()).toEqual({ at, active: false });
+    // The time may be that of the other branch.
+    expect(known(run(2, { ...done, branch: 'develop' }))).toBeNull();
+    expect(favoriteRun({ workflows: [], runs: [] }, pin)).toBeNull();
   });
 });

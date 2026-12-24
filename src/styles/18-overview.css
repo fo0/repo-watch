@@ -206,63 +206,9 @@
   flex: 1;
   min-width: 0;
 }
-/* Elapsed against usual time, on the row's bottom edge: the list's rounded
-   corner clips it, and it leaves the row's height alone. */
-.live-progress {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  height: 2px;
-  background: var(--run);
-  pointer-events: none;
-}
-.live-cancel {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  min-width: 28px;
-  height: 28px;
-  /* In line with the section's maximize button and a favorite's start. */
+/* In line with the section's maximize button and a favorite's start. */
+.live-row > .run-stop-slot {
   margin-right: 3px;
-  padding: 0 6px;
-  border: 1px solid transparent;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--text-3);
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-/* Filled: an outlined square would read like an empty checkbox. The glyph is
-   11 of its 24 units wide, so its transparent rim must not widen the button. */
-.live-stop {
-  flex-shrink: 0;
-  margin: -3px;
-  fill: currentColor;
-  stroke: none;
-}
-.live-cancel:hover,
-.live-cancel.armed {
-  background: var(--fail-soft);
-  color: var(--fail);
-}
-.live-cancel.armed {
-  border-color: var(--fail-line);
-}
-.live-cancel[aria-disabled='true'] {
-  background: transparent;
-  color: var(--text-3);
-  cursor: progress;
-}
-.live-cancel:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .cancel-spinner {
-    animation: spin 1.6s linear infinite;
-  }
 }
 /* The 360 px minimum: tighter spacing and a chip without its icon leave the
    workflow name room next to the repository. */

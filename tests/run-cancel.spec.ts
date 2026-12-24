@@ -28,7 +28,7 @@ test.describe('demo', () => {
     await expect(button).toHaveAccessibleName(`${RUN} abbrechen`);
     await expect(button).toHaveAttribute('title', 'Run abbrechen');
     // Every open demo run belongs to a repository with write access.
-    await expect(liveSection(page).locator('.live-cancel')).toHaveCount(3);
+    await expect(liveSection(page).locator('.run-stop')).toHaveCount(3);
 
     await button.click();
     await expect(button).toHaveText('Abbrechen?');

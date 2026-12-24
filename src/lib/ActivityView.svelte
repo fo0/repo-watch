@@ -18,10 +18,10 @@
   import { minuteClock } from './clock';
   import { holdFocus, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
+  import { runKey, type RunAccess } from './runAccess';
   import { HISTORY_LIMIT, isActive } from './runs';
   import type { NoticeTone } from './StatusBanners.svelte';
   import type { Run } from './types';
-  import type { UsualDuration } from './usualDuration';
 
   let {
     runs,
@@ -35,10 +35,7 @@
     searching,
     repoName,
     repoAccountName,
-    usual,
-    canCancel = () => false,
-    isCancelling = () => false,
-    onCancel = () => {},
+    access,
     onFilter,
     onToggle,
     onClearQuery,
@@ -57,12 +54,7 @@
     searching: boolean;
     repoName: (repoId: string) => string;
     repoAccountName: (repoId: string) => string;
-    /** How long a run's workflow usually takes. */
-    usual: UsualDuration;
-    /** The run is open and its repository grants write access. */
-    canCancel?: (run: Run) => boolean;
-    isCancelling?: (run: Run) => boolean;
-    onCancel?: (run: Run) => void;
+    access: RunAccess;
     onFilter: (filter: ActivityFilter) => void;
     onToggle: (runId: number) => void;
     onClearQuery: () => void;
@@ -160,7 +152,7 @@
       />{text.noteLimit(HISTORY_LIMIT)}
     </p>{/if}
   <div class="run-list" role="group" aria-labelledby={`runs-${group.id}`}>
-    {#each group.runs as run (`${run.repoId}:${run.id}`)}
+    {#each group.runs as run (runKey(run))}
       <RunRow
         {run}
         expanded={expanded === run.id}
@@ -169,10 +161,10 @@
         {demo}
         {native}
         now={$minuteClock}
-        usual={usual(run)}
-        canCancel={canCancel(run)}
-        cancelling={isCancelling(run)}
-        onCancel={() => onCancel(run)}
+        usual={access.usual(run)}
+        canCancel={access.canCancel(run)}
+        cancelling={access.isCancelling(run)}
+        onCancel={() => access.cancel(run)}
         onToggle={() => onToggle(run.id)}
         {onNotice}
       />

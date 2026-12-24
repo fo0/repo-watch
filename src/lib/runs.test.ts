@@ -8,6 +8,7 @@ import {
   historyRuns,
   HISTORY_LIMIT,
   isActive,
+  leadingRun,
   openRunFor,
   recentRuns,
   recentSummary,
@@ -383,5 +384,48 @@ describe('open run for a start target', () => {
     ];
     expect(openRunFor(runs, target)).toBeUndefined();
     expect(openRunFor(runs, { ...target, ref: 'develop' })?.id).toBe(4);
+  });
+});
+
+describe('leading run', () => {
+  const run = (id: number, status: Run['status'], hour = 10): Run => ({
+    id,
+    repoId: 'repo',
+    workflowId: 7,
+    name: 'Release',
+    branch: 'main',
+    status,
+    conclusion: status === 'completed' ? 'success' : null,
+    createdAt: `2026-12-01T${hour}:00:00Z`,
+    updatedAt: `2026-12-01T${hour}:01:00Z`,
+    htmlUrl: '',
+  });
+
+  it('puts running before waiting before queued, whatever is newer', () => {
+    const [running, waiting, queued] = [
+      run(1, 'in_progress', 10),
+      run(2, 'waiting', 11),
+      run(3, 'queued', 12),
+    ];
+    expect(leadingRun([queued, waiting, running])).toBe(running);
+    expect(leadingRun([queued, waiting])).toBe(waiting);
+    expect(leadingRun([queued])).toBe(queued);
+  });
+
+  it('takes the newest of one status, on a tie the higher number', () => {
+    const runs = [
+      run(1, 'queued', 12),
+      run(3, 'queued', 12),
+      run(2, 'queued', 12),
+      run(9, 'queued', 11),
+    ];
+    expect(leadingRun(runs)?.id).toBe(3);
+    // The given list keeps its order.
+    expect(runs.map(({ id }) => id)).toEqual([1, 3, 2, 9]);
+  });
+
+  it('knows none without an open run; a stuck one is not open', () => {
+    expect(leadingRun([])).toBeUndefined();
+    expect(leadingRun([run(1, 'completed'), run(2, 'stuck')])).toBeUndefined();
   });
 });

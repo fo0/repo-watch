@@ -21,6 +21,22 @@ export const runStart = (run: Pick<Run, 'createdAt' | 'startedAt'>) =>
 export const byStart = (a: Run, b: Run) =>
   Date.parse(runStart(b)) - Date.parse(runStart(a));
 
+/** Of several open runs one in progress speaks first, a queued one last. */
+const LEADING: readonly Run['status'][] = ['in_progress', 'waiting', 'queued'];
+/**
+ * The open run that speaks for several: by status as in `LEADING`, then the
+ * newest, of two that started together the higher number.
+ */
+export const leadingRun = (runs: readonly Run[]): Run | undefined =>
+  runs
+    .filter(isActive)
+    .sort(
+      (a, b) =>
+        LEADING.indexOf(a.status) - LEADING.indexOf(b.status) ||
+        byStart(a, b) ||
+        b.id - a.id,
+    )[0];
+
 /** Keep every open run visible, with a bounded chronological completed history. */
 export function historyRuns(
   snapshot: Snapshot,
