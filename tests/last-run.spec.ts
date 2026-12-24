@@ -150,8 +150,9 @@ test.describe('demo', () => {
       await openPage(page, where);
       const windows = pinRow(page, 'Windows build');
       const running = windows.locator('.pin-running');
-      await expect(running).toHaveText('läuft');
+      await expect(running).toBeVisible();
       await expect(running).toHaveAttribute('data-tone', 'run');
+      await expect(windows.locator('.pin-running-word')).toHaveText('läuft');
       const open = windows.getByRole('button', {
         name: 'launch-kit-demo · Windows build starten…',
         exact: true,

@@ -56,7 +56,7 @@
 </script>
 
 {#if setup}<EmptyState icon="repo" iconSize={25} {...setup} />
-{:else if groups.length}<RepositoryList
+{:else}<RepositoryList
     {groups}
     onopen={(workflow) => modals.openDispatch(undefined, workflow)}
     onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
@@ -71,18 +71,17 @@
     demo={panel.demo}
     onNotice={(text, tone) => panel.showNotice(text, tone)}
     onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
-  />
-{:else if searching}<EmptyState
-    icon="search"
-    iconSize={25}
-    title={m().repos.page.noMatches}
-    text={m().common.tryOtherSearch}
-    action={{
-      label: m().common.clearSearch,
-      icon: 'close',
-      run: onClearQuery,
-    }}
-  />{:else}<p class="section-empty">{m().repos.page.none}</p>{/if}
+  />{#if !groups.length}{#if searching}<EmptyState
+        icon="search"
+        iconSize={25}
+        title={m().repos.page.noMatches}
+        text={m().common.tryOtherSearch}
+        action={{
+          label: m().common.clearSearch,
+          icon: 'close',
+          run: onClearQuery,
+        }}
+      />{:else}<p class="section-empty">{m().repos.page.none}</p>{/if}{/if}{/if}
 {#if !setup && truncated}<p
     class="list-note"
     title={m().repos.page.truncatedHint}

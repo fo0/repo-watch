@@ -72,6 +72,7 @@
         <span class="live-title">
           <strong title={repo}>{shortRepo(repo)}</strong><span
             class="live-workflow"
+            title={`${run.name} #${run.id}`}
           >
             <span class="live-name">· {run.name}</span><span
               class="live-number"

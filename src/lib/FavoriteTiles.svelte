@@ -63,9 +63,9 @@
          and start are off via aria-disabled: a start or a favorite change
          that locks them keeps focus. -->
     <li class="pin-row" class:uncertain data-pin-id={pin.id}>
-      <!-- The time of the last run drops out whole before the name
-           shortens; its result dot and „läuft“ stay. All are in the tooltip,
-           which is also the description. -->
+      <!-- The time of the last run, or „läuft“, drops out whole before the
+           name shortens; its result dot or running icon stays. All are in the
+           tooltip, which is also the description. -->
       <button
         class="pin-open"
         onclick={() => can.canOpen && onConfigure(pin)}
@@ -74,28 +74,34 @@
           `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}${moment ? ` · ${moment.summary}` : ''}`}
         aria-disabled={can.canOpen ? undefined : 'true'}
       >
-        <strong class="pin-repo">{short}</strong><span class="pin-rest">
+        <strong class="pin-repo">{short}</strong><span
+          class="pin-rest"
+          class:running={last?.active}
+        >
           <span class="pin-name">
             <span class="pin-label">
               {pin.label}
-            </span>{#if moment?.tone && !last?.active}<span
+            </span>{#if last?.active}<span class="pin-running" data-tone="run">
+                <Icon name="spinner" size={11} class="pin-spinner" /><Icon
+                  name="activity"
+                  size={11}
+                />
+              </span>{:else if moment?.tone}<span
                 class="tone-dot"
                 data-tone={moment.tone}
               ></span>{/if}
-          </span>{#if moment && !last?.active}<time
+          </span>{#if last?.active}<span
+              class="pin-running-word"
+              data-tone="run"
+            >
+              {m().favorites.tiles.running}
+            </span>{:else if moment}<time
               class="pin-last"
               datetime={moment.datetime}
             >
               {moment.relative}
             </time>{/if}
-        </span>{#if last?.active}<span class="pin-running" data-tone="run">
-            <Icon name="spinner" size={11} class="pin-spinner" /><Icon
-              name="activity"
-              size={11}
-            /><span class="pin-running-word">
-              {m().favorites.tiles.running}
-            </span>
-          </span>{/if}
+        </span>
       </button>
       <span class="branch-chip">
         <Icon name="branch" size={11} /><span>{pin.ref}</span>

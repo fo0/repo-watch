@@ -445,6 +445,54 @@ test('without room for the time the dot stays and the repository keeps its width
   expect((await measure()).repo).toBe(shown.repo);
 });
 
+for (const [kit, room] of [
+  ['kit-demo', true],
+  ['launch-kit-release-tools-dem', false],
+] as const)
+  test(`a running favorite of a ${kit.length}-character repository ${room ? 'says „läuft“' : 'keeps its name, the icon alone says it runs'}`, async ({
+    page,
+  }) => {
+    await openPanel(page, [RUNNING, run(8001, NIGHTLY, 125, 5)], {
+      kit,
+      pins: [BUILD, NIGHTLY],
+    });
+    const measure = (label: string, mark: string, word: string) =>
+      pinRow(page, label).evaluate(
+        (row, [mark, word]) => {
+          const rect = (selector: string) =>
+            row.querySelector(selector)!.getBoundingClientRect();
+          const [rest, icon, text] = [
+            rect('.pin-rest'),
+            rect(mark!),
+            rect(word!),
+          ];
+          return {
+            height: row.getBoundingClientRect().height,
+            name: rect('.pin-label').width,
+            iconWhole:
+              icon.width > 0 &&
+              icon.right <= rest.right + 0.5 &&
+              icon.bottom <= rest.bottom,
+            word: text.top < rest.bottom,
+            wordGap: Math.round(text.left - icon.right),
+            branchGap: Math.round(rect('.branch-chip').left - text.right),
+          };
+        },
+        [mark, word],
+      );
+    const running = await measure(
+      BUILD[2],
+      '.pin-running',
+      '.pin-running-word',
+    );
+    const ended = await measure('Nightly', '.tone-dot', '.pin-last');
+    expect(running).toMatchObject({ iconWhole: true, word: room });
+    expect(running.height).toBe(ended.height);
+    if (room) expect(running).toMatchObject({ wordGap: 4, branchGap: 6 });
+    // Room for several letters; next to the word it was 11 px.
+    else expect(running.name).toBeGreaterThan(40);
+  });
+
 test('the line and the result dots stay visible in forced colors', async ({
   page,
 }) => {
@@ -470,4 +518,10 @@ test('the line and the result dots stay visible in forced colors', async ({
       .evaluate((node) => getComputedStyle(node, '::before').backgroundColor);
   expect(await dot('Docs')).toBe(await color('CanvasText'));
   expect(await dot('Nightly')).toBe(await color('Mark'));
+  // The icon of a running favorite is drawn in the text colour.
+  const icon = pinRow(page, 'Desktop build').locator('.pin-running');
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  expect(await icon.evaluate((node) => getComputedStyle(node).color)).toBe(
+    await color('ButtonText'),
+  );
 });

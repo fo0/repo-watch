@@ -9,6 +9,8 @@ export type ReposMock = {
   pushed: string;
   /** Run that completed. */
   completed: number;
+  /** Repositories no longer listed: a full name, or how the names begin. */
+  gone: string;
 };
 
 export const notice = (page: Page, text: string) =>
@@ -70,6 +72,10 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
       return (cmd) => {
         if (cmd !== 'snapshot' && cmd !== 'refresh_snapshot') return null;
         const next = structuredClone(snapshot);
+        if (state.gone)
+          next.repos = next.repos.filter(
+            (repo) => !`${repo.owner}/${repo.name}`.startsWith(state.gone),
+          );
         for (const repo of next.repos)
           if (repo.name === state.pushed)
             repo.pushedAt = '2026-12-01T08:00:00Z';
@@ -79,7 +85,10 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
         return next;
       };
     },
-    { arg: { fixture, more, history }, state: { pushed: '', completed: 0 } },
+    {
+      arg: { fixture, more, history },
+      state: { pushed: '', completed: 0, gone: '' },
+    },
   );
   await page.goto('/');
   await expectPage(page, 'overview');

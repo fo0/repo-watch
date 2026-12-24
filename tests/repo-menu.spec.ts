@@ -101,3 +101,20 @@ test('a menu whose button scrolls away closes and leaves focus on the button', a
   // Focus came back without scrolling the body back to the button.
   expect(await content.evaluate((node) => node.scrollTop)).toBe(0);
 });
+
+test('a menu closes when the window changes its size and leaves focus on its button', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 480, height: 760 });
+  await openNative(page, { more: 8 });
+  const trigger = menuButton(page, 'demo-dev/bulk-07-demo');
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  const menu = page.getByRole('menu', {
+    name: 'Aktionen für demo-dev/bulk-07-demo',
+  });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.setViewportSize({ width: 480, height: 400 });
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+});

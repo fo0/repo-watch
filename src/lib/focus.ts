@@ -104,6 +104,34 @@ export function holdFocus(
 }
 
 /**
+ * For `holdFocus` in a list whose rows carry `key`, as a row's open menu does:
+ * the focused control while it can take focus, else `control` of its row, also
+ * when that is drawn anew, else of the nearest row left, the next ones first,
+ * else the page's landing. Undefined while focus is in none of the rows.
+ */
+export function nearestRow(
+  active: HTMLElement,
+  key: 'data-run' | 'data-repo-id',
+  control: string,
+) {
+  const id = (row: Element) => row.getAttribute(key);
+  const listed = () => [
+    ...document.querySelectorAll(`[${key}]:not([role="menu"])`),
+  ];
+  const own = active.closest(`[${key}]`);
+  const ids = listed().map(id);
+  const at = own ? ids.indexOf(id(own)) : -1;
+  if (at < 0) return undefined;
+  const near = [...ids.slice(at), ...ids.slice(0, at).reverse()];
+  return () => {
+    if (usable(active)) return active;
+    const left = new Map(listed().map((row) => [id(row), row]));
+    const next = near.find((id) => left.has(id)) ?? null;
+    return left.get(next)?.querySelector<HTMLElement>(control) ?? landing();
+  };
+}
+
+/**
  * Restores focus once the page behind the dialog is interactive again: the
  * dialog's `destroy()` runs while the background is still `inert`, where
  * `focus()` is silently ignored. An opener that was removed or disabled

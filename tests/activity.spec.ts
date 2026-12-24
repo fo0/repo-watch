@@ -184,6 +184,13 @@ test('a row leads with the repository without its owner, which stays in its titl
     'Runner health#8403',
   );
   await expect(run.locator('.run-workflow .run-number')).toHaveText('#8403');
+  // The tooltip keeps what a narrow row drops.
+  await page.setViewportSize({ width: 360, height: 560 });
+  await expect(run.locator('.run-number')).toBeHidden();
+  await expect(run.locator('.run-workflow')).toHaveAttribute(
+    'title',
+    'Runner health #8403',
+  );
   await expect(run.locator('.branch-chip')).toHaveText('main');
   await expect(run.getByRole('button')).toHaveAccessibleName(
     /^example-org\/runner-tools-demo · Runner health #8403 · Wartet · /,

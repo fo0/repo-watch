@@ -97,7 +97,8 @@
       <span class="run-repo" title={repo}>{shortRepo(repo)}</span><span
         class="run-meta"
       >
-        <span class="run-workflow" title={run.name}>
+        <!-- The number drops out at the minimum width. -->
+        <span class="run-workflow" title={`${run.name} #${run.id}`}>
           {run.name}<span class="run-number">#{run.id}</span>
         </span><span class="branch-chip" title={run.branch}>
           <Icon name="branch" size={11} /><span>{run.branch}</span>

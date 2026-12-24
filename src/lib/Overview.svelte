@@ -17,7 +17,7 @@
   import RepositoryList from './RepositoryList.svelte';
   import RunMenu from './RunMenu.svelte';
   import SectionHeader, { SECTION_ICONS } from './SectionHeader.svelte';
-  import { holdFocus, landing } from './focus';
+  import { holdFocus, landing, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Modals } from './modals.svelte';
   import type { Panel } from './panel.svelte';
@@ -75,30 +75,23 @@
   // A refresh may move the focused row, take it or its stop button away, or
   // several rows at once, and during a search the whole section: focus stays
   // with the run, else goes to the nearest row left, else to the search field,
-  // instead of dropping to the page.
+  // instead of dropping to the page. A repository row that stays or leaves is
+  // up to its list.
   let restoreFocus = () => {};
   $effect.pre(() => {
     void [shownLive, showsRuns, showsFavorites, showsRepos];
     restoreFocus = holdFocus((active) => {
       const section = active.closest('.overview-section');
       if (!section) return undefined;
-      // A run's open menu stands for its row.
-      const key = active.closest<HTMLElement>('[data-run]')?.dataset.run;
-      const rows = [...section.querySelectorAll<HTMLElement>('.live-row')];
-      const at = rows.findIndex((row) => row.dataset.run === key);
-      const near =
-        at < 0 ? [] : [...rows.slice(at), ...rows.slice(0, at).reverse()];
-      const targets = [
-        active,
-        ...near.map((row) => row.querySelector<HTMLElement>('.live-run')),
-        // „+N weitere“ opens the same page as its section's maximize button.
-        active.matches('.more-button')
-          ? section.querySelector<HTMLElement>('[data-maximize]')
-          : null,
-      ];
+      const row = nearestRow(active, 'data-run', '.live-run');
+      if (row) return row;
+      // „+N weitere“ opens the same page as its section's maximize button.
+      const maximize = active.matches('.more-button')
+        ? section.querySelector<HTMLElement>('[data-maximize]')
+        : null;
       return () =>
-        targets.find((target) => target?.isConnected) ??
-        (at < 0 && section.isConnected ? null : landing());
+        [active, maximize].find((target) => target?.isConnected) ??
+        (section.isConnected ? null : landing());
     });
   });
   $effect(() => {
@@ -208,22 +201,22 @@
         icon={SECTION_ICONS.repos}
         onMaximize={() => void view.open('repos')}
       />
-      {#if groups.length}<RepositoryList
-          groups={shownGroups}
-          onopen={(workflow) => modals.openDispatch(undefined, workflow)}
-          onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
-          favorite={panel.favorites.find}
-          gate={panel.starts.gate}
-          uncertainRefs={panel.starts.uncertainRefs}
-          expanded={panel.expandedRepos}
-          onToggle={panel.toggleRepo}
-          onOpen={(repoId) => void panel.actions.openRepository(repoId)}
-          opening={panel.actions.opening}
-          native={panel.native}
-          demo={panel.demo}
-          onNotice={(text, tone) => panel.showNotice(text, tone)}
-          onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
-        />{:else}<p class="section-empty">
+      <RepositoryList
+        groups={shownGroups}
+        onopen={(workflow) => modals.openDispatch(undefined, workflow)}
+        onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
+        favorite={panel.favorites.find}
+        gate={panel.starts.gate}
+        uncertainRefs={panel.starts.uncertainRefs}
+        expanded={panel.expandedRepos}
+        onToggle={panel.toggleRepo}
+        onOpen={(repoId) => void panel.actions.openRepository(repoId)}
+        opening={panel.actions.opening}
+        native={panel.native}
+        demo={panel.demo}
+        onNotice={(text, tone) => panel.showNotice(text, tone)}
+        onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
+      />{#if !groups.length}<p class="section-empty">
           {m().shell.overview.noRepos}
         </p>{/if}
       {@render more('repos', groups.length - shownGroups.length)}

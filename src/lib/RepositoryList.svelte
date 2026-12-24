@@ -5,7 +5,7 @@
   import RunStrip from './RunStrip.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
   import { minuteClock } from './clock';
-  import { holdFocus } from './focus';
+  import { holdFocus, nearestRow } from './focus';
   import { dateTime, lastRunMoment, relativeTime } from './format';
   import { m } from './i18n/index.svelte';
   import { fullRepo } from './model';
@@ -57,12 +57,14 @@
     onHide: (repo: Repo, hidden: boolean) => void;
   } = $props();
 
-  // A row can change its place, e.g. one the search found and that now loaded.
+  // A row can change its place, e.g. one the search found and that now loaded,
+  // or leave with a refresh. The list stays mounted without rows, so focus on
+  // the last one that leaves is handed on too.
   let restoreFocus = () => {};
   $effect.pre(() => {
     void groups;
     restoreFocus = holdFocus((active) =>
-      active.closest('.repository-list') ? () => active : undefined,
+      nearestRow(active, 'data-repo-id', '.repository-toggle'),
     );
   });
   $effect(() => {
@@ -97,7 +99,7 @@
 <!-- A repository the search found outside the automatic ones shows its
      name and last push only; its toggle loads its workflows, then it is a
      regular row. -->
-<div class="repository-list">
+<div class="repository-list" hidden={!groups.length}>
   {#each groups as group (group.repo.id)}
     {@const id = group.repo.id}
     {@const loading = opening.has(id)}

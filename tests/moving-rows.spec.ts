@@ -176,6 +176,64 @@ for (const [focused, stays] of [
     await expect(liveRow(page, stays).locator('.live-run')).toBeFocused();
   });
 
+test('in the Verlauf under „Aktiv“ the focus of an ended run goes to the nearest row, then to the title', async ({
+  page,
+}) => {
+  const mock = await openLiveRuns(page);
+  await openPage(page, 'runs');
+  const chip = page.getByRole('button', { name: /^Aktiv/ });
+  await chip.click();
+  const run = (id: number) =>
+    page.locator('article.run').filter({ hasText: `#${id}` });
+  const end = async (ended: number[]) => {
+    await mock.configure({ ended });
+    await page.keyboard.press('F5');
+    await expect(run(ended.at(-1)!)).toHaveCount(0);
+  };
+  // The next row; from a control in the details of the last one, the one before.
+  await run(9001).locator('.run-button').focus();
+  await end([9001]);
+  await expect(run(9002).locator('.run-button')).toBeFocused();
+  await run(9003).locator('.run-button').click();
+  await run(9003).locator('.run-cancel').focus();
+  await end([9001, 9003]);
+  await expect(run(9002).locator('.run-button')).toBeFocused();
+  await end([9001, 9003, 9002]);
+  await expect(page.locator('.page-title')).toBeFocused();
+});
+
+for (const [where, last, before, change] of [
+  // The overview lists ten: a newer push of another one takes the last place.
+  ['overview', 'bulk-07-demo', 'bulk-06-demo', { pushed: 'bulk-13-demo' }],
+  ['repos', 'bulk-13-demo', 'bulk-12-demo', { gone: 'demo-dev/bulk-13-demo' }],
+] as const)
+  test(`focus on a repository that leaves the list goes to the nearest row, then to the landing (${where})`, async ({
+    page,
+  }) => {
+    const mock = await openNative(page, { more: 14 });
+    await openPage(page, where);
+    const toggle = (name: string) =>
+      repoRow(page, `demo-dev/${name}`).locator('.repository-toggle');
+    await toggle(last).focus();
+    await mock.configure(change);
+    await page.keyboard.press('F5');
+    await expect(toggle(last)).toHaveCount(0);
+    await expect(toggle(before)).toBeFocused();
+
+    // In the middle of the list the next row takes it.
+    await menuButton(page, 'demo-dev/bulk-03-demo').focus();
+    await mock.configure({ gone: 'demo-dev/bulk-03-demo' });
+    await page.keyboard.press('F5');
+    await expect(toggle('bulk-03-demo')).toHaveCount(0);
+    await expect(toggle('bulk-04-demo')).toBeFocused();
+
+    await mock.configure({ gone: 'demo-dev/' });
+    await page.keyboard.press('F5');
+    await expect(names(page)).toHaveCount(0);
+    await expect(page.locator('.repository-list')).toBeHidden();
+    await expect(page.locator('[data-focus-landing]')).toBeFocused();
+  });
+
 /** Opens the „⋯“ menu of a repository row with the keyboard. */
 async function openRowMenu(page: Page, name: string) {
   const trigger = menuButton(page, name);

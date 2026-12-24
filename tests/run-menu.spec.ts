@@ -264,6 +264,62 @@ test('letters stay with the open menu; a click elsewhere closes it, a right clic
   await expect(search).toHaveValue('w');
 });
 
+for (const list of ['overview', 'runs'] as const)
+  test(`a press on the menu’s own row closes it and does what it always does (${list})`, async ({
+    page,
+  }) => {
+    await openNative(page);
+    await openPage(page, list);
+    const target = list === 'overview' ? liveRow(page, 8402) : row(page, 8402);
+    const button = target.locator('button').first();
+    const at = (await button.boundingBox())!;
+
+    // A second right click opens it anew, where the pointer is now.
+    await page.mouse.click(at.x + 60, at.y + 6, { button: 'right' });
+    await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
+    await page.mouse.click(at.x + 20, at.y + 20, { button: 'right' });
+    await expect(runMenu(page)).toHaveCount(1);
+    await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
+    const box = await menuBox(page);
+    expect(box.x).toBeCloseTo(at.x + 20, 0);
+    expect(box.y).toBeCloseTo(at.y + 20, 0);
+
+    // A middle click opens the run and leaves focus on the row.
+    await page.mouse.click(at.x + 10, at.y + 10, { button: 'middle' });
+    await expect(runMenu(page)).toHaveCount(0);
+    await expect(button).toBeFocused();
+    await expect
+      .poll(() => readCalls(page, 'open_run'))
+      .toEqual([{ cmd: 'open_run', args: { url: url(8402) } }]);
+    await expect(page.locator('.run.expanded')).toHaveCount(0);
+
+    // A left click shows the run's details, from the overview in the Verlauf.
+    await page.mouse.click(at.x + 60, at.y + 6, { button: 'right' });
+    await expect(runMenu(page)).toBeVisible();
+    await page.mouse.click(at.x + 10, at.y + 10);
+    await expect(runMenu(page)).toHaveCount(0);
+    await expect(page.locator('.tray')).toHaveAttribute('data-page', 'runs');
+    const details = row(page, 8402).locator('.run-button');
+    await expect(details).toHaveAttribute('aria-expanded', 'true');
+    await expect(details).toBeFocused();
+    await page.keyboard.press('w');
+    await expect(page.locator('.search-field input')).toHaveValue('w');
+  });
+
+test('an open menu closes when the window changes its size', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 700, height: 760 });
+  await openNative(page);
+  const button = liveRow(page, 8401).locator('.live-run');
+  await pressCorner(page, liveRow(page, 8401));
+  await expect(item(page, 'Auf GitHub öffnen')).toBeFocused();
+  await page.setViewportSize({ width: 360, height: 760 });
+  await expect(runMenu(page)).toHaveCount(0);
+  await expect(button).toBeFocused();
+});
+
 test('the menu stays inside the panel and follows its row', async ({
   page,
 }) => {

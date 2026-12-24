@@ -135,7 +135,7 @@
   outline-offset: -2px;
 }
 /* The name gives way first; the repository keeps its own up to three
-   quarters of the line and shortens only next to „läuft“. */
+   quarters of the line. */
 .pin-repo,
 .pin-label {
   min-width: 0;
@@ -212,7 +212,9 @@
 }
 /* The name with a dot for how the last run ended and, while the whole name
    fits beside it, when it ran, right aligned: the time drops out whole onto a
-   clipped second line before the name shortens; the dot stays. */
+   clipped second line before the name shortens; the dot stays. While one of
+   the workflow's runs is open, the running icon stands for the dot and
+   „läuft“ for the time. */
 .pin-rest,
 .pin-name {
   display: flex;
@@ -229,8 +231,12 @@
 .pin-name {
   flex: 1 1 auto;
 }
+/* „läuft“ belongs to its icon. */
+.pin-rest.running {
+  column-gap: 4px;
+}
 .pin-last,
-.pin-running {
+.pin-running-word {
   flex-shrink: 0;
   font-size: var(--font-size-meta);
   line-height: 18px;
@@ -238,12 +244,12 @@
 .pin-last {
   color: var(--text-3);
 }
-/* „läuft“ while one of the workflow's runs is open; it never drops out. */
+.pin-running-word {
+  font-weight: 600;
+}
 .pin-running {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-weight: 600;
+  flex-shrink: 0;
 }
 /* Running: the spinner turns, unless reduced motion keeps the still icon. */
 .pin-running .pin-spinner {
@@ -255,13 +261,6 @@
     animation: spin 1.6s linear infinite;
   }
   .pin-running .pin-spinner + svg {
-    display: none;
-  }
-}
-/* Below the default width „läuft“ is its icon alone, which leaves the name
-   room; the tooltip says „Läuft gerade“. */
-@media (max-width: 470px) {
-  .pin-running-word {
     display: none;
   }
 }

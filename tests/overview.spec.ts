@@ -73,6 +73,10 @@ test.describe('demo overview', () => {
     await expect(live.first().locator('.live-workflow')).toHaveText(
       '· Checks#8402',
     );
+    await expect(live.first().locator('.live-workflow')).toHaveAttribute(
+      'title',
+      'Checks #8402',
+    );
     await expect(live.first()).toContainText('develop');
     // The demo polls every second: the rows are no live region.
     await expect(section(page, 'runs').locator('[aria-live]')).toHaveCount(0);

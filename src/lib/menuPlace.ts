@@ -40,10 +40,10 @@ export interface PlaceOptions {
 
 /**
  * Svelte action that places an open menu and keeps it at its owner while the
- * body scrolls or a row changes its place; once the owner is out of sight the
- * menu closes. The menu is fixed to the viewport inside the panel
- * (`.placed-menu`), so the list's clipping and the scrolling body never cut it
- * off.
+ * body scrolls or a row changes its place; once the owner is out of sight, or
+ * the window changes its size, the menu closes. The menu is fixed to the
+ * viewport inside the panel (`.placed-menu`), so the list's clipping and the
+ * scrolling body never cut it off.
  */
 export function place(
   node: HTMLElement,
@@ -61,26 +61,29 @@ export function place(
   position(pointer);
   const body = owner?.closest('.content');
   let top = owner?.getBoundingClientRect().top;
+  /** Focus in the vanishing menu goes to its button, without scrolling the body. */
+  const leave = () => {
+    if (node.contains(document.activeElement))
+      trigger?.focus({ preventScroll: true });
+    onClose();
+  };
   const follow = () => {
     const view = body?.getBoundingClientRect();
     const box = owner?.getBoundingClientRect();
     if (box?.top === top) return;
     top = box?.top;
-    if (!view || !box || box.bottom < view.top || box.top > view.bottom) {
-      // Focus in the vanishing menu stays at its button, without scrolling
-      // the body back to it.
-      if (node.contains(document.activeElement))
-        trigger?.focus({ preventScroll: true });
-      return onClose();
-    }
+    if (!view || !box || box.bottom < view.top || box.top > view.bottom)
+      return leave();
     position(null);
   };
   body?.addEventListener('scroll', follow);
+  window.addEventListener('resize', leave);
   const rows = new MutationObserver(follow);
   if (body) rows.observe(body, { childList: true, subtree: true });
   return {
     destroy() {
       body?.removeEventListener('scroll', follow);
+      window.removeEventListener('resize', leave);
       rows.disconnect();
     },
   };

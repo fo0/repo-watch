@@ -42,7 +42,7 @@ export function openingFocus(key: string): MenuFocus | null {
 }
 
 export interface MenuOptions {
-  /** The menu button: Escape and Tab return focus to it. */
+  /** The menu button, or the row: Escape and Tab return focus to it. */
   trigger: HTMLElement | undefined;
   /** The item that receives focus when the menu opens. */
   initial?: MenuFocus;
@@ -104,8 +104,19 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     event.preventDefault();
     list[next]?.focus();
   };
-  const onPointer = (event: PointerEvent) => {
-    if (!inside(event.target)) close(false);
+  /**
+   * A menu button toggles its menu itself, so a press on it is left to it. Any
+   * other trigger is a row with its own action: the press closes the menu,
+   * then does what it always does. A middle press moves no focus by itself,
+   * so the row gets it here, without scrolling away under the pointer.
+   */
+  const onPointer = ({ target }: PointerEvent) => {
+    const { trigger } = current;
+    const row = trigger?.hasAttribute('aria-haspopup') ? undefined : trigger;
+    if (target instanceof Node && row?.contains(target)) {
+      row.focus({ preventScroll: true });
+      close(false);
+    } else if (!inside(target)) close(false);
   };
   /**
    * A menu whose row moves in its list loses focus in the middle of the page
