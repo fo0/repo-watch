@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import InlineConfirm from './InlineConfirm.svelte';
   import { accountTitle } from './accountSelection';
   import { m } from './i18n/index.svelte';
@@ -29,6 +29,9 @@
     onDisconnect: (id: string) => Promise<unknown>;
   } = $props();
   let confirming = $state<string | null>(null);
+  /** The settings can close while a disconnect runs. */
+  let alive = true;
+  onDestroy(() => (alive = false));
   /** Elements by account; reactive, as `bind:this` requires. */
   const triggers = $state<Record<string, HTMLButtonElement | undefined>>({});
   const radios = $state<Record<string, HTMLInputElement | undefined>>({});
@@ -53,6 +56,7 @@
   }
   async function disconnect(id: string) {
     await onDisconnect(id);
+    if (!alive) return;
     confirming = null;
     // A failed disconnect keeps the card; its trigger takes focus back.
     if (accounts.some((account) => account.id === id)) void focusTrigger(id);

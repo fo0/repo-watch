@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onDestroy, tick } from 'svelte';
   import ConnectedAccounts from './ConnectedAccounts.svelte';
   import Icon from './Icon.svelte';
   import { m } from './i18n/index.svelte';
@@ -50,10 +50,14 @@
   const accounts = $derived(snapshot?.accounts ?? []);
   let list = $state<ReturnType<typeof ConnectedAccounts>>();
   let connectButton = $state<HTMLButtonElement>();
+  /** The settings can close while a disconnect runs. */
+  let alive = true;
+  onDestroy(() => (alive = false));
 
   /** After a removed card, focus goes to the next decision: pick or connect. */
   async function disconnect(id: string) {
     await onDisconnect(id);
+    if (!alive) return;
     if (accounts.some((account) => account.id === id)) return;
     await tick();
     if (accounts.length) list?.focusChoice();

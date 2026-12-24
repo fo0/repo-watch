@@ -301,3 +301,23 @@ test('a running disconnect keeps focus in its confirmation; Abbrechen and Escape
   await expect(radio(page, 'gh CLI (Kopie)')).toBeFocused();
   expect(await readCalls(page, 'disconnect_account')).toHaveLength(1);
 });
+
+test('closing the settings leaves a running disconnect alone', async ({
+  page,
+}) => {
+  const { dialog, mock } = await setup(page);
+  await mock.configure({ holdDisconnect: true });
+  const token = card(page, 'Token');
+  await token.getByRole('button', { name: /trennen$/ }).click();
+  await token.getByRole('button', { name: 'Trennen', exact: true }).click();
+  await dialog
+    .getByRole('button', { name: 'Dialog schließen', exact: true })
+    .click();
+  await expect(dialog).toHaveCount(0);
+  await mock.configure({ holdDisconnect: false });
+  // The account goes; the closed dialog reads nothing any more (`cleanConsole`).
+  await expect(
+    page.getByRole('button', { name: /^Konto wählen/ }).first(),
+  ).toBeVisible();
+  expect(await readCalls(page, 'disconnect_account')).toHaveLength(1);
+});
