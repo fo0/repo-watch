@@ -6,6 +6,7 @@
     focusLost,
     ignoreHeld,
     neighbourNotice,
+    secondClick,
   } from './focus';
   import { m } from './i18n/index.svelte';
 
@@ -35,7 +36,8 @@
     /**
      * Closes after this many milliseconds. A notice with an action waits
      * while hovered or focused; a plain one closes regardless, but not under
-     * a pointer on its ×: the click would land on the row behind it.
+     * a pointer that moved onto its ×: the click would land on the row behind
+     * it. One that came up under a resting pointer closes.
      */
     timeout?: number | undefined;
     /** Holds the timeout, e.g. while a dialog hides the notice; restarts in full after. */
@@ -104,6 +106,7 @@
 
   /** Moves focus on first, so closing never drops it to <body>. */
   function close(event: MouseEvent) {
+    if (secondClick(event)) return;
     const self = event.currentTarget;
     if (self instanceof HTMLElement && self === document.activeElement) {
       const banner = self.closest<HTMLElement>('.notice-banner');
@@ -143,7 +146,7 @@
     </button>{/if}<button
     class="icon-button small"
     aria-label={m().shell.closeNotice}
-    onpointerenter={() => (aimed = true)}
+    onpointermove={() => (aimed = true)}
     onpointerleave={() => (aimed = false)}
     onclick={close}
     onkeydown={ignoreHeld}

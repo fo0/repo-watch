@@ -49,6 +49,12 @@ export function ignoreHeld(event: KeyboardEvent) {
     event.preventDefault();
 }
 
+/**
+ * The second click of a double-click on a notice's ×: the next notice stands
+ * there by then. Only that one, so clicking on still closes them all.
+ */
+export const secondClick = (event: MouseEvent) => event.detail === 2;
+
 /** The repository listed after (else before) a repository, by its id. */
 export function neighbourRow(repoId: string) {
   const row = document.querySelector(`[data-repo-id="${CSS.escape(repoId)}"]`);
@@ -160,13 +166,15 @@ function restoreFocus(target: HTMLElement | null | undefined, frames = 3) {
 
 /**
  * After „Im Verlauf anzeigen“: focuses the expanded run's toggle, or the
- * page's landing while the run is not listed yet.
+ * page's landing while the run is not listed yet. Its details and actions,
+ * below the toggle, come into view too.
  */
 export function focusRevealedRun() {
-  (
-    document.querySelector<HTMLElement>('.run button[aria-expanded="true"]') ??
-    landing()
-  )?.focus();
+  const toggle = document.querySelector<HTMLElement>(
+    '.run button[aria-expanded="true"]',
+  );
+  (toggle ?? landing())?.focus();
+  toggle?.closest('.run')?.scrollIntoView({ block: 'nearest' });
 }
 
 /** A small modal focus loop, including focus restoration when the dialog closes. */

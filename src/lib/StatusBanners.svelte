@@ -5,7 +5,12 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import NoticeBanner from './NoticeBanner.svelte';
-  import { focusAfterNotice, ignoreHeld, neighbourNotice } from './focus';
+  import {
+    focusAfterNotice,
+    ignoreHeld,
+    neighbourNotice,
+    secondClick,
+  } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Notice } from './notices.svelte';
   import type { Snapshot } from './types';
@@ -44,6 +49,7 @@
   let dismissedUpdate = $state('');
   /** Like a notice: focus moves on first, so closing never drops it to <body>. */
   function dismissUpdate(event: MouseEvent, version: string) {
+    if (secondClick(event)) return;
     const banner = (event.currentTarget as HTMLElement).closest<HTMLElement>(
       '.notice-banner',
     );
@@ -55,7 +61,7 @@
   let dock = $state<HTMLElement>();
   /** The list above the dock: it gets shorter by what the banners take. */
   const list = () => document.querySelector<HTMLElement>('.tray .content');
-  let before = { page: '', scrollTop: 0, height: 0, newest: 0 };
+  let before = { page: '', scrollTop: 0, height: 0, newest: 0, error: '' };
   /**
    * Empty space below the last row. A list scrolled to its end would slide
    * down once a banner goes, under a pointer that aims at a row: the banner's
@@ -101,10 +107,17 @@
       if (room) node.scrollTop = Math.max(node.scrollTop, before.scrollTop);
     }
     before.page = page;
-    // The newest notice comes last: in view also when the dock scrolls.
+    // What just came is in view, also when the dock scrolls: the error at its
+    // end, or the newest notice before it.
     const newest = notices.at(-1)?.id ?? 0;
-    if (newest > before.newest) dock.scrollTop = dock.scrollHeight;
+    if (error && error !== before.error)
+      dock.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    else if (newest > before.newest)
+      [...dock.querySelectorAll('[data-notice]')]
+        .at(-1)
+        ?.scrollIntoView({ block: 'nearest' });
     before.newest = newest;
+    before.error = error;
   });
 </script>
 
@@ -141,9 +154,6 @@
           (demo ? m().shell.banners.demoUnavailable : m().shell.banners.stale)}
       </span>
     </div>{/if}
-  {#if error}<div class="alert danger" role="alert">
-      <Icon name="warning" size={16} /><span>{error}</span>
-    </div>{/if}
   {#each notices as notice (notice.id)}
     {@const here = !notice.accountId || showsAccount(notice.accountId)}
     {@const runId = here ? notice.runId : undefined}
@@ -162,4 +172,7 @@
       onDismiss={() => onDismissNotice(notice.id)}
     />
   {/each}
+  {#if error}<div class="alert danger" role="alert">
+      <Icon name="warning" size={16} /><span>{error}</span>
+    </div>{/if}
 </div>

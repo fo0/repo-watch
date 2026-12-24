@@ -138,7 +138,8 @@
     border-color: GrayText;
     color: GrayText;
   }
-  .pin-row .pin-open:focus-visible::after {
+  .pin-row .pin-open:focus-visible::after,
+  .run-line > .run-state > .run-state-mark:focus-visible::after {
     outline-color: Highlight;
   }
 

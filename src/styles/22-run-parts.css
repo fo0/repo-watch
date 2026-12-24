@@ -84,15 +84,15 @@
   padding: 0 6px 0 0;
   background: transparent;
 }
-/* The ring stands around icon or dot, off the texts beside it. */
+/* The ring stands around icon or dot, a pixel off both and off the text. */
 .run-state-mark:focus-visible {
   outline: none;
 }
 .run-state-mark:focus-visible::after {
   content: '';
   position: absolute;
-  inset: 4px 2px 4px auto;
-  width: calc(var(--mark) + 8px);
+  inset: 4px 3px 4px auto;
+  width: calc(var(--mark) + 6px);
   border-radius: 6px;
   outline: 2px solid var(--accent);
   outline-offset: -2px;
@@ -202,7 +202,9 @@ label.run-state:hover > .run-state-text {
     linear-gradient(var(--fail-soft), var(--fail-soft)), var(--raised);
   color: var(--fail);
 }
-.run-stop[aria-disabled='true'] {
+/* A cancel on its way is news, not an unavailable button: no dimming. */
+.run-stop:has(> .cancel-spinner) {
+  opacity: 1;
   color: var(--text-3);
   cursor: progress;
 }

@@ -130,6 +130,7 @@
   gap: 8px;
   max-height: 40%;
   padding: 8px;
+  scroll-padding: 8px;
   overflow: auto;
   border-top: 1px solid var(--border);
   scrollbar-width: thin;

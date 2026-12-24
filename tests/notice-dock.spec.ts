@@ -13,18 +13,26 @@ type DockMock = {
   message: string | null;
   /** The release the update check found; it is out until there is one. */
   update: string | null;
+  /** A refresh fails. */
+  offline: boolean;
+  /** A start waits for its answer. */
+  held: boolean;
 };
 
 const WARNING = 'Synthetische Warnung: Daten sind nicht aktuell.';
 const UPDATE = '2026.1101.905';
+const OFFLINE = 'Synthetischer Fehler: GitHub ist nicht erreichbar.';
 
 /**
  * Labelled IPC mock with enough favorites and repositories to scroll.
  */
 async function open(page: Page) {
-  const mock = await installTauriMock<{ fixture: typeof fixture }, DockMock>(
+  const mock = await installTauriMock<
+    { fixture: typeof fixture; error: string },
+    DockMock
+  >(
     page,
-    ({ fixture }, state) => {
+    ({ fixture, error }, state) => {
       const snapshot = () => ({
         ...structuredClone(fixture),
         mode: 'live',
@@ -53,24 +61,27 @@ async function open(page: Page) {
           ...fixture.pins[0]!,
           id: `pin-${index}`,
           label: `Favorit ${index}`,
-          ref: 'develop',
+          ref: ['develop', 'main', 'v0.1.0'][index % 3]!,
         })),
       });
       return async (cmd) => {
+        if (cmd === 'refresh_snapshot' && state.offline) throw error;
         if (cmd === 'snapshot' || cmd === 'refresh_snapshot') return snapshot();
         if (cmd === 'check_update') {
           while (!state.update)
             await new Promise((done) => setTimeout(done, 500));
           return { version: state.update, notes: '', date: null };
         }
-        if (cmd === 'dispatch_workflow')
+        if (cmd === 'dispatch_workflow') {
+          while (state.held) await new Promise((done) => setTimeout(done, 100));
           return { state: 'accepted', runId: 9001, message: 'Mock-Run #9001.' };
+        }
         return null;
       };
     },
     {
-      arg: { fixture },
-      state: { message: null, update: null },
+      arg: { fixture, error: OFFLINE },
+      state: { message: null, update: null, offline: false, held: false },
     },
   );
   await page.addInitScript(() =>
@@ -274,8 +285,37 @@ test('a notice does not close by itself under a pointer on its ×, where a start
   // Leaving the × lets the notice go as ever.
   await refresh(page);
   await close.hover();
+  const { x, y } = (await close.boundingBox())!;
   await page.mouse.move(100, 200);
   await closeRefreshed(page);
+
+  // A pointer that rested there before the notice came aims at nothing.
+  await page.mouse.move(x + 5, y + 5);
+  await refresh(page);
+  await expect(page.locator('.notice-banner .icon-button:hover')).toHaveCount(
+    1,
+  );
+  await closeRefreshed(page);
+});
+
+test('a double-click on × closes one notice, not the next one that moves under it', async ({
+  page,
+}) => {
+  const mock = await open(page);
+  const update = await showUpdate(page, mock);
+  await refresh(page);
+  const close = banner(page, REFRESHED).getByRole('button', {
+    name: 'Meldung schließen',
+  });
+  await close.dblclick();
+  await expect(banner(page, REFRESHED)).toHaveCount(0);
+  await expect(update.locator('.icon-button:hover')).toHaveCount(1);
+  await expect(update).toBeVisible();
+
+  // Clicking on closes them all.
+  await refresh(page);
+  await close.click({ clickCount: 3 });
+  await expect(page.locator('.notice-dock')).toBeHidden();
 });
 
 test('in the smallest window list, notices and footer share the height', async ({
@@ -317,6 +357,31 @@ test('in the smallest window list, notices and footer share the height', async (
       .locator('.notice-dock')
       .evaluate((node) => node.scrollHeight > node.clientHeight),
   ).toBe(true);
+});
+
+test('in a full dock whatever came last is in view, an error like a notice', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 560 });
+  const mock = await open(page);
+  await mock.configure({ message: WARNING });
+  await pushSnapshot(page);
+  const started = banner(page, 'Mock-Run #9001.');
+  for (const n of [1, 2]) {
+    await page.locator('.pin-row .pin-start').nth(n).click();
+    await expect(started).toHaveCount(n);
+  }
+  await mock.configure({ held: true, offline: true });
+  await page.locator('.pin-row .pin-start').first().click();
+  await page.keyboard.press('F5');
+  await expect(banner(page, OFFLINE)).toBeInViewport({ ratio: 1 });
+  // The third start answers later; the error stands below its notice.
+  await mock.configure({ held: false });
+  await page.clock.runFor(100);
+  await expect(started).toHaveCount(3);
+  await expect(started.last()).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('F5');
+  await expect(banner(page, OFFLINE)).toBeInViewport({ ratio: 1 });
 });
 
 test('without a notice nothing stands between the list and the footer', async ({

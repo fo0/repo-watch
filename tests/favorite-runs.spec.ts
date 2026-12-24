@@ -300,6 +300,24 @@ test('a click opens the run in the Verlauf; Esc returns to the run state, also o
   await expect(mark(page, 106)).toBeFocused();
 });
 
+test('a run opened from its state at the end of the window shows its actions too', async ({
+  page,
+}) => {
+  await openPanel(page, { runs: RUNS.filter(({ id }) => id > 9000) });
+  const opened = page.locator(`article.run[data-run="${KIT}:9006"]`);
+  await openPage(page, 'runs');
+  const below = await opened.evaluate(
+    (node) =>
+      node.closest('.content')!.getBoundingClientRect().bottom -
+      node.getBoundingClientRect().bottom,
+  );
+  await page.setViewportSize({ width: 480, height: 760 - Math.floor(below) });
+  await openPage(page, 'favorites');
+  await mark(page, 106).click();
+  await expect(opened.locator('.run-button')).toBeFocused();
+  await expect(opened.locator('.run-links')).toBeInViewport({ ratio: 1 });
+});
+
 test('a run whose repository is hidden is plain text; focus on its button goes to the name', async ({
   page,
 }) => {
@@ -483,7 +501,17 @@ test('Tab goes from the name to the run state and on to the row’s other contro
     '.run-stop',
   ]) {
     await page.keyboard.press('Tab');
-    await expect(row(page, 101).locator(control)).toBeFocused();
+    const focused = row(page, 101).locator(control);
+    await expect(focused).toBeFocused();
+    // The row clips what stands out of it: a button's ring stays within.
+    if (control === '.run-state-mark') continue;
+    const ring = await focused.evaluate((node) => {
+      const { outlineOffset, outlineWidth } = getComputedStyle(node);
+      const top = (item: Element) => item.getBoundingClientRect().top;
+      const out = parseFloat(outlineOffset) + parseFloat(outlineWidth);
+      return top(node) - out - top(node.closest('.pin-row')!);
+    });
+    expect(ring).toBeGreaterThanOrEqual(0);
   }
 });
 
@@ -631,6 +659,13 @@ test('run state, stop and progress line stay visible in forced colors', async ({
     'color',
     await color('ButtonText'),
   );
+  await page.keyboard.press('Tab');
+  await mark(page, 106).focus();
+  expect(
+    await mark(page, 106).evaluate(
+      (node) => getComputedStyle(node, '::after').outlineColor,
+    ),
+  ).toBe(await color('Highlight'));
   await openPage(page, 'overview');
   await expect(page.locator('.run-stop').first()).toHaveCSS(
     'color',
