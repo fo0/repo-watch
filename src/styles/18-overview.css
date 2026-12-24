@@ -320,6 +320,7 @@
 }
 .page-body > .pin-rows,
 .page-body > .empty-pins,
-.page-body > .repository-list {
+.page-body > .repository-list,
+.page-body > .section-empty {
   margin-top: 12px;
 }

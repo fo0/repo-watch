@@ -234,6 +234,60 @@ for (const [where, last, before, change] of [
     await expect(page.locator('[data-focus-landing]')).toBeFocused();
   });
 
+const readOnly = {
+  repos: fixture.repos.map((repo) => ({ ...repo, permission: 'read' })),
+};
+for (const where of ['overview', 'repos'] as const)
+  test(`a focused control that a refresh switches off hands focus to its row (${where})`, async ({
+    page,
+  }) => {
+    const mock = await openNative(page);
+    await openPage(page, where);
+    const kit = repoRow(page, 'demo-dev/launch-kit-demo');
+    const toggle = kit.locator('.repository-toggle');
+    await toggle.click();
+    for (const [control, patch] of [
+      ['.action-start', readOnly],
+      ['.favorite-button', readOnly],
+      ['.action-start', { connectivity: 'offline', stale: true }],
+    ] as const) {
+      const button = kit.locator(control).first();
+      await expect(button).toBeEnabled();
+      await button.focus();
+      await mock.configure({ patch });
+      await page.keyboard.press('F5');
+      await expect(button).toBeDisabled();
+      await expect(toggle).toBeFocused();
+      await mock.configure({ patch: {} });
+      await page.keyboard.press('F5');
+    }
+    // One that only moves with its row keeps it.
+    const start = kit.locator('.action-start').first();
+    await start.focus();
+    await mock.configure({ pushed: 'website-demo' });
+    await page.keyboard.press('F5');
+    await expect(names(page).first()).toHaveText('demo-dev/website-demo');
+    await expect(start).toBeFocused();
+  });
+
+test('focus in the Repositories page goes to its title when the account disappears', async ({
+  page,
+}) => {
+  const mock = await openNative(page);
+  await openPage(page, 'repos');
+  await repoRow(page, 'demo-dev/website-demo')
+    .locator('.repository-toggle')
+    .focus();
+  await mock.configure({
+    patch: { accounts: [], repos: [], workflows: [], pins: [], runs: [] },
+  });
+  await page.keyboard.press('F5');
+  await expect(page.locator('.empty-state')).toBeVisible();
+  await expect(page.locator('.repository-list')).toBeHidden();
+  await expect(page.locator('.section-empty')).toHaveCount(0);
+  await expect(page.locator('.page-title')).toBeFocused();
+});
+
 /** Opens the „⋯“ menu of a repository row with the keyboard. */
 async function openRowMenu(page: Page, name: string) {
   const trigger = menuButton(page, name);

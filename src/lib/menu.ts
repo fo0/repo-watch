@@ -105,16 +105,17 @@ export function menu(node: HTMLElement, options: MenuOptions) {
     list[next]?.focus();
   };
   /**
-   * A menu button toggles its menu itself, so a press on it is left to it. Any
-   * other trigger is a row with its own action: the press closes the menu,
-   * then does what it always does. A middle press moves no focus by itself,
-   * so the row gets it here, without scrolling away under the pointer.
+   * A menu button toggles its menu itself, so a primary press on it is left to
+   * it. Any other press on the trigger, a button or a row with its own action,
+   * closes the menu, then does what it always does. A middle press moves no
+   * focus by itself, so the trigger gets it here, without scrolling away under
+   * the pointer.
    */
-  const onPointer = ({ target }: PointerEvent) => {
+  const onPointer = ({ target, button }: PointerEvent) => {
     const { trigger } = current;
-    const row = trigger?.hasAttribute('aria-haspopup') ? undefined : trigger;
-    if (target instanceof Node && row?.contains(target)) {
-      row.focus({ preventScroll: true });
+    const toggles = button === 0 && trigger?.hasAttribute('aria-haspopup');
+    if (!toggles && target instanceof Node && trigger?.contains(target)) {
+      trigger.focus({ preventScroll: true });
       close(false);
     } else if (!inside(target)) close(false);
   };

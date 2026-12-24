@@ -158,6 +158,16 @@ test('an account without repositories says so in one line, and removing the last
   await expect(
     repos.getByRole('button', { name: /Hinzufügen|auswählen/ }),
   ).toHaveCount(0);
+  // On their own page the box keeps the list's distance to what is above it,
+  // here the service's message under the search field.
+  await page.keyboard.press('Control+1');
+  await expectPage(page, 'repos');
+  const distance = await page.locator('.page-body').evaluate((body) => {
+    const above = body.previousElementSibling!.getBoundingClientRect();
+    const box = body.querySelector('.section-empty')!.getBoundingClientRect();
+    return box.top - above.bottom;
+  });
+  expect(distance).toBeCloseTo(12, 0);
   // Favoriten: „Workflow starten …“ stays focusable and names why it is off.
   await page.keyboard.press('Control+3');
   await expectPage(page, 'favorites');

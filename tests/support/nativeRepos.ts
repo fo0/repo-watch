@@ -11,6 +11,8 @@ export type ReposMock = {
   completed: number;
   /** Repositories no longer listed: a full name, or how the names begin. */
   gone: string;
+  /** Snapshot fields the refresh reports instead. */
+  patch: object;
 };
 
 export const notice = (page: Page, text: string) =>
@@ -82,12 +84,12 @@ export async function openNative(page: Page, { more = 0, history = 0 } = {}) {
         for (const run of next.runs)
           if (run.id === state.completed)
             Object.assign(run, { status: 'completed', conclusion: 'success' });
-        return next;
+        return Object.assign(next, state.patch);
       };
     },
     {
       arg: { fixture, more, history },
-      state: { pushed: '', completed: 0, gone: '' },
+      state: { pushed: '', completed: 0, gone: '', patch: {} },
     },
   );
   await page.goto('/');

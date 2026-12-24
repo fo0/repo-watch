@@ -118,3 +118,33 @@ test('a menu closes when the window changes its size and leaves focus on its but
   await expect(menu).toHaveCount(0);
   await expect(trigger).toBeFocused();
 });
+
+test('a right or middle press on the „⋯“ of its open menu never leaves it open without focus', async ({
+  page,
+}) => {
+  await openNative(page);
+  await openPage(page, 'repos');
+  const name = 'demo-dev/website-demo';
+  const trigger = menuButton(page, name);
+  const menu = page.getByRole('menu', { name: `Aktionen für ${name}` });
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await trigger.click({ button: 'middle' });
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+
+  // A right click opens it anew at the pointer, as on the rest of the row.
+  await trigger.click();
+  await trigger.click({ button: 'right' });
+  await expect(menu.getByRole('menuitem').first()).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  await expectPage(page, 'repos');
+
+  // The primary button still toggles.
+  await trigger.click();
+  await expect(menu).toBeVisible();
+  await trigger.click();
+  await expect(menu).toHaveCount(0);
+});

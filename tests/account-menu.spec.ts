@@ -57,6 +57,19 @@ test.describe('browser demo', () => {
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
 
+  test('a right or middle press on the button of the open menu closes it', async ({
+    page,
+  }) => {
+    const trigger = accountMenuButton(page);
+    for (const button of ['right', 'middle'] as const) {
+      await trigger.click();
+      await expect(menu(page)).toBeVisible();
+      await trigger.click({ button });
+      await expect(menu(page)).toHaveCount(0);
+      await expect(trigger).toBeFocused();
+    }
+  });
+
   test('arrow keys, Home and End move through the items; Escape returns focus', async ({
     page,
   }) => {

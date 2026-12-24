@@ -68,7 +68,7 @@ export const rowToggle = (repoId: string | null) =>
 export const hasDom = () => typeof document !== 'undefined';
 
 /** Removed or disabled elements cannot take focus back. */
-export function usable(target: HTMLElement | null | undefined) {
+export function usable(target: Element | null | undefined) {
   return (
     !!target?.isConnected &&
     !(target instanceof HTMLButtonElement && target.disabled)
@@ -83,11 +83,12 @@ function inView(node: HTMLElement) {
 }
 
 /**
- * Keeps focus in a list whose rows change their place: a row that moves
- * leaves the page for a moment, which drops focus to the page. Called before
- * the update; the result runs after it and focuses what `find` answered with
- * for the focused control. The list scrolls along only if that control was
- * in view: a row the user scrolled away from never pulls the list to it.
+ * Keeps focus in a list whose rows change: a row that moves leaves the page
+ * for a moment, which drops focus to the page, and a button that is switched
+ * off drops it a frame later. Called before the update; the result runs after
+ * it and focuses what `find` answered with for the focused control. The list
+ * scrolls along only if that control was in view: a row the user scrolled away
+ * from never pulls the list to it.
  */
 export function holdFocus(
   find: (
@@ -99,7 +100,8 @@ export function holdFocus(
   if (!target) return () => {};
   const follow = inView(active as HTMLElement);
   return () => {
-    if (focusLost()) target()?.focus({ preventScroll: !follow });
+    if (focusLost() || !usable(document.activeElement))
+      target()?.focus({ preventScroll: !follow });
   };
 }
 

@@ -55,33 +55,38 @@
   }
 </script>
 
+<!-- Without rows the list stays mounted, but hidden: it hands on the focus of
+     the last one that leaves. -->
+<RepositoryList
+  groups={setup ? [] : groups}
+  onopen={(workflow) => modals.openDispatch(undefined, workflow)}
+  onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
+  favorite={panel.favorites.find}
+  gate={panel.starts.gate}
+  uncertainRefs={panel.starts.uncertainRefs}
+  expanded={panel.expandedRepos}
+  onToggle={panel.toggleRepo}
+  onOpen={(repoId) => void panel.actions.openRepository(repoId)}
+  opening={panel.actions.opening}
+  native={panel.native}
+  demo={panel.demo}
+  onNotice={(text, tone) => panel.showNotice(text, tone)}
+  onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
+/>
 {#if setup}<EmptyState icon="repo" iconSize={25} {...setup} />
-{:else}<RepositoryList
-    {groups}
-    onopen={(workflow) => modals.openDispatch(undefined, workflow)}
-    onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
-    favorite={panel.favorites.find}
-    gate={panel.starts.gate}
-    uncertainRefs={panel.starts.uncertainRefs}
-    expanded={panel.expandedRepos}
-    onToggle={panel.toggleRepo}
-    onOpen={(repoId) => void panel.actions.openRepository(repoId)}
-    opening={panel.actions.opening}
-    native={panel.native}
-    demo={panel.demo}
-    onNotice={(text, tone) => panel.showNotice(text, tone)}
-    onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
-  />{#if !groups.length}{#if searching}<EmptyState
-        icon="search"
-        iconSize={25}
-        title={m().repos.page.noMatches}
-        text={m().common.tryOtherSearch}
-        action={{
-          label: m().common.clearSearch,
-          icon: 'close',
-          run: onClearQuery,
-        }}
-      />{:else}<p class="section-empty">{m().repos.page.none}</p>{/if}{/if}{/if}
+{:else if !groups.length && searching}<EmptyState
+    icon="search"
+    iconSize={25}
+    title={m().repos.page.noMatches}
+    text={m().common.tryOtherSearch}
+    action={{
+      label: m().common.clearSearch,
+      icon: 'close',
+      run: onClearQuery,
+    }}
+  />{:else if !groups.length}<p class="section-empty">
+    {m().repos.page.none}
+  </p>{/if}
 {#if !setup && truncated}<p
     class="list-note"
     title={m().repos.page.truncatedHint}
