@@ -1,0 +1,52 @@
+// How long a workflow usually runs, from the runs the panel already holds.
+import { byStart, runTime } from './runs';
+import type { Run } from './types';
+
+/** Fewer runs say nothing about a usual time; older ones say less and less. */
+const MIN_RUNS = 3;
+const MAX_RUNS = 10;
+
+/** The usual run time (ms) of a run's workflow; null while unknown. */
+export type UsualDuration = (
+  run: Pick<Run, 'repoId' | 'workflowId'>,
+) => number | null;
+
+const scope = (run: Pick<Run, 'repoId' | 'workflowId'>) =>
+  `${run.repoId}:${run.workflowId}`;
+
+function median(times: number[]) {
+  const sorted = [...times].sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+  return sorted.length % 2
+    ? sorted[middle]!
+    : (sorted[middle - 1]! + sorted[middle]!) / 2;
+}
+
+/**
+ * The usual duration of every workflow in one snapshot: the median run time
+ * of its newest successful runs on any branch. Worked out once here, so the
+ * rows only look it up.
+ */
+export function usualDurations(runs: readonly Run[]): UsualDuration {
+  const times = new Map<string, number[]>();
+  // An unreadable time makes the run time NaN, which is not positive either.
+  const finished = runs
+    .filter(
+      (run) =>
+        run.status === 'completed' &&
+        run.conclusion === 'success' &&
+        runTime(run) > 0,
+    )
+    .sort(byStart);
+  for (const run of finished) {
+    const known = times.get(scope(run)) ?? [];
+    if (known.length < MAX_RUNS)
+      times.set(scope(run), [...known, runTime(run)]);
+  }
+  const usual = new Map(
+    [...times]
+      .filter(([, known]) => known.length >= MIN_RUNS)
+      .map(([key, known]) => [key, median(known)]),
+  );
+  return (run) => usual.get(scope(run)) ?? null;
+}

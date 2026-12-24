@@ -237,7 +237,12 @@
   gap: 4px;
   font-weight: 600;
 }
-.action-copy .action-running::before {
+/* The dot alone tells how the last run ended, before its time. */
+.action-copy .action-result {
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.action-copy .tone-dot::before {
   width: 6px;
   height: 6px;
 }

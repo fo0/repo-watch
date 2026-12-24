@@ -3,15 +3,17 @@
   import Icon from './Icon.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
   import { minuteClock } from './clock';
-  import { runDuration } from './format';
+  import { runDuration, runElapsed, wholeMinutes } from './format';
   import { m } from './i18n/index.svelte';
   import { runLabel, runTone, shortRepo, statusLabel, TONE_ICON } from './runs';
   import type { Run } from './types';
+  import type { UsualDuration } from './usualDuration';
 
   let {
     runs,
     demo,
     repoName,
+    usual = () => null,
     canCancel = () => false,
     isCancelling = () => false,
     onCancel,
@@ -22,6 +24,8 @@
     demo: boolean;
     /** Full repository name, e.g. `owner/name`. */
     repoName: (repoId: string) => string;
+    /** How long the run's workflow usually takes. */
+    usual?: UsualDuration;
     /** The run is open and its repository grants write access. */
     canCancel?: (run: Run) => boolean;
     /** A cancel request for the run is pending or accepted. */
@@ -49,12 +53,14 @@
     {@const tone = runTone(run)}
     {@const stopping = isCancelling(run)}
     {@const text = m().runs.cancel}
+    <!-- A queued or waiting run has not started: nothing to compare yet. -->
+    {@const usually = run.status === 'in_progress' ? usual(run) : null}
     <li class="live-row" data-run={`${run.repoId}:${run.id}`}>
       <!-- The key finds the rebuilt row when focus comes back from the Verlauf. -->
       <button
         class="live-run"
         data-focus-key={`run:${run.repoId}:${run.id}`}
-        aria-label={`${runLabel(run, repo)} · ${stopping ? text.pending : statusLabel(run)} · ${elapsed}`}
+        aria-label={`${runLabel(run, repo)} · ${stopping ? text.pending : statusLabel(run)} · ${elapsed}${usually ? ` · ${m().runs.usual.spoken(wholeMinutes(usually))}` : ''}`}
         title={m().common.showInHistory}
         onclick={() => onShow(run.id)}
       >
@@ -77,7 +83,14 @@
         <span class="branch-chip">
           <Icon name="branch" size={11} /><span>{run.branch}</span>
         </span>
-        <span class="live-elapsed">{elapsed}</span>
+        <span
+          class="live-elapsed"
+          title={usually
+            ? m().runs.usual.title(wholeMinutes(usually))
+            : undefined}
+        >
+          {elapsed}
+        </span>
       </button>
       {#if canCancel(run)}<button
           class="live-cancel"
@@ -108,6 +121,12 @@
               class="live-stop"
             />{/if}
         </button>{/if}
+      <!-- Elapsed against usual time, full once that is over. -->
+      {#if usually}<span
+          class="live-progress"
+          aria-hidden="true"
+          style:width={`${Math.min(1, Math.max(0, runElapsed(run, $minuteClock, !demo) / usually)) * 100}%`}
+        ></span>{/if}
     </li>
   {/each}
 </ul>

@@ -71,6 +71,13 @@
     box-shadow: none;
   }
 
+  /* So is the line of a running row's usual time (the row outranks the later
+     fill in 18-overview.css). */
+  .live-row .live-progress {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
   /* Menu items mark hover and focus with a fill; draw an outline instead. */
   .menu-item:hover,
   .menu-item:focus {

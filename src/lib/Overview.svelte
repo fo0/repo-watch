@@ -23,6 +23,7 @@
   import type { Panel } from './panel.svelte';
   import { lastRun, type repositoryActivity } from './repoActivity';
   import type { Pin, Run } from './types';
+  import type { UsualDuration } from './usualDuration';
   import type { PanelView } from './view.svelte';
 
   let {
@@ -34,6 +35,7 @@
     groups,
     repoName,
     accountName,
+    usual,
     searching,
     setup,
     onClearQuery,
@@ -49,6 +51,8 @@
     groups: ReturnType<typeof repositoryActivity>;
     repoName: (repoId: string) => string;
     accountName: (accountId: string) => string;
+    /** How long a run's workflow usually takes. */
+    usual: UsualDuration;
     /** A non-blank search query is active; it lifts the caps. */
     searching: boolean;
     /** The missing account step, shown instead of the sections. */
@@ -139,6 +143,7 @@
           runs={shownLive}
           demo={panel.demo}
           {repoName}
+          {usual}
           canCancel={panel.canCancel}
           isCancelling={panel.actions.isCancelling}
           onCancel={(run) => void panel.actions.cancelRun(run)}

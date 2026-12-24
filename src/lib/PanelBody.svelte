@@ -14,6 +14,7 @@
   import { repositoryActivity } from './repoActivity';
   import { historyRuns, visibleRuns } from './runs';
   import { matchesTerms, searchTerms } from './search';
+  import { usualDurations } from './usualDuration';
   import { pageTitle, type PanelView } from './view.svelte';
 
   let {
@@ -55,6 +56,7 @@
   const runs = $derived(
     data ? historyRuns(data, accountId, query, view.filter) : [],
   );
+  const usual = $derived(usualDurations(data?.runs ?? []));
   /** Runs a filter chip would list, under the same cap and search. */
   const count = (filter: 'active' | 'failed') =>
     data ? historyRuns(data, accountId, query, filter).length : 0;
@@ -150,6 +152,7 @@
       {groups}
       {repoName}
       {accountName}
+      {usual}
       {searching}
       {setup}
       {onClearQuery}
@@ -169,6 +172,7 @@
           {searching}
           {repoName}
           {repoAccountName}
+          {usual}
           canCancel={panel.canCancel}
           isCancelling={panel.actions.isCancelling}
           onCancel={(run) => void panel.actions.cancelRun(run)}

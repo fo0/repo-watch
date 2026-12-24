@@ -15,14 +15,17 @@ describe('lastRun', () => {
     expect(lastRun(data, 'demo-personal-kit')).toEqual({
       at: '2026-10-31T09:44:00Z',
       active: true,
+      run: data.runs[1],
     });
     expect(lastRun(data, 'demo-personal-kit', 101)).toEqual({
       at: '2026-10-31T09:42:00Z',
       active: true,
+      run: data.runs[0],
     });
     expect(lastRun(data, 'demo-personal-site', 301)).toEqual({
       at: '2026-10-31T09:35:00Z',
       active: false,
+      run: data.runs[3],
     });
     // A workflow of another repository with the same id never counts.
     expect(lastRun(data, 'demo-team-tools', 101)).toBeNull();
@@ -65,13 +68,44 @@ describe('lastRun', () => {
     expect(lastRun(data, 'demo-personal-kit')).toEqual({
       at: '2026-10-31T09:44:00Z',
       active: false,
+      run: data.runs[1],
     });
+  });
+
+  it('names the newest run itself only while the snapshot holds it', () => {
+    const data = snapshot();
+    const site = data.workflows.find((workflow) => workflow.id === 301)!;
+    // The lookup saw the same run, or an older one: the held run speaks.
+    for (const at of ['2026-10-31T09:35:00Z', '2026-10-30T08:00:00Z']) {
+      site.lastRunAt = at;
+      expect(lastRun(data, 'demo-personal-site', 301)?.run?.id).toBe(8404);
+    }
+    // It knows a newer one: how that ended is unknown.
+    site.lastRunAt = '2026-10-31T11:00:00Z';
+    expect(lastRun(data, 'demo-personal-site', 301)).toStrictEqual({
+      at: '2026-10-31T11:00:00Z',
+      active: false,
+    });
+  });
+
+  it('takes the higher number of two runs that started together', () => {
+    const [run] = snapshot().runs;
+    const runs = [
+      { ...run!, id: 2 },
+      { ...run!, id: 3 },
+      { ...run!, id: 1 },
+    ];
+    expect(lastRun({ runs, workflows: [] }, run!.repoId)?.run?.id).toBe(3);
   });
 
   it('rides along with each loaded repository row', () => {
     const groups = repositoryActivity(snapshot(), '', '');
     const kit = groups.find(({ repo }) => repo.id === 'demo-personal-kit')!;
-    expect(kit.last).toEqual({ at: '2026-10-31T09:44:00Z', active: true });
+    expect(kit.last).toMatchObject({
+      at: '2026-10-31T09:44:00Z',
+      active: true,
+      run: { id: 8402 },
+    });
     expect(kit.runs.map((run) => run.id)).toEqual([8401, 8402, 8405]);
     const api = groups.find(({ repo }) => repo.id === 'demo-work-api')!;
     expect(api.last).toBeNull();

@@ -117,6 +117,8 @@ export interface LastRun {
   at: string;
   /** A run of this scope is open right now. */
   active: boolean;
+  /** That run itself; absent when only `Workflow.lastRunAt` knows of it. */
+  run?: Run;
 }
 
 /**
@@ -135,17 +137,22 @@ export function lastRun(
     (workflowId === undefined || itemWorkflow === workflowId);
   let at: string | null = null;
   let newest = -Infinity;
+  let latest: Run | undefined;
   let active = false;
-  const consider = (value: string | null | undefined) => {
+  const consider = (value: string | null | undefined, run?: Run) => {
     const time = Date.parse(value ?? '');
-    if (time > newest) [newest, at] = [time, value!];
+    // Of two runs that started together the higher number is the last one,
+    // as in the run strip.
+    const later = time === newest && run && latest && run.id > latest.id;
+    if (time > newest || later) [newest, at, latest] = [time, value!, run];
   };
   for (const run of snapshot.runs)
     if (inScope(run.repoId, run.workflowId)) {
-      consider(runStart(run));
+      consider(runStart(run), run);
       active ||= isActive(run);
     }
   for (const workflow of snapshot.workflows)
     if (inScope(workflow.repoId, workflow.id)) consider(workflow.lastRunAt);
-  return at === null ? null : { at, active };
+  if (at === null) return null;
+  return latest ? { at, active, run: latest } : { at, active };
 }

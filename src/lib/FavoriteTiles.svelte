@@ -64,8 +64,8 @@
          that locks them keeps focus. -->
     <li class="pin-row" class:uncertain data-pin-id={pin.id}>
       <!-- The time of the last run drops out whole before the repository
-           shortens; „läuft“ stays. Both are in the tooltip, which is also
-           the description. -->
+           shortens; its result dot and „läuft“ stay. All are in the tooltip,
+           which is also the description. -->
       <button
         class="pin-open"
         onclick={() => can.canOpen && onConfigure(pin)}
@@ -77,10 +77,10 @@
         <strong class="pin-repo">{short}</strong><span class="pin-rest">
           <span class="pin-label">
             {pin.label}
-          </span>{#if moment && !last?.active}<time
-              class="pin-last"
-              datetime={moment.datetime}
-            >
+          </span>{#if moment && !last?.active}{#if moment.tone}<span
+                class="tone-dot"
+                data-tone={moment.tone}
+              ></span>{/if}<time class="pin-last" datetime={moment.datetime}>
               {moment.relative}
             </time>{/if}
         </span>{#if last?.active}<span class="pin-running" data-tone="run">

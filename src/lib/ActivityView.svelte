@@ -21,6 +21,7 @@
   import { HISTORY_LIMIT, isActive } from './runs';
   import type { NoticeTone } from './StatusBanners.svelte';
   import type { Run } from './types';
+  import type { UsualDuration } from './usualDuration';
 
   let {
     runs,
@@ -34,6 +35,7 @@
     searching,
     repoName,
     repoAccountName,
+    usual,
     canCancel = () => false,
     isCancelling = () => false,
     onCancel = () => {},
@@ -55,6 +57,8 @@
     searching: boolean;
     repoName: (repoId: string) => string;
     repoAccountName: (repoId: string) => string;
+    /** How long a run's workflow usually takes. */
+    usual: UsualDuration;
     /** The run is open and its repository grants write access. */
     canCancel?: (run: Run) => boolean;
     isCancelling?: (run: Run) => boolean;
@@ -169,6 +173,7 @@
         {demo}
         {native}
         now={$minuteClock}
+        usual={usual(run)}
         canCancel={canCancel(run)}
         cancelling={isCancelling(run)}
         onCancel={() => onCancel(run)}

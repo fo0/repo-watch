@@ -18,7 +18,7 @@ export const HISTORY_LIMIT = 50;
 export const runStart = (run: Pick<Run, 'createdAt' | 'startedAt'>) =>
   run.startedAt ?? run.createdAt;
 /** Orders runs by `runStart`, newest first. */
-const byStart = (a: Run, b: Run) =>
+export const byStart = (a: Run, b: Run) =>
   Date.parse(runStart(b)) - Date.parse(runStart(a));
 
 /** Keep every open run visible, with a bounded chronological completed history. */
@@ -215,11 +215,12 @@ export function openRunFor(
   return newest;
 }
 
+/** Run time (ms) of the latest attempt, up to the last update. */
+export const runTime = (run: Run) =>
+  Date.parse(run.updatedAt) - Date.parse(runStart(run));
+
 /** Run time as `m:ss min` (the same in every language), e.g. `0:42 min`. */
 export function duration(run: Run): string {
-  const seconds = Math.max(
-    0,
-    Math.round((Date.parse(run.updatedAt) - Date.parse(runStart(run))) / 1000),
-  );
+  const seconds = Math.max(0, Math.round(runTime(run) / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')} min`;
 }

@@ -192,6 +192,7 @@
               {m().repos.list.noWorkflows}
             </span>{:else if group.loaded && !nothingYet}<RunStrip
               cells={group.recent}
+              {demo}
             />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
         </button>
@@ -257,7 +258,10 @@
                           data-tone="run"
                         >
                           {m().repos.list.running}
-                        </span>{:else}<time datetime={moment.datetime}>
+                        </span>{:else}{#if moment.tone}<span
+                            class="tone-dot action-result"
+                            data-tone={moment.tone}
+                          ></span>{/if}<time datetime={moment.datetime}>
                           {moment.relative}
                         </time>{/if}{/if}
                   </small>

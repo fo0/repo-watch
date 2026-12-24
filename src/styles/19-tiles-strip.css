@@ -210,9 +210,9 @@
 .pin-heart svg {
   fill: currentColor;
 }
-/* The name and, while there is room, when the workflow last ran, right
-   aligned: the time drops out whole onto a clipped second line before the
-   name shortens to nothing. */
+/* The name, a dot for how the last run ended and, while there is room, when
+   it ran, right aligned: the time drops out whole onto a clipped second line
+   before the name shortens to nothing; the dot stays. */
 .pin-rest {
   display: flex;
   flex: 1 1 0;
@@ -266,6 +266,9 @@
   .pin-open {
     gap: 4px;
   }
+  .pin-rest {
+    column-gap: 4px;
+  }
   .pin-running-word {
     display: none;
   }
@@ -286,6 +289,7 @@
   flex-shrink: 0;
 }
 .strip-cell {
+  position: relative;
   width: 8px;
   height: 14px;
   border-radius: 2px;
@@ -293,6 +297,12 @@
 }
 .strip-cell:not([data-tone='none']) {
   background: currentColor;
+}
+/* The gaps belong to the cells, so the pointer always finds a tooltip. */
+.strip-cell::before {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
 }
 .strip-cell[data-tone='run'] {
   animation: strip-pulse 1.4s ease-in-out infinite;

@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
   import RunLink, { copyLink } from './RunLink.svelte';
   import { ArmedConfirm } from './armedConfirm.svelte';
-  import { dayTime, runDuration, runMoment } from './format';
+  import { dayTime, runDuration, runMoment, wholeMinutes } from './format';
   import { m } from './i18n/index.svelte';
   import {
     isActive,
@@ -26,6 +26,7 @@
     demo,
     native,
     now,
+    usual = null,
     canCancel = false,
     cancelling = false,
     onCancel,
@@ -42,6 +43,8 @@
     native: boolean;
     /** Shared minute clock (ms) for relative times and running durations. */
     now: number;
+    /** How long the workflow usually takes (ms); null while unknown. */
+    usual?: number | null;
     /** Open, with write access: the details offer „Run abbrechen“. */
     canCancel?: boolean;
     /** A cancel request is pending or accepted; the run is still open. */
@@ -134,6 +137,11 @@
           {dayTime(run.updatedAt, now)}{demo ? m().common.demoTime : ''}
         </strong>
       </div>
+      {#if open && usual}<div class="run-fact">
+          <span>{m().runs.usual.fact}</span><strong>
+            {wholeMinutes(usual)}
+          </strong>
+        </div>{/if}
       <!-- The actions of a run appear with its details, never on the row. -->
       <div class="run-links">
         {#if runUrl}<RunLink

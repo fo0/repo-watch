@@ -42,6 +42,11 @@ export const runs: typeof German = {
     noneForFilter: 'No runs for this filter.',
     showAll: 'Show all',
   },
+  usual: {
+    title: (time: string) => `Usually ${time}`,
+    spoken: (time: string) => `usually ${time}`,
+    fact: 'Usual duration',
+  },
   cancel: {
     run: 'Cancel run',
     pending: 'Cancelling',

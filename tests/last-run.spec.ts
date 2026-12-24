@@ -116,10 +116,10 @@ test.describe('demo', () => {
     // The tooltip has the exact time; it is the row's description too.
     await expect(preview).toHaveAttribute(
       'title',
-      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit',
+      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit · Fehlgeschlagen',
     );
     await expect(preview).toHaveAccessibleDescription(
-      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit',
+      'Preview site · Nur Lesen · Letzter Run: 31.10.2026, 09:35 · Demo-Zeit · Fehlgeschlagen',
     );
 
     const kit = card(page, 'demo-dev/launch-kit-demo');
@@ -229,7 +229,7 @@ test('native: last runs come from the history or the core’s lookup', async ({
       exact: true,
     }),
   ).toHaveAccessibleDescription(
-    'demo-dev/launch-kit-demo · Windows build · main · demo-dev · Personal · demo · Letzter Run: 29.10.2026, 08:00',
+    'demo-dev/launch-kit-demo · Windows build · main · demo-dev · Personal · demo · Letzter Run: 29.10.2026, 08:00 · Erfolgreich',
   );
 
   // No run in the history: the lookup speaks, without „Noch keine Runs“.

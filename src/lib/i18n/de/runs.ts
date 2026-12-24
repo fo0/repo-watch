@@ -46,6 +46,12 @@ export const runs = {
     noneForFilter: 'Für diesen Filter gibt es keine Runs.',
     showAll: 'Alle anzeigen',
   },
+  /** How long a workflow usually runs: tooltip, end of a row's name, fact. */
+  usual: {
+    title: (time: string) => `Meist ${time}`,
+    spoken: (time: string) => `meist ${time}`,
+    fact: 'Übliche Dauer',
+  },
   cancel: {
     run: 'Run abbrechen',
     pending: 'Wird abgebrochen',

@@ -255,6 +255,28 @@ describe('relative run times', () => {
       summary: 'Läuft gerade · Letzter Run: 17.06.2026, 11:57',
     });
   });
+  it.each([
+    ['completed', 'success', 'ok', ' · Erfolgreich'],
+    ['completed', 'failure', 'fail', ' · Fehlgeschlagen'],
+    ['completed', 'cancelled', 'cancel', ' · Abgebrochen'],
+    // GitHub reported no result the panel knows, or the run never finished.
+    ['completed', null, undefined, ''],
+    ['stuck', null, undefined, ''],
+    ['queued', null, undefined, ''],
+  ] satisfies [Run['status'], Run['conclusion'], string | undefined, string][])(
+    'names how the last run ended: %s, %s',
+    (status, conclusion, tone, ending) => {
+      const last = {
+        at: at(14, 9, 30),
+        active: false,
+        run: run({ status, conclusion }),
+      };
+      const moment = lastRunMoment(last, Date.now());
+      expect(moment.tone).toBe(tone);
+      expect(moment.title).toBe('Letzter Run: 14.06.2026, 09:30');
+      expect(moment.summary).toBe(`${moment.title}${ending}`);
+    },
+  );
   it('counts open runs in whole minutes and lets only live ones run on', () => {
     const open = run({});
     expect(runDuration(open, Date.now(), true)).toBe('3 min');
