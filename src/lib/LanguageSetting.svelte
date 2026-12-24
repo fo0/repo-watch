@@ -34,7 +34,7 @@
   }
 </script>
 
-<section class="theme-setting" aria-labelledby="language-heading">
+<section class="setting" aria-labelledby="language-heading">
   <h3 id="language-heading">{m().settings.language.heading}</h3>
   <div
     class="theme-options"

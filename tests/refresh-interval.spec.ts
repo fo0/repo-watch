@@ -29,6 +29,8 @@ test('the refresh interval stages on the slider or as an own value and applies o
   await expect(custom(page)).toHaveValue('60');
   // The unit „s“ is hidden from assistive tech; the name carries it.
   await expect(custom(page)).toHaveAccessibleName('Eigener Wert in Sekunden');
+  // Its words are a tooltip, not visible text.
+  await expect(dialog(page).getByTitle('Eigener Wert')).toHaveText('s');
   await expect(save(page)).toBeDisabled();
   // One stop up is staged, then dropped by „Abbrechen“.
   await slider(page).focus();

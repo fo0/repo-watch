@@ -6,15 +6,12 @@
 
   let {
     title,
-    eyebrow,
     wide = false,
     returnFocus,
     onClose,
     children,
   }: {
     title: string;
-    /** Small caps line above the title. */
-    eyebrow: string;
     /** Settings layout: a wider dialog with a tab strip. */
     wide?: boolean;
     /** Opener that gets focus back when the dialog closes. */
@@ -42,10 +39,7 @@
     use:trapFocus={{ returnFocus }}
   >
     <div class="modal-heading">
-      <div>
-        <span class="eyebrow">{eyebrow}</span>
-        <h2 id="modal-title">{title}</h2>
-      </div>
+      <h2 id="modal-title">{title}</h2>
       <button
         class="icon-button"
         aria-label={m().shell.closeDialog}

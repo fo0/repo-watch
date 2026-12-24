@@ -39,21 +39,29 @@
 <svelte:window onfocus={() => void autostart.read()} />
 
 <section
-  class="startup-panel"
+  class="setting startup-panel"
   aria-labelledby="startup-heading"
   aria-busy={autostart.busy}
 >
-  <h3 id="startup-heading">{m().settings.startup.heading}</h3>
-  {#if !native}
-    <p class="field-help">{m().settings.startup.demo}</p>
-  {:else if status === 'unsupported'}
-    <p class="field-help">{note}</p>
+  {#if !native || status === 'unsupported'}
+    <h3 id="startup-heading">{m().settings.startup.heading}</h3>
+    <p class="setting-note">{native ? note : m().settings.startup.demo}</p>
   {:else}
-    <label class="startup-option">
+    <h3 id="startup-heading" class="sr-only">
+      {m().settings.startup.heading}
+    </h3>
+    <!-- The input repeats the label's tooltip: only its own title becomes the
+         switch's accessible description. A status note takes its place. -->
+    <label
+      class="switch-row setting-wide"
+      title={m().settings.startup.withWindowsHint}
+    >
+      <span>{m().settings.startup.withWindows}</span>
       <!-- A running read turns the switch off via aria-disabled, like the
            repair buttons below: it keeps focus when the panel comes back. -->
       <input
         type="checkbox"
+        title={m().settings.startup.withWindowsHint}
         bind:this={checkbox}
         checked={autostart.checked}
         disabled={!autostart.editable}
@@ -64,17 +72,17 @@
           autostart.stage(event.currentTarget.checked);
           event.currentTarget.checked = autostart.checked;
         }}
-      />
-      <span>
-        <strong>{m().settings.startup.withWindows}</strong>
-        <span>{m().settings.startup.withWindowsHint}</span>
-      </span>
+      /><span class="switch" aria-hidden="true"></span>
     </label>
-    {#if note}<p id="startup-status" class="startup-status" role="status">
+    {#if note}<p
+        id="startup-status"
+        class="startup-status setting-wide"
+        role="status"
+      >
         {note}
       </p>{/if}
     {#if autostart.loaded && !autostart.editable}
-      <div class="startup-actions" bind:this={actions}>
+      <div class="startup-actions setting-wide" bind:this={actions}>
         <!-- The repair buttons are off via aria-disabled while Windows is
              read, so the button pressed last keeps focus — also when the
              return from the Windows settings re-reads on window focus. -->
@@ -103,7 +111,7 @@
         {/if}
       </div>
     {/if}
-    {#if autostart.error}<div class="alert danger" role="alert">
+    {#if autostart.error}<div class="alert danger setting-wide" role="alert">
         <Icon name="warning" size={16} /><span>{autostart.error}</span>
       </div>{/if}
   {/if}

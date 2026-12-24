@@ -31,17 +31,15 @@
     background: var(--backdrop);
   }
   .modal {
+    --gutter: 16px;
     max-height: calc(100dvh - 20px);
     border-radius: 11px;
   }
-  .modal-heading {
-    padding: 17px 16px 14px;
-  }
   .modal-body {
-    padding: 16px;
+    padding-block: 16px;
   }
   .modal-actions {
-    padding: 12px 16px;
+    padding-block: 12px;
   }
   .content {
     padding-top: 14px;

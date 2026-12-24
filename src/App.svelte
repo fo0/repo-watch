@@ -241,7 +241,6 @@
 {:else if modals.kind === 'connect'}
   <Modal
     title={m().shell.connect.title}
-    eyebrow={`REPOWATCH · ${demo ? 'DEMO' : 'GITHUB'}`}
     returnFocus={modals.returnFocus}
     onClose={modals.close}
   >

@@ -35,6 +35,7 @@ export const settings = {
     error: 'Aktualisierung muss zwischen 15 s und 60 min liegen.',
     recommendedHint: 'Empfohlen: 1 min · laufende Runs alle 15 s',
     recommended: 'Empfohlen',
+    /** Tooltip of the own value. */
     custom: 'Eigener Wert',
     /** Accessible name of the own value: the visible „s“ is hidden. */
     customLabel: 'Eigener Wert in Sekunden',
@@ -66,8 +67,9 @@ export const settings = {
   },
   startup: {
     heading: 'Autostart',
-    demo: 'Die Browser-Demo ändert keine Windows-Einstellungen.',
+    demo: 'In der Demo nicht verfügbar',
     withWindows: 'Mit Windows starten',
+    /** Tooltip of the switch. */
     withWindowsHint: 'Startet nach der Anmeldung im Tray.',
     checkStatus: 'Status prüfen',
     openWindows: 'Windows-Autostart öffnen',

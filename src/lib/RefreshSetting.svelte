@@ -31,7 +31,7 @@
   onMount(() => void choice.read());
 </script>
 
-<section class="refresh-setting" aria-labelledby="refresh-heading">
+<section class="setting refresh-setting" aria-labelledby="refresh-heading">
   <div class="refresh-head">
     <h3 id="refresh-heading">{m().settings.refresh.heading}</h3>
     <output for="refresh-slider refresh-custom">{label}</output>
@@ -60,8 +60,9 @@
       aria-hidden="true"
     ></span>
   </div>
-  <label class="refresh-custom">
-    <span>{m().settings.refresh.custom}</span>
+  <!-- The tooltip sits on the wrapper: on the input it would repeat the
+       accessible name as a description. -->
+  <div class="refresh-custom" title={m().settings.refresh.custom}>
     <input
       id="refresh-custom"
       type="number"
@@ -82,9 +83,13 @@
       }}
     />
     <span aria-hidden="true">s</span>
-  </label>
+  </div>
   <!-- Announced as it appears: focus stays in the field being typed in. -->
-  {#if !valid}<p id="refresh-error" class="refresh-error" role="alert">
+  {#if !valid}<p
+      id="refresh-error"
+      class="refresh-error setting-wide"
+      role="alert"
+    >
       {refreshError()}
     </p>{/if}
 </section>

@@ -89,7 +89,7 @@
   margin-left: 7px;
 }
 .dialog-alert {
-  margin: 0 20px 14px;
+  margin: 0 var(--gutter) 14px;
   padding: 9px;
   border-radius: 6px;
   font-size: var(--font-size-meta);
@@ -116,15 +116,20 @@
   margin-top: 16px;
   padding-top: 16px;
 }
-.boolean-field {
+/* A label with a switch: its checkbox lies invisibly over the drawn `.switch`. */
+.boolean-field,
+.switch-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 12px;
   position: relative;
+  cursor: pointer;
+}
+.boolean-field {
   /* The row is taller than its text; the text keeps the distance of a field. */
   margin: -6px 0 8px;
   padding: 6px 0;
-  cursor: pointer;
 }
 .boolean-field strong {
   flex: 1;
@@ -134,14 +139,14 @@
   font-weight: 500;
   color: var(--text);
 }
-.boolean-field input {
+input:has(+ .switch) {
   position: absolute;
   right: 0;
   width: 30px;
   height: 18px;
   margin: 0;
   opacity: 0;
-  cursor: pointer;
+  cursor: inherit;
   z-index: 1;
 }
 .switch {
@@ -151,6 +156,7 @@
   background: var(--hover);
   border: 1px solid var(--text-3);
   position: relative;
+  flex-shrink: 0;
 }
 .switch:after {
   content: '';
@@ -163,15 +169,22 @@
   border-radius: 50%;
   transition: all 0.15s;
 }
-.boolean-field input:checked + .switch {
+/* Unread (indeterminate): neither on nor off, whatever `checked` says. */
+input:checked:where(:not(:indeterminate)) + .switch {
   background: var(--accent);
   border-color: var(--accent);
 }
-.boolean-field input:checked + .switch:after {
+input:checked:where(:not(:indeterminate)) + .switch:after {
   background: var(--on-accent);
   left: 15px;
 }
-.boolean-field input:focus-visible + .switch {
+input:indeterminate + .switch:after {
+  left: 8.5px;
+}
+input:is(:disabled, [aria-disabled='true']) + .switch {
+  opacity: 0.42;
+}
+input:focus-visible + .switch {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }

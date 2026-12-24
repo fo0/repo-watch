@@ -16,14 +16,23 @@
   .switch:after {
     background: CanvasText;
   }
-  .boolean-field input:checked + .switch {
+  input:checked:where(:not(:indeterminate)) + .switch {
     background: Highlight;
     border-color: Highlight;
   }
-  .boolean-field input:checked + .switch:after {
+  input:checked:where(:not(:indeterminate)) + .switch:after {
     background: HighlightText;
   }
-  .boolean-field input:focus-visible + .switch {
+  /* Off entirely: grey; the knob's place still tells on, off and unread. */
+  input:is(:disabled, [aria-disabled='true']) + .switch {
+    opacity: 1;
+    background: Canvas;
+    border-color: GrayText;
+  }
+  input:is(:disabled, [aria-disabled='true']) + .switch:after {
+    background: GrayText;
+  }
+  input:focus-visible + .switch {
     outline-color: Highlight;
   }
 
@@ -33,8 +42,9 @@
     opacity: 1;
   }
 
-  /* Selected settings tab and active filter. */
+  /* Selected settings tab, chosen segment and active filter. */
   .settings-tabs button[aria-selected='true'],
+  .theme-option:has(input:checked),
   .filters > button.chosen {
     forced-color-adjust: none;
     background: Highlight;
@@ -49,9 +59,9 @@
   .info-button[aria-expanded='true'] {
     outline: 1px solid ButtonText;
   }
-  /* The chosen „Darstellung“ keeps its frame; the radio itself is native. */
-  .theme-option:has(input:checked) {
-    border-color: Highlight;
+  /* Its radio is invisible, so the segment itself turns grey. */
+  .theme-option:has(input:disabled) {
+    color: GrayText;
   }
 
   /* The live dot of „Läuft gerade“ is a background fill. */
@@ -95,6 +105,10 @@
   .save-pin .secondary-button[aria-disabled='true'],
   .owner-row .secondary-button[aria-disabled='true'],
   .pin-row .pin-heart[aria-disabled='true'] {
+    color: GrayText;
+  }
+  .primary-button[aria-disabled='true'] {
+    border-color: GrayText;
     color: GrayText;
   }
   .pin-row .pin-open:focus-visible::after {

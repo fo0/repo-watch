@@ -101,7 +101,8 @@
   </div>
   <!-- The input repeats the label's tooltip: only its own title becomes the
        switch's accessible description. -->
-  <label class="update-auto" title={m().updates.autoHint}>
+  <label class="switch-row" title={m().updates.autoHint}>
+    <span>{m().updates.auto}</span>
     <input
       type="checkbox"
       title={m().updates.autoHint}
@@ -112,8 +113,7 @@
         autoUpdate.stage(event.currentTarget.checked);
         event.currentTarget.checked = autoUpdate.value;
       }}
-    />
-    <span>{m().updates.auto}</span>
+    /><span class="switch" aria-hidden="true"></span>
   </label>
   {#if autoUpdate.error}<div class="alert danger" role="alert">
       <Icon name="warning" size={14} /><span>{autoUpdate.error}</span>

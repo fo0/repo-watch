@@ -119,7 +119,7 @@ test('favorite rows keep their heart filled and their start outlined in forced c
   );
 });
 
-test('the chosen „Darstellung“ keeps its frame in forced colors on a light OS', async ({
+test('the chosen „Darstellung“ and „Speichern“ without changes stay marked in forced colors on a light OS', async ({
   page,
 }) => {
   await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
@@ -133,11 +133,42 @@ test('the chosen „Darstellung“ keeps its frame in forced colors on a light O
     dialog.locator('.theme-option').filter({
       has: page.getByRole('radio', { name, exact: true }),
     });
+  const save = dialog.getByRole('button', { name: 'Speichern', exact: true });
+  const grey = await systemColor(page, 'GrayText');
+  await expect(save).toHaveCSS('color', grey);
   await choice('Dunkel').getByRole('radio').check();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   const highlight = await systemColor(page, 'Highlight');
   await expect(choice('Dunkel')).toHaveCSS('border-top-color', highlight);
   await expect(choice('Hell')).not.toHaveCSS('border-top-color', highlight);
+  // Its radio is invisible, so the segment is filled like the selected tab.
+  await expect(choice('Dunkel')).toHaveCSS('background-color', highlight);
+  await expect(choice('Dunkel')).toHaveCSS(
+    'color',
+    await systemColor(page, 'HighlightText'),
+  );
+  await expect(save).not.toHaveCSS('color', grey);
+});
+
+test('the switch of „Updates automatisch installieren“ tells on from off in forced colors', async ({
+  page,
+}) => {
+  await page.emulateMedia({ forcedColors: 'active' });
+  await page.goto('/');
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  await page.getByRole('tab', { name: 'Updates', exact: true }).click();
+  const drawn = page.locator('.update-panel .switch');
+  await expect(drawn).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Highlight'),
+  );
+  await page.getByRole('checkbox').uncheck();
+  await expect(drawn).toHaveCSS(
+    'background-color',
+    await systemColor(page, 'Canvas'),
+  );
 });
 
 test('the arrow of a select reads like its text in forced colors, on and off', async ({

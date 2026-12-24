@@ -30,6 +30,11 @@ const toggle = (page: Page) =>
   dialog(page).getByRole('checkbox', {
     name: 'Updates automatisch installieren',
   });
+/** The knob's place in the drawn switch: left off, right on, between unread. */
+const knob = (page: Page) =>
+  dialog(page)
+    .locator('.update-panel .switch')
+    .evaluate((node) => parseFloat(getComputedStyle(node, '::after').left));
 const installs = (page: Page) => readCalls(page, 'install_update');
 
 async function start(page: Page, state: Partial<AutoMock>) {
@@ -210,11 +215,22 @@ test('the switch shows and takes nothing before the stored setting is read', asy
   await openUpdates(page);
   await expect(toggle(page)).toBeDisabled();
   await expect(toggle(page)).toBeChecked({ indeterminate: true });
+  const drawn = dialog(page).locator('.update-panel .switch');
+  const neutral = await drawn.evaluate(
+    (node) => getComputedStyle(node).backgroundColor,
+  );
+  await expect(drawn).toHaveCSS('opacity', '0.42');
+  expect(await knob(page)).toBe(8.5);
   await toggle(page).click({ force: true });
   await expect(toggle(page)).toBeEnabled();
   await expect(toggle(page)).toBeChecked({ checked: false });
+  await expect(drawn).toHaveCSS('opacity', '1');
+  await expect(drawn).toHaveCSS('background-color', neutral);
+  await expect.poll(() => knob(page)).toBe(2);
   // The stored value is the baseline: switching it on is a change.
   await toggle(page).check();
+  await expect(drawn).not.toHaveCSS('background-color', neutral);
+  await expect.poll(() => knob(page)).toBe(15);
   await dialog(page)
     .getByRole('button', { name: 'Speichern', exact: true })
     .click();

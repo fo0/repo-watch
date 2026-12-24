@@ -12,11 +12,15 @@
   const rows = $derived(ownerRows(snapshot));
 </script>
 
-{#if rows.length}<section class="owner-setting" aria-labelledby="owner-heading">
+{#if rows.length}<section
+    class="setting owner-setting"
+    aria-labelledby="owner-heading"
+  >
     <h3 id="owner-heading">{m().settings.owners.heading}</h3>
     {#each rows as row (row.accountId)}
       <div
         class="owner-row"
+        class:setting-wide={rows.length > 1}
         role="group"
         aria-label={m().settings.owners.account(row.login)}
       >
