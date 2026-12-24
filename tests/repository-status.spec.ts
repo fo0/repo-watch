@@ -4,6 +4,7 @@ import {
   flow,
   open,
   openRepoRuns,
+  readTime,
   refresh,
   run,
   systemColor,
@@ -33,8 +34,8 @@ for (const text of [
     tooltip: 'Desktop build #9001 · Läuft seit 6 min',
     waiting: 'Checks · Wartet',
     queued: 'Checks · In Warteschlange',
-    several: ['2 aktiv', 'vor 2 Min.'],
-    done: ['Erfolgreich', 'vor 6 Min.'],
+    several: ['2 aktiv', 'vor 3 Min.'],
+    done: ['Erfolgreich', 'vor 7 Min.'],
   },
   {
     locale: 'en-US',
@@ -42,8 +43,8 @@ for (const text of [
     tooltip: 'Desktop build #9001 · Running for 6 min',
     waiting: 'Checks · Waiting',
     queued: 'Checks · Queued',
-    several: ['2 active', '2 min ago'],
-    done: ['Succeeded', '6 min ago'],
+    several: ['2 active', '3 min ago'],
+    done: ['Succeeded', '7 min ago'],
   },
 ] as const)
   test.describe(text.locale, () => {
@@ -75,9 +76,11 @@ for (const text of [
       );
       // Its start would only repeat how long it runs.
       await expect(time(page)).toHaveCount(0);
-      // It moves with the shared minute clock, which last ticked in minute two.
+      // It moves with the shared minute clock, whose last tick may be a minute old.
       await page.clock.runFor(120_000);
       expect(await seen()).toMatch(/^Desktop build · [78] min$/);
+      await readTime(page);
+      expect(await seen()).toBe('Desktop build · 8 min');
 
       for (const [state, tone, shown] of [
         ['waiting', 'wait', text.waiting],

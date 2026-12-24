@@ -56,6 +56,10 @@ export const usually = (workflow: Flow) =>
     run(workflow.id * 10 + index, workflow, start, 12, { branch: 'v1' }),
   );
 
+/** A panel that becomes visible reads the time at once, not with its next tick. */
+export const readTime = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
 type State = { runs: object[]; permission: string; hidden: object[] };
 
 export async function openRepoRuns(
@@ -123,10 +127,7 @@ export async function openRepoRuns(
   });
   await expect(card(page)).toHaveCount(1);
   await page.clock.pauseAt(NOW);
-  // A panel that becomes visible reads the time at once, not with its next tick.
-  await page.evaluate(() =>
-    document.dispatchEvent(new Event('visibilitychange')),
-  );
+  await readTime(page);
   // By key: the maximize button is named in the panel's language.
   if (where === 'repos') await page.keyboard.press('Control+1');
   await expect(page.locator('.tray')).toHaveAttribute('data-page', where);
