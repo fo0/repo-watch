@@ -129,3 +129,18 @@ test('the place in the overview is the top for another account or search', async
   await expect(page.locator('.repository-card')).toHaveCount(10);
   expect(await scrollTop(page)).toBe(0);
 });
+
+test('text for assistive technology scrolls with the list, not with the panel around it', async ({
+  page,
+}) => {
+  await open(page, {}, 560);
+  await card(page, 9).locator('.repository-toggle').click();
+  await scrollTo(page, 0);
+  const text = card(page, 9).getByText('Standardbranch');
+  expect((await text.boundingBox())!.y).toBeGreaterThan(560);
+  // As a screen reader brings it into view.
+  await text.evaluate((node) => node.scrollIntoView({ block: 'center' }));
+  expect((await text.boundingBox())!.y).toBeLessThan(560);
+  expect((await page.locator('.app-bar').boundingBox())!.y).toBe(0);
+  expect(await scrollTop(page)).toBeGreaterThan(0);
+});

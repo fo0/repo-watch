@@ -319,6 +319,9 @@
   min-height: 32px;
 }
 .content {
+  /* Holds the text for assistive technology (.sr-only) too: bringing it into
+     view would scroll the whole panel otherwise. */
+  position: relative;
   /* Beside the reserved scrollbar gutters (18-overview.css). */
   padding: 16px 8px calc(15px + var(--dock-room, 0px));
   overflow: auto;
