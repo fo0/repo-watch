@@ -6,42 +6,32 @@
   import UncertainStartHelp from './UncertainStartHelp.svelte';
   import { holdFocus, nearestRow, secondClick } from './focus';
   import { m } from './i18n/index.svelte';
+  import type { Modals } from './modals.svelte';
+  import type { Panel } from './panel.svelte';
   import type { LastRun } from './repoActivity';
   import { runKey, type RunAccess } from './runAccess';
-  import { favoriteNames, type StartGate } from './startReason';
+  import { favoriteNames } from './startReason';
   import type { Pin } from './types';
 
   let {
+    panel,
+    modals,
     pins,
-    isUncertain,
     repoName,
     accountName,
-    gate,
-    onConfigure,
-    onEdit,
-    onRemove,
-    onLaunch,
     lastRun,
     access,
     settled = () => true,
     help = false,
-    demo = true,
   }: {
+    /** Starts and favorites come from the panel. */
+    panel: Panel;
+    /** Opens the start dialog for a favorite. */
+    modals: Modals;
     pins: Pin[];
-    /** The pin's target has a start with unknown outcome; its start stays locked. */
-    isUncertain: (pin: Pin) => boolean;
     /** Full repository name, e.g. `owner/name`. */
     repoName: (repoId: string) => string;
     accountName: (accountId: string) => string;
-    /** What a favorite's controls may do right now (`Starts.gate`). */
-    gate: (pin: Pin) => StartGate;
-    /** Opens the start dialog with the favorite's stored values. */
-    onConfigure: (pin: Pin) => void;
-    /** Opens the start dialog with the favorite section open, to edit it. */
-    onEdit: (pin: Pin) => void;
-    onRemove: (pinId: string) => void;
-    /** Starts at once, or opens the dialog when input is missing. */
-    onLaunch: (pin: Pin) => void;
     /** What the favorite's own target does or last did (`favoriteRun`). */
     lastRun: (pin: Pin) => LastRun | null;
     access: RunAccess;
@@ -49,7 +39,6 @@
     settled?: (pin: Pin) => boolean;
     /** The uncertain marker opens its help (Favoriten page), not just a tooltip. */
     help?: boolean;
-    demo?: boolean;
   } = $props();
 
   // A refresh may turn a focused run state into plain text or take it away:
@@ -76,8 +65,8 @@
      starts at once, or stops the run it shows. -->
 <ul class="pin-rows">
   {#each pins as pin (pin.id)}
-    {@const uncertain = isUncertain(pin)}
-    {@const can = gate(pin)}
+    {@const uncertain = panel.starts.isQuarantined(pin)}
+    {@const can = panel.starts.favoriteGate(pin)}
     {@const repo = repoName(pin.repoId)}
     {@const short = repo.split('/').pop() ?? repo}
     {@const names = favoriteNames(short, pin.label)}
@@ -96,7 +85,7 @@
       <div class="run-line">
         <button
           class="pin-open"
-          onclick={() => can.canOpen && onConfigure(pin)}
+          onclick={() => can.canOpen && modals.openDispatch(pin)}
           aria-label={names.open}
           title={can.openReason ??
             `${repo} · ${pin.label} · ${pin.ref} · ${accountName(pin.accountId)}`}
@@ -111,7 +100,7 @@
             {repo}
             {access}
             focusKey={`pin-run:${pin.id}`}
-            {demo}
+            demo={panel.demo}
           />{/if}
       </div>
       <span class="branch-chip">
@@ -120,7 +109,7 @@
       {#if uncertain}{#if help}<UncertainStartHelp
             id={`uncertain-help-${pin.id}`}
             name={names.uncertain}
-            {demo}
+            demo={panel.demo}
           />{:else}<span
             class="pin-warning"
             title={m().dispatch.uncertain.title}
@@ -131,7 +120,7 @@
           </span>{/if}{/if}
       <button
         class="icon-button small pin-edit"
-        onclick={() => can.canOpen && onEdit(pin)}
+        onclick={() => can.canOpen && modals.editPin(pin)}
         aria-disabled={can.canOpen ? undefined : 'true'}
         aria-label={names.edit}
         title={can.openReason ?? m().favorites.tiles.edit}
@@ -145,7 +134,9 @@
         title={m().favorites.tiles.remove}
         aria-disabled={can.canRemove ? undefined : 'true'}
         onclick={(event) =>
-          can.canRemove && !secondClick(event) && onRemove(pin.id)}
+          can.canRemove &&
+          !secondClick(event) &&
+          panel.favorites.remove(pin.id)}
       >
         <Icon name="heart" size={14} />
       </button>
@@ -162,13 +153,13 @@
           name: names.start,
           title: can.reason ?? m().favorites.tiles.start,
           off: !can.canStart,
-          act: () => onLaunch(pin),
+          act: () => modals.launchPin(pin),
         }}
       />
       {#if last?.run}<RunProgress
           run={last.run}
           usual={access.usual(last.run)}
-          {demo}
+          demo={panel.demo}
         />{/if}
     </li>
   {/each}

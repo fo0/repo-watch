@@ -9,57 +9,31 @@
   import { holdFocus, nearestRow, usable } from './focus';
   import { dateTime, lastRunMoment, relativeTime, runDuration } from './format';
   import { m } from './i18n/index.svelte';
+  import type { Modals } from './modals.svelte';
   import { fullRepo } from './model';
+  import type { Panel } from './panel.svelte';
   import { workflowTarget } from './pins';
   import type { repositoryActivity } from './repoActivity';
   import type { RunAccess } from './runAccess';
   import { TONE_ICON } from './runs';
-  import type { StartGate } from './startReason';
-  import type { DispatchTarget, Pin, Repo, Workflow } from './types';
+  import type { Repo } from './types';
 
   let {
+    panel,
+    modals,
     groups,
-    onopen,
-    onfavorite,
-    favorite,
-    gate,
-    uncertainRefs,
     access,
-    expanded,
-    onToggle,
-    onOpen,
-    opening,
-    native,
-    demo,
-    onNotice,
-    onHide,
   }: {
+    /** Starts, favorites and expanded rows, which survive view switches. */
+    panel: Panel;
+    /** Opens the start dialog for a workflow. */
+    modals: Modals;
     groups: ReturnType<typeof repositoryActivity>;
-    onopen: (workflow: Workflow) => void;
-    onfavorite: (workflow: Workflow) => void;
-    favorite: (workflow: Workflow) => Pin | undefined;
-    /** What a target's controls may do right now (`Starts.gate`). */
-    gate: (target: DispatchTarget) => StartGate;
-    /** Refs with a locked start in a repository or one of its workflows. */
-    uncertainRefs: (scope: {
-      accountId: string;
-      repoId: string;
-      workflowId?: number;
-    }) => string[];
     access: RunAccess;
-    /** Expanded repository IDs; owned by the panel so they survive view switches. */
-    expanded: Set<string>;
-    onToggle: (repoId: string) => void;
-    /** Expands a repository the search found and loads its workflows. */
-    onOpen: (repoId: string) => void;
-    /** Repositories whose workflows are loading. */
-    opening: Set<string>;
-    native: boolean;
-    demo: boolean;
-    onNotice: (text: string, tone: NoticeTone) => void;
-    /** Hides a repository from the lists, or shows a hidden one again. */
-    onHide: (repo: Repo, hidden: boolean) => void;
   } = $props();
+
+  const onNotice = (text: string, tone: NoticeTone) =>
+    panel.showNotice(text, tone);
 
   // A row can change its place, e.g. one the search found and that now loaded,
   // or leave with a refresh. The list stays mounted without rows, so focus on
@@ -116,9 +90,9 @@
 <div class="repository-list" hidden={!groups.length}>
   {#each groups as group (group.repo.id)}
     {@const id = group.repo.id}
-    {@const loading = opening.has(id)}
-    {@const open = expanded.has(id) && (group.loaded || loading)}
-    {@const repoLocked = uncertainRefs({
+    {@const loading = panel.actions.opening.has(id)}
+    {@const open = panel.expandedRepos.has(id) && (group.loaded || loading)}
+    {@const repoLocked = panel.starts.uncertainRefs({
       accountId: group.repo.accountId,
       repoId: group.repo.id,
     }).length}
@@ -152,7 +126,10 @@
           class:quiet
           aria-expanded={open}
           aria-controls={`actions-${group.repo.id}`}
-          onclick={() => (group.loaded || loading ? onToggle(id) : onOpen(id))}
+          onclick={() =>
+            group.loaded || loading
+              ? panel.toggleRepo(id)
+              : void panel.actions.openRepository(id)}
         >
           <span class="repository-copy">
             <span class="repository-title">
@@ -174,7 +151,7 @@
                           group.repo.pushedAt,
                           $minuteClock,
                         ),
-                        title: `${m().repos.lastPush}: ${dateTime(group.repo.pushedAt)}${demo ? m().common.demoTime : ''}`,
+                        title: `${m().repos.lastPush}: ${dateTime(group.repo.pushedAt)}${panel.demo ? m().common.demoTime : ''}`,
                       },
                       m().repos.pushPrefix,
                     )}{/if}{#if group.loaded && group.repo.permission === 'denied'}{@render tag(
@@ -191,7 +168,7 @@
                     {@const elapsed = runDuration(
                       run,
                       $minuteClock,
-                      !demo,
+                      !panel.demo,
                     )}<!-- One open run is named; how long it runs says
                      that it does, so the word is for assistive tech. --><span
                       class="repository-status"
@@ -229,7 +206,7 @@
                           lastRunMoment(
                             group.last,
                             $minuteClock,
-                            demo,
+                            panel.demo,
                             group.latest,
                           ),
                         )}
@@ -242,7 +219,7 @@
             </span>{:else if group.loaded && !nothingYet}<RunStrip
               cells={group.recent}
               usual={access.usual}
-              {demo}
+              demo={panel.demo}
             />{/if}
           <Icon name="chevron" size={15} class="repository-chevron" />
         </button>
@@ -250,10 +227,10 @@
           repo={group.repo}
           latest={group.latest}
           hidden={group.hidden}
-          {native}
-          {demo}
+          native={panel.native}
+          demo={panel.demo}
           {onNotice}
-          onHide={(hidden) => onHide(group.repo, hidden)}
+          onHide={(hidden) => void panel.actions.setHidden(group.repo, hidden)}
         />
       </div>
       <div
@@ -264,8 +241,8 @@
       >
         {#if open}<RepoInfoRow
             repo={group.repo}
-            {native}
-            {demo}
+            native={panel.native}
+            demo={panel.demo}
             {onNotice}
           />{#if !group.loaded}<p class="repository-no-actions">
               {m().repos.list.loadingWorkflows}
@@ -274,17 +251,17 @@
                 {workflow}
                 repo={group.repo}
                 runs={group.runs}
-                pin={favorite(workflow)}
-                can={gate(workflowTarget(group.repo, workflow))}
-                locked={uncertainRefs({
+                pin={panel.favorites.find(workflow)}
+                can={panel.starts.gate(workflowTarget(group.repo, workflow))}
+                locked={panel.starts.uncertainRefs({
                   accountId: group.repo.accountId,
                   repoId: group.repo.id,
                   workflowId: workflow.id,
                 })}
                 {access}
-                {demo}
-                onOpen={() => onopen(workflow)}
-                onFavorite={() => onfavorite(workflow)}
+                demo={panel.demo}
+                onOpen={() => modals.openDispatch(undefined, workflow)}
+                onFavorite={() => void modals.toggleFavorite(workflow)}
               />
             {:else}{#if !quiet && (read || !group.paused)}<p
                   class="repository-no-actions"

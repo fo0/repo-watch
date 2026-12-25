@@ -160,19 +160,14 @@
         onMaximize={() => void view.open('favorites')}
       />
       {#if pins.length}<FavoriteTiles
+          {panel}
+          {modals}
           pins={shownPins}
-          isUncertain={panel.starts.isQuarantined}
           {repoName}
           {accountName}
-          gate={panel.starts.favoriteGate}
-          onConfigure={(pin) => modals.openDispatch(pin)}
-          onEdit={modals.editPin}
-          onRemove={panel.favorites.remove}
-          onLaunch={modals.launchPin}
           lastRun={pinRun}
           {access}
           settled={pinCap.settled}
-          demo={panel.demo}
         />{:else}<p class="section-empty">
           {m().shell.overview.noFavorites}
         </p>{/if}
@@ -192,21 +187,10 @@
         onMaximize={() => void view.open('repos')}
       />
       <RepositoryList
+        {panel}
+        {modals}
         groups={shownGroups}
-        onopen={(workflow) => modals.openDispatch(undefined, workflow)}
-        onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
-        favorite={panel.favorites.find}
-        gate={panel.starts.gate}
-        uncertainRefs={panel.starts.uncertainRefs}
         {access}
-        expanded={panel.expandedRepos}
-        onToggle={panel.toggleRepo}
-        onOpen={(repoId) => void panel.actions.openRepository(repoId)}
-        opening={panel.actions.opening}
-        native={panel.native}
-        demo={panel.demo}
-        onNotice={(text, tone) => panel.showNotice(text, tone)}
-        onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
       />{#if !groups.length}<p class="section-empty">
           {m().shell.overview.noRepos}
         </p>{/if}

@@ -65,21 +65,10 @@
 <!-- Without rows the list stays mounted, but hidden: it hands on the focus of
      the last one that leaves. -->
 <RepositoryList
+  {panel}
+  {modals}
   groups={setup ? [] : groups}
-  onopen={(workflow) => modals.openDispatch(undefined, workflow)}
-  onfavorite={(workflow) => void modals.toggleFavorite(workflow)}
-  favorite={panel.favorites.find}
-  gate={panel.starts.gate}
-  uncertainRefs={panel.starts.uncertainRefs}
   {access}
-  expanded={panel.expandedRepos}
-  onToggle={panel.toggleRepo}
-  onOpen={(repoId) => void panel.actions.openRepository(repoId)}
-  opening={panel.actions.opening}
-  native={panel.native}
-  demo={panel.demo}
-  onNotice={(text, tone) => panel.showNotice(text, tone)}
-  onHide={(repo, hidden) => void panel.actions.setHidden(repo, hidden)}
 /><RunMenu
   runs={panel.snapshot?.runs ?? []}
   {repoName}

@@ -43,19 +43,14 @@
 
 {#if setup}<EmptyState icon="heart" iconSize={25} {...setup} />
 {:else if pins.length}<FavoriteTiles
+    {panel}
+    {modals}
     {pins}
-    isUncertain={panel.starts.isQuarantined}
     {repoName}
     {accountName}
-    gate={panel.starts.favoriteGate}
-    onConfigure={(pin) => modals.openDispatch(pin)}
-    onEdit={modals.editPin}
-    onRemove={panel.favorites.remove}
-    onLaunch={modals.launchPin}
     lastRun={pinRun}
     {access}
     help
-    demo={panel.demo}
   /><RunMenu
     runs={panel.snapshot?.runs ?? []}
     {repoName}
