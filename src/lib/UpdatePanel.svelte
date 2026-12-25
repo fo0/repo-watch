@@ -126,7 +126,8 @@
     </p>
   {:else if info}
     <div class="update-release">
-      <p class="update-title">
+      <!-- A status like „Aktuell.“: a check that found an update says so. -->
+      <p class="update-title" role="status">
         <strong>
           {m().updates.available(info.version)}
         </strong>{#if published}<span>{published}</span>{/if}

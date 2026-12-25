@@ -224,6 +224,25 @@ test('a current version reads „Aktuell.“ and offers no installation', async 
   await expect(page.getByText(/^Update .* verfügbar$/)).toHaveCount(0);
 });
 
+test('a check that finds an update announces it', async ({ page }) => {
+  await mock.configure({ current: true });
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  await page.getByRole('tab', { name: 'Updates' }).click();
+  const panel = page.getByRole('region', { name: 'App-Update' });
+  const check = panel.getByRole('button', { name: 'Nach Updates suchen' });
+  await check.click();
+  await expect(panel.getByRole('status')).toHaveText('Aktuell.');
+  // The banner behind the dialog is inert, so the tab itself has to say it.
+  await mock.configure({ current: false });
+  await check.click();
+  await expect(panel.getByRole('status')).toContainText(
+    `Version ${VERSION} verfügbar`,
+  );
+  await expect(check).toBeFocused();
+});
+
 test('a failed check shows one alert line and installs nothing', async ({
   page,
 }) => {
