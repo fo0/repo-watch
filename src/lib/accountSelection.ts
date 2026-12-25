@@ -2,11 +2,6 @@ import { localStore, readStored } from './storage';
 import type { Account } from './types';
 
 export const ACTIVE_ACCOUNT_KEY = 'repowatch.activeAccount.v1';
-export interface AccountPreferenceStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
 function safeId(value: unknown): value is string {
   return (
     typeof value === 'string' &&
