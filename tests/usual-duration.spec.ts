@@ -376,12 +376,13 @@ test('in the demo every fill stands', async ({ page }) => {
 for (const text of [
   {
     locale: 'de-DE',
-    tooltip: 'Läuft seit 6 min · Meist 12 min\nIm Verlauf anzeigen',
+    tooltip:
+      'Läuft seit 6 min · Meist 12 min · Fertig gegen 12:06\nIm Verlauf anzeigen',
     usually: /Meist/,
     name: 'demo-dev/launch-kit-demo · Desktop build #9001 · Läuft · 6 min · meist 12 min',
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Läuft · 11 min',
     history: 'Im Verlauf anzeigen',
-    fact: /^Übliche Dauer\s*12 min$/,
+    facts: [/^Übliche Dauer\s*12 min$/, /^Fertig gegen\s*12:06$/],
     ended: 'Beendet: 01.11.2026, 10:00 · Fehlgeschlagen',
     cells: [
       'Nightly #8001 · Fehlgeschlagen · vor 2 Std.',
@@ -391,12 +392,13 @@ for (const text of [
   },
   {
     locale: 'en-US',
-    tooltip: 'Running for 6 min · Usually 12 min\nShow in history',
+    tooltip:
+      'Running for 6 min · Usually 12 min · Done around 12:06 PM\nShow in history',
     usually: /Usually/,
     name: 'demo-dev/launch-kit-demo · Desktop build #9001 · Running · 6 min · usually 12 min',
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Running · 11 min',
     history: 'Show in history',
-    fact: /^Usual duration\s*12 min$/,
+    facts: [/^Usual duration\s*12 min$/, /^Done around\s*12:06\sPM$/],
     ended: 'Finished: 11/01/2026, 10:00 AM · Failed',
     cells: [
       'Nightly #8001 · Failed · 2 h ago',
@@ -408,7 +410,7 @@ for (const text of [
   test.describe(text.locale, () => {
     test.use({ locale: text.locale });
 
-    test('a running favorite names its usual time in tooltip, name and details', async ({
+    test('a running favorite names its usual time and expected end in tooltip and details', async ({
       page,
     }) => {
       await openPanel(page, [RUNNING, UNKNOWN, QUEUED, ...history], {
@@ -422,15 +424,16 @@ for (const text of [
       for (const id of [9003, 9004])
         await expect(state(id)).not.toHaveAttribute('title', text.usually);
 
-      // The Verlauf adds one fact to an open run whose usual time is known.
+      // The Verlauf adds two facts to a running run whose usual time is known.
       await button.click();
       const facts = (id: number) =>
         page
           .locator('article.run')
           .filter({ hasText: `#${id}` })
           .locator('.run-fact');
-      await expect(facts(9001)).toHaveCount(4);
-      await expect(facts(9001).last()).toHaveText(text.fact);
+      await expect(facts(9001)).toHaveCount(5);
+      for (const [index, fact] of text.facts.entries())
+        await expect(facts(9001).nth(3 + index)).toHaveText(fact);
       for (const id of [9003, 8100]) {
         await page
           .locator('article.run')

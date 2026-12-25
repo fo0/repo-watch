@@ -153,7 +153,7 @@ for (const text of [
         'run',
         '6 min',
         'Läuft · 6 min · meist 12 min',
-        'Läuft seit 6 min · Meist 12 min',
+        'Läuft seit 6 min · Meist 12 min · Fertig gegen 12:06',
       ],
       [103, 'run', '11 min', 'Läuft · 11 min', 'Läuft seit 11 min'],
       // A usual time says nothing about a run that has not started.
@@ -184,7 +184,7 @@ for (const text of [
         'run',
         '6 min',
         'Running · 6 min · usually 12 min',
-        'Running for 6 min · Usually 12 min',
+        'Running for 6 min · Usually 12 min · Done around 12:06 PM',
       ],
       [103, 'run', '11 min', 'Running · 11 min', 'Running for 11 min'],
       [104, 'wait', 'Waiting', 'Waiting · 14 min', 'Waiting for 14 min'],

@@ -80,7 +80,7 @@ for (const text of [
         9001,
         '6 min',
         'Build #9001 · Läuft · 6 min · meist 12 min',
-        'Läuft seit 6 min · Meist 12 min',
+        'Läuft seit 6 min · Meist 12 min · Fertig gegen 12:06',
       ],
       [
         CHECKS,
@@ -123,7 +123,7 @@ for (const text of [
         9001,
         '6 min',
         'Build #9001 · Running · 6 min · usually 12 min',
-        'Running for 6 min · Usually 12 min',
+        'Running for 6 min · Usually 12 min · Done around 12:06 PM',
       ],
       [
         CHECKS,

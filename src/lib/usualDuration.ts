@@ -1,6 +1,6 @@
 // How long a workflow usually runs, from the runs the panel already holds.
 import { runElapsed } from './format';
-import { byStart, runTime } from './runs';
+import { byStart, runStart, runTime } from './runs';
 import type { Run } from './types';
 
 /** Fewer runs say nothing about a usual time; older ones say less and less. */
@@ -66,4 +66,19 @@ export function runProgress(
   const elapsed = runElapsed(run, now, live);
   if (!usual || Number.isNaN(elapsed)) return null;
   return Math.min(1, Math.max(0, elapsed / usual));
+}
+
+/**
+ * When a running run should end (ms), by the usual time of its workflow; null
+ * before it runs, once the usual time is over and while either is unknown.
+ */
+export function expectedEnd(
+  run: Run,
+  usual: number | null,
+  now: number,
+  live: boolean,
+): number | null {
+  const progress = runProgress(run, usual, now, live);
+  if (run.status !== 'in_progress' || !usual || progress === null) return null;
+  return progress < 1 ? Date.parse(runStart(run)) + usual : null;
 }

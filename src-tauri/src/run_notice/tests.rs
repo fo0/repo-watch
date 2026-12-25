@@ -32,31 +32,80 @@ fn run(repo_id: &str) -> Run {
 }
 
 #[test]
-fn names_the_repository_and_the_workflow() {
+fn names_repository_workflow_result_branch_and_time() {
     let repos = [
         repo("r1", "example-org", "other"),
         repo("r2", "example-org", "demo-app"),
     ];
+    let failed = Run {
+        conclusion: Some(Conclusion::Failure),
+        ..run("r2")
+    };
     assert_eq!(
-        completion_notice(&run("r2"), &repos),
-        ("example-org/demo-app".into(), "Build: Run beendet.".into())
+        completion_notice(&failed, &repos),
+        (
+            "example-org/demo-app".into(),
+            "Build: Fehlgeschlagen · main · 5:00 min".into()
+        )
     );
 }
 
 #[test]
 fn falls_back_to_the_app_name_for_an_unknown_repository() {
-    assert_eq!(
-        completion_notice(&run("missing"), &[]),
-        ("RepoWatch".into(), "Build: Run beendet.".into())
-    );
+    assert_eq!(completion_notice(&run("missing"), &[]).0, "RepoWatch");
 }
 
 #[test]
-fn speaks_english_when_chosen() {
-    let notice = crate::i18n::with_locale(crate::i18n::Locale::En, || {
-        completion_notice(&run("missing"), &[])
-    });
-    assert_eq!(notice.1, "Build: run finished.");
+fn says_how_a_run_ended_in_the_language_in_effect() {
+    let words = |conclusion| {
+        let run = Run {
+            conclusion,
+            branch: String::new(),
+            updated_at: String::new(),
+            ..run("missing")
+        };
+        let german = completion_notice(&run, &[]).1;
+        let english =
+            crate::i18n::with_locale(crate::i18n::Locale::En, || completion_notice(&run, &[]).1);
+        (german, english)
+    };
+    for (conclusion, german, english) in [
+        (Some(Conclusion::Success), "Erfolgreich", "Succeeded"),
+        (Some(Conclusion::Failure), "Fehlgeschlagen", "Failed"),
+        (Some(Conclusion::Cancelled), "Abgebrochen", "Cancelled"),
+        (None, "Beendet", "Finished"),
+    ] {
+        // Without a branch and a readable time the result stands alone.
+        assert_eq!(
+            words(conclusion),
+            (format!("Build: {german}"), format!("Build: {english}"))
+        );
+    }
+}
+
+#[test]
+fn writes_the_time_of_the_latest_attempt_like_the_panel() {
+    let took = |seconds: i64| {
+        run_time(&Run {
+            // A re-run keeps the creation time of its first attempt.
+            started_at: Some(time(0)),
+            updated_at: time(seconds),
+            ..run("r1")
+        })
+    };
+    for (seconds, text) in [
+        (1, "0:01 min"),
+        (250, "4:10 min"),
+        (3_599, "59:59 min"),
+        (3_600, "1:00 h"),
+        (7_500, "2:05 h"),
+        (86_399, "23:59 h"),
+        (90_000, "25 h"),
+    ] {
+        assert_eq!(took(seconds).as_deref(), Some(text));
+    }
+    assert_eq!(took(0), None);
+    assert_eq!(took(-5), None);
 }
 
 const START: i64 = 1_800_000_000;

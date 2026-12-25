@@ -18,6 +18,7 @@
   import { safeGitHubUrl } from './safeGitHubUrl';
   import type { NoticeTone } from './StatusBanners.svelte';
   import type { Run } from './types';
+  import { expectedEnd } from './usualDuration';
 
   let {
     run,
@@ -71,6 +72,7 @@
   const runUrl = $derived(safeGitHubUrl(run.htmlUrl));
   const moment = $derived(runMoment(run, now, demo));
   const elapsed = $derived(runDuration(run, now, !demo));
+  const end = $derived(expectedEnd(run, usual, now, !demo));
   /** „Run abbrechen“ asks once more before it cancels. */
   const confirm = new ArmedConfirm<true>();
   onDestroy(confirm.disarm);
@@ -143,6 +145,10 @@
       {#if open && usual}<div class="run-fact">
           <span>{m().runs.usual.fact}</span><strong>
             {runningTime(usual)}
+          </strong>
+        </div>{/if}{#if end}<div class="run-fact">
+          <span>{m().runs.usual.endFact}</span><strong>
+            {dayTime(end, now)}{demo ? m().common.demoTime : ''}
           </strong>
         </div>{/if}
       <!-- The actions of a run appear with its details, never on the row. -->
