@@ -3,6 +3,7 @@
   import { avatarLetter } from './format';
   import { m } from './i18n/index.svelte';
   import { menu, openingFocus, type MenuFocus } from './menu';
+  import { place } from './menuPlace';
   import type { Account, Snapshot } from './types';
 
   let {
@@ -91,6 +92,9 @@
     initial = focus;
     open = true;
   }
+  function close() {
+    open = false;
+  }
   function onTriggerKey(event: KeyboardEvent) {
     const focus = openingFocus(event.key);
     if (!focus) return;
@@ -122,11 +126,9 @@
   >
     <span class="avatar" class:current={checked} aria-hidden="true">
       {initialLetter}
-    </span><span class="menu-item-label">{name}</span>{#if checked}<Icon
-        name="check"
-        size={15}
-        class="menu-check"
-      />{/if}
+    </span><span class="menu-item-label" title={name}>
+      {name}
+    </span>{#if checked}<Icon name="check" size={15} class="menu-check" />{/if}
   </button>
 {/snippet}
 
@@ -176,7 +178,8 @@
       role="menu"
       tabindex="-1"
       aria-label={m().accounts.menu.switch}
-      use:menu={{ trigger, initial, onClose: () => (open = false) }}
+      use:place={{ trigger, pointer: null, onClose: close }}
+      use:menu={{ trigger, initial, onClose: close }}
     >
       <!-- Natively without a connected account there is nothing to choose. -->
       {#if !native || accounts.length}
