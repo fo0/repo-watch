@@ -147,8 +147,12 @@ test('an available update installs in the app: changelog, progress, check, resta
   await panel
     .getByRole('button', { name: 'Installieren', exact: true })
     .click();
-  const bar = panel.getByRole('progressbar', { name: 'Lädt … 42 %' });
+  // The percentage is the bar's value; as text it is for the eye only, or the
+  // live region around it would read out every step.
+  const bar = panel.getByRole('progressbar', { name: 'Lädt …', exact: true });
   await expect(bar).toHaveAttribute('value', '42');
+  await expect(panel.getByText('42 %')).toBeVisible();
+  await expect(panel.getByText('42 %')).toHaveAttribute('aria-hidden', 'true');
   await page.screenshot({
     path: testInfo.outputPath('update-downloading-360.png'),
   });

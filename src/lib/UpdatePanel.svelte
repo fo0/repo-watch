@@ -149,10 +149,14 @@
         >
           {#if phase === 'downloading'}
             <div class="update-progress" role="status">
+              <!-- The bar gives assistive tech its value: announced as text,
+                   every percent would be read out. -->
               <label for="update-download">
-                {m().updates.downloading}{percent === undefined
-                  ? ''
-                  : ` ${percent} %`}
+                {m().updates.downloading}{#if percent !== undefined}<span
+                    aria-hidden="true"
+                  >
+                    {` ${percent} %`}
+                  </span>{/if}
               </label>
               {#if percent === undefined}<progress id="update-download"
                 ></progress>{:else}<progress
