@@ -8,7 +8,6 @@ import { focusLost, hasDom, landing, neighbourRow, rowToggle } from './focus';
 import { errorMessage } from './format';
 import { hiddenKey } from './hiddenRepos';
 import { m } from './i18n/index.svelte';
-import type { RequestEpoch } from './model';
 import type { Notices } from './notices.svelte';
 import { isActive, runStart } from './runs';
 import type { HiddenRepo, Repo, Run, Snapshot } from './types';
@@ -24,9 +23,8 @@ const hideNotice = (accountId: string, repoId: string) =>
 /** The panel state these actions read and change. */
 export interface ActionHost {
   readonly snapshot: Snapshot | null;
-  readonly viewEpoch: RequestEpoch;
   readonly expandedRepos: Set<string>;
-  refreshing: boolean;
+  supersedeReads(): void;
   accept(value: Snapshot): void;
   toggleRepo(repoId: string): void;
   showNotice(text: string, tone?: NoticeTone): void;
@@ -77,7 +75,7 @@ export class Actions {
   cancelRun = async (run: Run) => {
     if (this.cancelling.has(run.id) || !isActive(run)) return;
     this.cancelling = new Set(this.cancelling).add(run.id);
-    this.#supersedeReads();
+    this.#host.supersedeReads();
     const current = () => this.cancelling.has(run.id);
     try {
       this.#host.accept(await this.#bridge.cancelRun(run.repoId, run.id));
@@ -115,7 +113,7 @@ export class Actions {
     if (this.opening.has(repoId)) return;
     this.opening = new Set(this.opening).add(repoId);
     if (!this.#host.expandedRepos.has(repoId)) this.#host.toggleRepo(repoId);
-    this.#supersedeReads();
+    this.#host.supersedeReads();
     try {
       this.#host.accept(await this.#bridge.openRepository(repoId));
     } catch (cause) {
@@ -138,7 +136,7 @@ export class Actions {
     const key = hideNotice(repo.accountId, repo.id);
     const next = hasDom() ? neighbourRow(repo.id) : null;
     const current = () => this.hiding.has(repo.id);
-    this.#supersedeReads();
+    this.#host.supersedeReads();
     try {
       const value = await this.#bridge.setRepoHidden(
         repo.accountId,
@@ -173,7 +171,7 @@ export class Actions {
    * shell's message, which the dialog shows.
    */
   unhide = async (entry: HiddenRepo) => {
-    this.#supersedeReads();
+    this.#host.supersedeReads();
     const value = await this.#bridge.setRepoHidden(
       entry.accountId,
       entry.repoId,
@@ -188,7 +186,7 @@ export class Actions {
    * Rejects with the shell's message, which the dialog shows.
    */
   setOwners = async (accountId: string, owners: string[]) => {
-    this.#supersedeReads();
+    this.#host.supersedeReads();
     this.#host.accept(await this.#bridge.setOwnerFilter(accountId, owners));
   };
 
@@ -200,15 +198,6 @@ export class Actions {
   #forget(key: string) {
     this.#undo.delete(key);
     this.#host.notices.clear(key);
-  }
-
-  /**
-   * The answer will be newer than any read in flight, so those reads have
-   * nothing left to report and the refresh button is free again.
-   */
-  #supersedeReads() {
-    this.#host.refreshing = false;
-    this.#host.viewEpoch.invalidate();
   }
 
   /** A new account's view starts without the previous one's requests. */

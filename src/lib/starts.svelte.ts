@@ -161,9 +161,7 @@ export class Starts {
       const session = new Map(this.#session);
       session.delete(key);
       this.#session = session;
-      // An older read in flight has nothing left to report.
-      panel.viewEpoch.invalidate();
-      panel.refreshing = false;
+      panel.supersedeReads();
       panel.accept(value);
       panel.notices.clear(key);
     } catch (cause) {
@@ -260,9 +258,7 @@ export class Starts {
    */
   async #catchUp() {
     const panel = this.#panel;
-    // An older read in flight has nothing left to report.
-    panel.viewEpoch.invalidate();
-    panel.refreshing = false;
+    panel.supersedeReads();
     try {
       panel.accept(await this.#bridge.snapshot());
     } catch {
