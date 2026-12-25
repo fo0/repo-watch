@@ -123,7 +123,9 @@
         <span>{m().accounts.connect.githubToken}</span><input
           type="password"
           aria-label={m().accounts.connect.githubToken}
-          aria-describedby="token-permissions"
+          aria-describedby={error
+            ? 'token-error token-permissions'
+            : 'token-permissions'}
           bind:this={input}
           autocomplete="off"
           spellcheck="false"
@@ -134,7 +136,10 @@
         />
       </label>
       <TokenPermissions />
-      {#if error}<div class="alert danger" role="alert">{error}</div>{/if}
+      <!-- Described, not aria-invalid: the network may have failed instead. -->
+      {#if error}<div class="alert danger" id="token-error" role="alert">
+          {error}
+        </div>{/if}
     </div>
     <div class="modal-actions">
       <button type="button" class="secondary-button" onclick={back}>

@@ -91,6 +91,9 @@ test('token preview clears its masked input and never persists user input', asyn
   await expect(dialog.getByRole('alert')).toHaveText(
     'Nur „demo-token“ funktioniert hier. Nichts gespeichert.',
   );
+  await expect(input).toHaveAccessibleDescription(
+    /^Nur „demo-token“ funktioniert hier/,
+  );
   const storage = await page.evaluate(() =>
     JSON.stringify({ ...localStorage }),
   );
