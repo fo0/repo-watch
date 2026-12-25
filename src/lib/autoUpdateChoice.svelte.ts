@@ -1,6 +1,6 @@
 import { validAutoUpdate } from './autoUpdate';
 import type { Bridge } from './bridgeTypes';
-import { errorMessage } from './format';
+import { errorMessage, fallbackError } from './format';
 
 type AutoUpdatePort = Pick<Bridge, 'autoUpdate' | 'setAutoUpdate'>;
 
@@ -40,8 +40,8 @@ export class AutoUpdateChoice {
     this.error = '';
     try {
       const setting = validAutoUpdate(await this.#port.autoUpdate());
-      if (!setting) throw undefined;
-      this.saved ??= setting.enabled;
+      if (setting) this.saved ??= setting.enabled;
+      else this.error = fallbackError();
     } catch (cause) {
       this.error = errorMessage(cause);
     }
