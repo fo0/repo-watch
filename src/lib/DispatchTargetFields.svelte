@@ -38,10 +38,18 @@
     onRef: (ref: string) => void;
   } = $props();
   const workflow = $derived(workflows.find((item) => item.id === workflowId));
+  const repoText = (repo: Repo) =>
+    `${fullRepo(repo)} · ${accountName(repo.accountId)}`;
+  const chosen = $derived(repos.find((item) => item.id === repoId));
 </script>
 
+<!-- A closed select cuts a long value: the tooltip gives it whole. It sits on
+     the wrapper: on the select it would repeat the value as a description. -->
 <label class="field">
-  <span>{m().dispatch.target.repository}</span><span class="select-box">
+  <span>{m().dispatch.target.repository}</span><span
+    class="select-box"
+    title={chosen && repoText(chosen)}
+  >
     <select
       aria-label={m().dispatch.target.repository}
       value={repoId}
@@ -51,7 +59,7 @@
       {#if !repos.length}<option value="">
           {m().dispatch.target.noRepositories}
         </option>{/if}{#each repos as repo (repo.id)}<option value={repo.id}>
-          {fullRepo(repo)} · {accountName(repo.accountId)}
+          {repoText(repo)}
         </option>{/each}
     </select><Icon name="down" size={14} />
   </span>
@@ -79,6 +87,7 @@
 </label><label class="field">
   <span>{m().dispatch.target.ref}<span class="required">*</span></span><span
     class="select-box"
+    title={gitRef || undefined}
   >
     <select
       aria-label={m().dispatch.target.ref}

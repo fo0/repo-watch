@@ -31,6 +31,25 @@ test('closing the launch dialog and cancelling connection create no runs', async
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('a target cut off in its closed select shows whole in the tooltip', async ({
+  page,
+}) => {
+  const dialog = await openLaunch(page);
+  for (const [name, title] of [
+    ['Repository', 'demo-dev/launch-kit-demo · demo-dev'],
+    ['Branch oder Tag', 'main'],
+  ] as const) {
+    const select = dialog.getByRole('combobox', { name });
+    await expect(select.locator('..')).toHaveAttribute('title', title);
+    // On the wrapper only: assistive tech hears the value once.
+    await expect(select).toHaveAccessibleDescription('');
+  }
+  await dialog
+    .getByRole('combobox', { name: 'Branch oder Tag' })
+    .selectOption('develop');
+  await expect(dialog.getByTitle('develop', { exact: true })).toBeVisible();
+});
+
 test('double-click accepts exactly one simulated run and cannot submit twice', async ({
   page,
 }) => {

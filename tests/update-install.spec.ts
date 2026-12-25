@@ -147,8 +147,12 @@ test('an available update installs in the app: changelog, progress, check, resta
   await panel
     .getByRole('button', { name: 'Installieren', exact: true })
     .click();
-  const bar = panel.getByRole('progressbar', { name: 'Lädt … 42 %' });
+  // The percentage is the bar's value; as text it is for the eye only, or the
+  // live region around it would read out every step.
+  const bar = panel.getByRole('progressbar', { name: 'Lädt …', exact: true });
   await expect(bar).toHaveAttribute('value', '42');
+  await expect(panel.getByText('42 %')).toBeVisible();
+  await expect(panel.getByText('42 %')).toHaveAttribute('aria-hidden', 'true');
   await page.screenshot({
     path: testInfo.outputPath('update-downloading-360.png'),
   });
@@ -218,6 +222,25 @@ test('a current version reads „Aktuell.“ and offers no installation', async 
   await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Dialog schließen' }).click();
   await expect(page.getByText(/^Update .* verfügbar$/)).toHaveCount(0);
+});
+
+test('a check that finds an update announces it', async ({ page }) => {
+  await mock.configure({ current: true });
+  await page
+    .getByRole('button', { name: 'Einstellungen', exact: true })
+    .click();
+  await page.getByRole('tab', { name: 'Updates' }).click();
+  const panel = page.getByRole('region', { name: 'App-Update' });
+  const check = panel.getByRole('button', { name: 'Nach Updates suchen' });
+  await check.click();
+  await expect(panel.getByRole('status')).toHaveText('Aktuell.');
+  // The banner behind the dialog is inert, so the tab itself has to say it.
+  await mock.configure({ current: false });
+  await check.click();
+  await expect(panel.getByRole('status')).toContainText(
+    `Version ${VERSION} verfügbar`,
+  );
+  await expect(check).toBeFocused();
 });
 
 test('a failed check shows one alert line and installs nothing', async ({

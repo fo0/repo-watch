@@ -126,7 +126,8 @@
     </p>
   {:else if info}
     <div class="update-release">
-      <p class="update-title">
+      <!-- A status like „Aktuell.“: a check that found an update says so. -->
+      <p class="update-title" role="status">
         <strong>
           {m().updates.available(info.version)}
         </strong>{#if published}<span>{published}</span>{/if}
@@ -149,10 +150,14 @@
         >
           {#if phase === 'downloading'}
             <div class="update-progress" role="status">
+              <!-- The bar gives assistive tech its value: announced as text,
+                   every percent would be read out. -->
               <label for="update-download">
-                {m().updates.downloading}{percent === undefined
-                  ? ''
-                  : ` ${percent} %`}
+                {m().updates.downloading}{#if percent !== undefined}<span
+                    aria-hidden="true"
+                  >
+                    {` ${percent} %`}
+                  </span>{/if}
               </label>
               {#if percent === undefined}<progress id="update-download"
                 ></progress>{:else}<progress

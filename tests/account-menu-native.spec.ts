@@ -14,7 +14,12 @@ import { installTauriMock, readCommands } from './support/tauriMock';
  * Native panel (labelled IPC mock) with two entries of the same login, or
  * only the first `connected` of them.
  */
-async function native(page: Page, saved: string | null = null, connected = 2) {
+async function native(
+  page: Page,
+  saved: string | null = null,
+  connected = 2,
+  login = 'fixture-user',
+) {
   if (saved)
     await page.addInitScript(
       (saved) =>
@@ -25,16 +30,16 @@ async function native(page: Page, saved: string | null = null, connected = 2) {
       saved,
     );
   await installTauriMock<
-    { fixture: typeof fixture; connected: number },
+    { fixture: typeof fixture; connected: number; login: string },
     Record<string, never>
   >(
     page,
-    ({ fixture, connected }) => {
+    ({ fixture, connected, login }) => {
       const accounts = [
-        { id: 'github-42', login: 'fixture-user', label: 'GitHub · Token' },
+        { id: 'github-42', login, label: 'GitHub · Token' },
         {
           id: 'github-device-42',
-          login: 'fixture-user',
+          login,
           label: 'GitHub · Browser',
         },
       ].slice(0, connected);
@@ -68,7 +73,7 @@ async function native(page: Page, saved: string | null = null, connected = 2) {
         return null;
       };
     },
-    { arg: { fixture, connected }, state: {} },
+    { arg: { fixture, connected, login }, state: {} },
   );
   await page.goto('/');
   await expect(accountMenuButton(page)).toBeEnabled();
@@ -99,6 +104,31 @@ test.describe('native', () => {
     expect(brand.x + brand.width).toBeLessThanOrEqual(account.x);
     expect(settings.x + settings.width).toBeLessThanOrEqual(bar.x + bar.width);
   });
+
+  for (const width of [360, 480])
+    test(`a menu with long account names stays inside the panel at ${width}px`, async ({
+      page,
+    }) => {
+      const login = 'fixture-user-with-a-long-login-name-39c';
+      await page.setViewportSize({ width, height: 760 });
+      await native(page, 'github-42', 2, login);
+      const trigger = accountMenuButton(page);
+      await trigger.click();
+      const [box, button, first] = [
+        (await menu(page).boundingBox())!,
+        (await trigger.boundingBox())!,
+        (await page.locator('.account-list .avatar').first().boundingBox())!,
+      ];
+      expect(box.x).toBeGreaterThanOrEqual(8);
+      expect(box.x + box.width).toBeLessThanOrEqual(width - 8);
+      expect(box.y).toBeGreaterThanOrEqual(button.y + button.height);
+      expect(first.x).toBeGreaterThan(box.x);
+      // Two sources of one login differ at the end, which the row cuts off.
+      for (const source of ['Token', 'Browser'])
+        await expect(
+          radio(page, `${login} · ${source}`).locator('.menu-item-label'),
+        ).toHaveAttribute('title', `${login} · ${source}`);
+    });
 
   test('without a chosen account nothing is checked and no aggregate is offered', async ({
     page,

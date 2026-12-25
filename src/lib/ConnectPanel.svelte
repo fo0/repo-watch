@@ -99,7 +99,9 @@
         <span>{m().accounts.connect.exampleToken}</span><input
           type="password"
           aria-label={m().accounts.connect.exampleToken}
-          aria-describedby="token-permissions"
+          aria-describedby={tokenError
+            ? 'token-error token-permissions'
+            : 'token-permissions'}
           bind:this={tokenInput}
           autocomplete="off"
           spellcheck="false"
@@ -110,7 +112,7 @@
         />
       </label>
       <TokenPermissions />
-      {#if tokenError}<div class="alert warning" role="alert">
+      {#if tokenError}<div class="alert warning" id="token-error" role="alert">
           {tokenError}
         </div>{/if}
     </div>
