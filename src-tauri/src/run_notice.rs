@@ -2,7 +2,7 @@
 //! tray icon shows.
 
 use crate::models::{Conclusion, Connectivity, Permission, Repo, Run, RunStatus, Snapshot};
-use crate::{refresh_interval::MAX_SECONDS, trf};
+use crate::{i18n::tr, refresh_interval::MAX_SECONDS};
 use std::collections::{HashMap, HashSet};
 
 /// How far this device's clock may run ahead of GitHub's before a run that ended right after
@@ -253,19 +253,46 @@ fn seconds(at: &str) -> i64 {
     chrono::DateTime::parse_from_rfc3339(at).map_or(i64::MIN, |at| at.timestamp())
 }
 
-/// Title and body for a completed `run`: the title names the repository as `owner/name`,
-/// the body the workflow. Falls back to the app name when the run's repository is not
-/// in `repos`.
+/// Title and body for a completed `run`: the title names the repository as `owner/name`, the
+/// body the workflow, how it ended, its branch and how long it ran, e.g. „Build:
+/// Fehlgeschlagen · main · 4:10 min“. Falls back to the app name when the run's repository is
+/// not in `repos`; an unknown branch or time is left out.
 pub fn completion_notice(run: &Run, repos: &[Repo]) -> (String, String) {
     let title = repos
         .iter()
         .find(|repo| repo.id == run.repo_id)
-        .map_or_else(
-            || "RepoWatch".to_owned(),
-            |repo| format!("{}/{}", repo.owner, repo.name),
-        );
-    let name = &run.name;
-    (title, trf!("{name}: Run beendet.", "{name}: run finished."))
+        .map_or_else(|| "RepoWatch".to_owned(), full_name);
+    let facts = [
+        Some(result_label(run.conclusion).to_owned()),
+        Some(run.branch.clone()).filter(|branch| !branch.is_empty()),
+        run_time(run),
+    ];
+    let facts: Vec<_> = facts.into_iter().flatten().collect();
+    (title, format!("{}: {}", run.name, facts.join(" · ")))
+}
+
+/// How a run ended, in the panel's words (`statusLabel` in src/lib/runs.ts).
+fn result_label(conclusion: Option<Conclusion>) -> &'static str {
+    match conclusion {
+        Some(Conclusion::Success) => tr("Erfolgreich", "Succeeded"),
+        Some(Conclusion::Failure) => tr("Fehlgeschlagen", "Failed"),
+        Some(Conclusion::Cancelled) => tr("Abgebrochen", "Cancelled"),
+        None => tr("Beendet", "Finished"),
+    }
+}
+
+/// The latest attempt's run time as the panel writes it (`duration` in src/lib/runs.ts):
+/// `4:10 min`, from an hour on `2:05 h`, from a day on whole hours.
+fn run_time(run: &Run) -> Option<String> {
+    let at = |time: &str| chrono::DateTime::parse_from_rfc3339(time).ok();
+    let time = (at(&run.updated_at)? - at(run.started())?).num_seconds();
+    let (hours, minutes) = (time / 3600, time / 60 % 60);
+    match time {
+        ..=0 => None,
+        1..3600 => Some(format!("{minutes}:{:02} min", time % 60)),
+        3600..86400 => Some(format!("{hours}:{minutes:02} h")),
+        _ => Some(format!("{hours} h")),
+    }
 }
 
 #[cfg(test)]
