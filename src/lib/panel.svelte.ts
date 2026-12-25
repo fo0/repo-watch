@@ -196,14 +196,12 @@ export class Panel {
     return () => {
       disposed = true;
       unsubscribe?.();
-      this.viewEpoch.invalidate();
-      this.refreshing = false;
+      this.supersedeReads();
     };
   }
 
   changeAccount(value: string) {
-    this.viewEpoch.invalidate();
-    this.refreshing = false;
+    this.supersedeReads();
     // The expanded run and open repositories belong to the previous view.
     this.expandedRun = null;
     this.expandedRepos = new Set();
@@ -220,6 +218,15 @@ export class Panel {
     this.notices.clear(PANEL_NOTICE);
     // „Rückgängig“ belongs to the previous account's view.
     this.favorites.clearUndo();
+  }
+
+  /**
+   * Reads in flight have nothing left to report, as a newer answer follows or
+   * their view is gone; the refresh button is free again.
+   */
+  supersedeReads() {
+    this.viewEpoch.invalidate();
+    this.refreshing = false;
   }
 
   /**
@@ -271,8 +278,7 @@ export class Panel {
   // The native settings offer no scenario or reset; both stay no-ops there.
   changeScenario = async (value: DemoScenario) => {
     if (!this.#bridge.setDemoScenario) return;
-    this.viewEpoch.invalidate();
-    this.refreshing = false;
+    this.supersedeReads();
     this.scenario = value;
     this.accept(await this.#bridge.setDemoScenario(value));
   };
@@ -290,8 +296,7 @@ export class Panel {
   async #mutation<T>(flag: BusyFlag, run: () => Promise<T>): Promise<T | null> {
     if (this[flag]) return null;
     this[flag] = true;
-    this.viewEpoch.invalidate();
-    this.refreshing = false;
+    this.supersedeReads();
     try {
       return await run();
     } finally {

@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
+import type { PreferenceStorage } from './bridgeTypes';
 import {
   THEME_KEY,
   appliedTheme,
   applyTheme,
   readTheme,
   rememberTheme,
-  type ThemeStorage,
 } from './theme';
 
-function memory(): ThemeStorage & { values: Map<string, string> } {
+function memory(): PreferenceStorage & { values: Map<string, string> } {
   const values = new Map<string, string>();
   return {
     values,
@@ -72,7 +72,7 @@ describe('theme preference storage', () => {
   });
 
   it('survives a storage that throws', () => {
-    const broken: ThemeStorage = {
+    const broken: PreferenceStorage = {
       getItem: () => {
         throw new Error('denied');
       },

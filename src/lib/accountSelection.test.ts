@@ -5,8 +5,8 @@ import {
   readActiveAccount,
   rememberActiveAccount,
   restoreActiveAccount,
-  type AccountPreferenceStorage,
 } from './accountSelection';
+import type { PreferenceStorage } from './bridgeTypes';
 const token = {
   id: 'github-42',
   login: 'fixture-user',
@@ -18,7 +18,7 @@ const browser = {
   label: 'GitHub · Browser',
 };
 const accounts = [token, browser];
-function memory(): AccountPreferenceStorage {
+function memory(): PreferenceStorage {
   const values = new Map<string, string>();
   return {
     getItem: (key) => values.get(key) ?? null,
@@ -72,7 +72,7 @@ describe('explicit active account preference', () => {
     const target = memory();
     target.setItem(ACTIVE_ACCOUNT_KEY, '{');
     expect(readActiveAccount(target)).toBeNull();
-    const denied: AccountPreferenceStorage = {
+    const denied: PreferenceStorage = {
       getItem() {
         throw Error('unavailable');
       },

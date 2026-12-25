@@ -11,12 +11,6 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export const THEME_KEY = 'repowatch.theme.v1';
 
-export interface ThemeStorage {
-  getItem(key: string): string | null;
-  setItem(key: string, value: string): void;
-  removeItem(key: string): void;
-}
-
 function isTheme(value: unknown): value is ThemePreference {
   return value === 'system' || value === 'light' || value === 'dark';
 }

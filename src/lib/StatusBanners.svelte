@@ -13,8 +13,7 @@
   } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Notice } from './notices.svelte';
-  import type { Snapshot } from './types';
-  import type { UpdateInfo } from './types';
+  import type { Snapshot, UpdateInfo } from './types';
   import type { Page } from './view.svelte';
 
   let {
