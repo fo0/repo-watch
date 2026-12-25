@@ -104,6 +104,6 @@ Stable project knowledge. **Read at session start.**
 
 ## User Preferences
 
-- **Chat in German, direct, no filler**; generated files and commits in English (owner, 2026-11-01)
-- **Simple subagent work may run at effort `high`** on the session's model instead of inheriting the session effort (owner, 2026-11-01)
-- **Never reintroduce manual repository selection** — the owner asked three times before the picker went; repositories are automatic ([ADR-0003](docs/adr/0003-automatic-repositories.md)), UI rules in `agent_docs/ux_rules.md`; hiding a noisy repository ([ADR-0008](docs/adr/0008-hidden-repositories.md), 2026-11-03) and the per-account owner filter ([ADR-0010](docs/adr/0010-owner-filter.md), 2026-11-26) are the only narrowing the owner allows — never a picker or add (owner, 2026-11-01)
+- **Chat in German, direct, no filler**; generated files and commits in English (2026-11-01)
+- **Simple subagent work may run at effort `high`** on the session's model instead of inheriting the session effort (2026-11-01)
+- **Never reintroduce manual repository selection** — repositories are automatic ([ADR-0003](docs/adr/0003-automatic-repositories.md)), UI rules in `agent_docs/ux_rules.md`; hiding a noisy repository ([ADR-0008](docs/adr/0008-hidden-repositories.md), 2026-11-03) and the per-account owner filter ([ADR-0010](docs/adr/0010-owner-filter.md), 2026-11-26) are the only narrowing allowed — never a picker or add (2026-11-01)
