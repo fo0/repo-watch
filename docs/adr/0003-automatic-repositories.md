@@ -8,7 +8,7 @@
 
 ## Context
 
-ADR-0002 made the tray's repositories a manual choice in the panel: the page „Repositories im Tray“ (opened by „+ Hinzufügen“, the empty state „Repositories auswählen“ and a fresh connection), „Nicht im Tray“ while searching, „Aus Tray entfernen“ in each row's „⋯“ menu, instant toggles with „Rückgängig“, a cap of 50 sent through a native selection command. The owner asked three times to remove that manual step: the app can tell which repositories matter, so asking the user is configuration it can infer (`agent_docs/ux_rules.md`, rule 4).
+ADR-0002 made the tray's repositories a manual choice in the panel: the page „Repositories im Tray“ (opened by „+ Hinzufügen“, the empty state „Repositories auswählen“ and a fresh connection), „Nicht im Tray“ while searching, „Aus Tray entfernen“ in each row's „⋯“ menu, instant toggles with „Rückgängig“, a cap of 50 sent through a native selection command. That manual step goes: the app can tell which repositories matter, so asking the user is configuration it can infer (`agent_docs/ux_rules.md`, rule 4).
 
 ## Decision
 
