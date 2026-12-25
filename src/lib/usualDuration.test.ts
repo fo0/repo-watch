@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Run } from './types';
-import { runProgress, usualDurations } from './usualDuration';
+import { expectedEnd, runProgress, usualDurations } from './usualDuration';
 
 // Synthetic runs only.
 const MINUTE = 60_000;
@@ -114,5 +114,36 @@ describe('run progress', () => {
   it('is unknown while the run’s start is unreadable', () => {
     const unreadable = { ...open, createdAt: 'kein Datum' };
     expect(runProgress(unreadable, 12 * MINUTE, START, true)).toBeNull();
+  });
+});
+
+describe('expected end', () => {
+  const running = run(0, 0, { status: 'in_progress', conclusion: null });
+  const end = (elapsed: number, usual: number | null, open = running) => {
+    const at = expectedEnd(
+      open,
+      usual && usual * MINUTE,
+      START + elapsed * MINUTE,
+      true,
+    );
+    return at === null ? null : (at - START) / MINUTE;
+  };
+
+  it('is the usual time after the start of the latest attempt', () => {
+    expect(end(6, 12)).toBe(12);
+    const rerun = { ...running, startedAt: iso(START + 5 * MINUTE) };
+    expect(end(6, 12, rerun)).toBe(17);
+  });
+
+  it('is unknown once the usual time is over', () => {
+    expect(end(12, 12)).toBeNull();
+    expect(end(40, 12)).toBeNull();
+  });
+
+  it('is unknown before the run runs, without a usual time or a start', () => {
+    expect(end(6, 12, { ...running, status: 'queued' })).toBeNull();
+    expect(end(6, 12, { ...running, status: 'waiting' })).toBeNull();
+    expect(end(6, null)).toBeNull();
+    expect(end(6, 12, { ...running, createdAt: 'kein Datum' })).toBeNull();
   });
 });

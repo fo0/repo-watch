@@ -2,11 +2,12 @@
   import Icon from './Icon.svelte';
   import { minuteClock } from './clock';
   import { ignoreHeld } from './focus';
-  import { lastRunMoment, runDuration, runningTime } from './format';
+  import { dayTime, lastRunMoment, runDuration, runningTime } from './format';
   import { m } from './i18n/index.svelte';
   import type { LastRun } from './repoActivity';
   import { runKey, type RunAccess } from './runAccess';
   import { runLabel, runTone, statusLabel, TONE_ICON } from './runs';
+  import { expectedEnd } from './usualDuration';
 
   let {
     last,
@@ -38,15 +39,22 @@
   const tone = $derived(run && runTone(run));
   const show = $derived(run ? access.show(run) : null);
   const moment = $derived(lastRunMoment(last, $minuteClock, demo));
-  /** While the run is open: how long already, and its usual time once it runs. */
+  /**
+   * While the run is open: how long already, and once it runs its usual time
+   * and when it should end by it.
+   */
   const open = $derived.by(() => {
     if (!run || !last.active) return null;
     const running = run.status === 'in_progress';
     const usual = running ? access.usual(run) : null;
+    const end = expectedEnd(run, usual, $minuteClock, !demo);
     return {
       running,
       elapsed: runDuration(run, $minuteClock, !demo),
       usual: usual && runningTime(usual),
+      end:
+        end &&
+        `${dayTime(end, $minuteClock)}${demo ? m().common.demoTime : ''}`,
     };
   });
   const text = $derived(
@@ -77,8 +85,17 @@
   });
   const title = $derived.by(() => {
     if (!run) return moment.title;
+    const { active, row, usual } = m().runs;
     const facts = open
-      ? `${several ? `${m().runs.active(several)} · ` : ''}${branch ? `${branch} · ` : ''}${statusLabel(run)} ${m().runs.row.since(open.elapsed)}${open.usual ? ` · ${m().runs.usual.title(open.usual)}` : ''}`
+      ? [
+          several && active(several),
+          branch,
+          `${statusLabel(run)} ${row.since(open.elapsed)}`,
+          open.usual && usual.title(open.usual),
+          open.end && usual.end(open.end),
+        ]
+          .filter(Boolean)
+          .join(' · ')
       : `${moment.title} · ${statusLabel(run)}`;
     return show ? `${facts}\n${m().common.showInHistory}` : facts;
   });

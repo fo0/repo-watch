@@ -46,6 +46,8 @@ export const runs: typeof German = {
     title: (time: string) => `Usually ${time}`,
     spoken: (time: string) => `usually ${time}`,
     fact: 'Usual duration',
+    end: (time: string) => `Done around ${time}`,
+    endFact: 'Done around',
   },
   cancel: {
     run: 'Cancel run',
