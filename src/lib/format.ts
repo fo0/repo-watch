@@ -61,13 +61,16 @@ const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 const dayStart = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
+/** Whether `value` is on the local calendar day of `now`. */
+export const sameDay = (value: string | number | Date, now: number) =>
+  dayStart(new Date(value).getTime()) === dayStart(now);
+
 /**
  * The clock time on the day of `now`, otherwise date and time: a bare
  * „09:42“ from another day would read as today.
  */
 export function dayTime(value: string | number | Date, now: number) {
-  const time = new Date(value).getTime();
-  return dayStart(time) === dayStart(now) ? clockTime(time) : dateTime(time);
+  return sameDay(value, now) ? clockTime(value) : dateTime(value);
 }
 
 /**

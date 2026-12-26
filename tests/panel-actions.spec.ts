@@ -22,16 +22,35 @@ test('the footer refresh shows the new demo timestamp and confirms it', async ({
   await page.clock.setFixedTime(new Date('2026-11-01T08:30:00Z'));
   await page.goto('/');
   const footer = page.locator('.app-footer').getByRole('button');
-  // Synthetic fixture time until the first refresh. The name says what the
-  // button does, the visible text what it shows.
-  await expect(footer).toHaveText('Stand 09:45');
-  await expect(footer).toHaveAccessibleName('Aktualisieren · Stand 09:45');
-  await expect(footer).toHaveAccessibleDescription('Demo-Status aktualisieren');
+  // Synthetic fixture time until the first refresh, from the day before. The
+  // name says what the button does, the visible text what it shows.
+  await expect(footer).toHaveText('Stand vor 22 Std.');
+  await expect(footer).toHaveAccessibleName(
+    'Aktualisieren · Stand vor 22 Std.',
+  );
+  await expect(footer).toHaveAccessibleDescription(
+    'Demo-Status aktualisieren · Stand 31.10.2026, 09:45',
+  );
   await footer.click();
   await expect(notice(page, 'Demo-Status aktualisiert.')).toBeVisible();
   await expect(footer).toHaveText('Stand 08:30');
   await expect(footer).toHaveAccessibleName('Aktualisieren · Stand 08:30');
+  await expect(footer).toHaveAccessibleDescription('Demo-Status aktualisieren');
   await expect(footer).toBeEnabled();
+});
+
+test('the footer time says how old it is once its day is over', async ({
+  page,
+}) => {
+  const lateEvening = Date.parse('2026-10-31T23:59:30Z');
+  await page.clock.install({ time: lateEvening - 5_000 });
+  await page.goto('/');
+  await page.clock.pauseAt(lateEvening);
+  const footer = page.locator('.app-footer').getByRole('button');
+  await expect(footer).toHaveText('Stand 09:45');
+  // The shared minute clock carries it over midnight without a refresh.
+  await page.clock.runFor(60_000);
+  await expect(footer).toHaveText('Stand vor 14 Std.');
 });
 
 test('closing a notice removes only the notice', async ({ page }) => {

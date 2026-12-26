@@ -37,6 +37,7 @@ const iconUri = `data:image/svg+xml;base64,${icon.toString('base64')}`;
 const fixture = JSON.parse(
   await readFile(path.join(root, 'fixtures/demo.json'), 'utf8'),
 );
+fixture.updatedAt = CAPTURE_NOW; // read just now: the footer shows its clock time
 const build = fixture.runs.at(-1); // #8405
 for (const [index, hour] of ['08', '07'].entries())
   fixture.runs.push({

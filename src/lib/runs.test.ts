@@ -108,6 +108,23 @@ describe('activity model', () => {
       visibleRuns(data, 'demo-personal', '', 'all').map((run) => run.id),
     ).toEqual([8404]);
   });
+  it('finds a run by its number: as typed after „#“, else only the whole one', () => {
+    const data = snapshot();
+    const found = (query: string) =>
+      visibleRuns(data, '', query, 'all').map((run) => run.id);
+    expect(found('#8402')).toEqual([8402]);
+    expect(found('8402')).toEqual([8402]);
+    expect(found('#84')).toHaveLength(5);
+    // Together with other words, each of which still has to match.
+    expect(found('develop #8402')).toEqual([8402]);
+    expect(found('main #8402')).toEqual([]);
+    // Digits inside a number find nothing: „22“ is no search for a run.
+    expect(found('84')).toEqual([]);
+    expect(found('#402')).toEqual([]);
+    // They still find a name or branch that holds them.
+    data.runs[1]!.branch = 'node-84';
+    expect(found('84')).toEqual([8402]);
+  });
   it('sorts active first, then by start date and reports truthful status', () => {
     const data = snapshot();
     data.runs[4]!.createdAt = '2030-01-01T00:00:00Z';

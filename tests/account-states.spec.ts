@@ -25,6 +25,8 @@ async function expand(page: Page, repo: string) {
  * The summary (`stale`, `connectivity`, `message`) names the failing account.
  */
 test.beforeEach(async ({ page }) => {
+  // The day of the refresh: the footer shows its clock time.
+  await page.clock.setFixedTime(new Date('2026-10-31T10:20:00Z'));
   await page.addInitScript(() => {
     if (!localStorage.getItem('repowatch.activeAccount.v1'))
       localStorage.setItem(
