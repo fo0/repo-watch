@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
-  import { clockTime } from './format';
+  import { minuteClock } from './clock';
+  import { clockTime, dateTime, relativeTime, sameDay } from './format';
   import { m } from './i18n/index.svelte';
   import type { Snapshot } from './types';
 
@@ -30,8 +31,24 @@
     onRefresh: () => void;
   } = $props();
   const text = $derived(m().shell.footer);
+  /**
+   * Data from another day, e.g. after a night offline: it reads how old it is,
+   * since a bare „09:42“ would pass for today; the exact time is in the tooltip.
+   */
+  const old = $derived(
+    updatedAt !== undefined && !sameDay(updatedAt, $minuteClock),
+  );
   const stamp = $derived(
-    updatedAt !== undefined ? text.stamp(clockTime(updatedAt)) : '',
+    updatedAt === undefined
+      ? ''
+      : text.stamp(
+          old ? relativeTime(updatedAt, $minuteClock) : clockTime(updatedAt),
+        ),
+  );
+  const exact = $derived(
+    old && updatedAt !== undefined
+      ? ` · ${text.stamp(dateTime(updatedAt))}`
+      : '',
   );
   /** Named after its text; the dot takes its colour from the same state. */
   const status = $derived(
@@ -73,7 +90,7 @@
     onclick={() => !refreshing && onRefresh()}
     disabled={!canRefresh}
     aria-disabled={refreshing ? 'true' : undefined}
-    title={demo ? text.refreshDemo : text.refreshLive}
+    title={`${demo ? text.refreshDemo : text.refreshLive}${exact}`}
     aria-label={!refreshing && stamp ? text.refreshStamp(stamp) : undefined}
   >
     {refreshing
