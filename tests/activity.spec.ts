@@ -288,6 +288,19 @@ test('a search of only spaces is no search in the activity list', async ({
   ).toBeVisible();
 });
 
+test('the Verlauf search finds a run by the number its row shows', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await openPage(page, 'runs');
+  const search = page.getByLabel('Verlauf durchsuchen');
+  for (const query of ['#8404', '8404']) {
+    await search.fill(query);
+    await expect(page.locator('article.run')).toHaveCount(1);
+    await expect(row(page, 8404)).toBeVisible();
+  }
+});
+
 test('a filter that lists nothing offers „Alle anzeigen“, which focuses „Alle“', async ({
   page,
 }) => {

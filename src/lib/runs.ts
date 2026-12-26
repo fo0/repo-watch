@@ -172,6 +172,16 @@ export function recentSummary(cells: readonly (Run | null)[]): string {
   );
 }
 
+/**
+ * Whether a search word names the run by its number: `#84` finds every number
+ * that starts so, as it is typed; without the sign only the whole number
+ * counts, or „22“ would find a run by any of the digits in it.
+ */
+const namesRun = (run: Run, term: string) =>
+  term.startsWith('#')
+    ? `#${run.id}`.startsWith(term)
+    : term === String(run.id);
+
 export function visibleRuns(
   snapshot: Snapshot,
   accountId: string,
@@ -202,7 +212,10 @@ export function visibleRuns(
       )
         return false;
       if (filter === 'recent' && isActive(run)) return false;
-      return matchesTerms(`${fullRepo(repo)} ${run.name} ${run.branch}`, terms);
+      return matchesTerms(
+        `${fullRepo(repo)} ${run.name} ${run.branch}`,
+        terms.filter((term) => !namesRun(run, term)),
+      );
     })
     .sort((a, b) => Number(isActive(b)) - Number(isActive(a)) || byStart(a, b));
 }
