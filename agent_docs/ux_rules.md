@@ -1,6 +1,6 @@
 # Owner UX rules (binding)
 
-Set by the owner (#18). They override every older UI statement in `README.md`, `docs/`, `docs/adr/` and `agent_docs/`. Read them before any UI change; the UI review checks each one (`agent_docs/review_process.md → UI Review`).
+Set by the owner (#18). They override every older UI statement in `README.md`, `docs/` and `agent_docs/`; an Accepted ADR that contradicts one stays binding until the owner says otherwise in chat (`agent_docs/adr_template.md → Lifecycle`). Read them before any UI change; the UI review checks each one (`agent_docs/review_process.md → UI Review`).
 
 1. **Compact first.** Single-line rows over cards. Smallest readable size. No decorative headings, badges or step lists.
 2. **Minimal text.** Labels, not sentences. At most one short help line per form. No explanatory paragraphs. Details go into tooltips. Never describe what the UI obviously does.
