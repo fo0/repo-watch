@@ -16,7 +16,7 @@
   import RunMenu from './RunMenu.svelte';
   import RunRow from './RunRow.svelte';
   import { minuteClock } from './clock';
-  import { holdFocus, nearestRow } from './focus';
+  import { holdFocus, landing, nearestRow } from './focus';
   import { m } from './i18n/index.svelte';
   import { runKey, type RunAccess } from './runAccess';
   import { HISTORY_LIMIT, isActive } from './runs';
@@ -92,14 +92,16 @@
    * A run that moves between the groups, e.g. when it completes, is drawn
    * anew in the other one, and so is the hint when its group goes: focus
    * moves to the new run toggle or hint instead of dropping to the page. From
-   * a run that leaves the list it goes to the nearest one left.
+   * a run that leaves the list it goes to the nearest one left, from the hint
+   * of the last group to the page's title.
    */
   let restoreFocus = () => {};
   $effect.pre(() => {
     void groups;
     restoreFocus = holdFocus((active) => {
       if (active.matches('.info-button'))
-        return () => document.querySelector<HTMLElement>('.info-button');
+        return () =>
+          document.querySelector<HTMLElement>('.info-button') ?? landing();
       return nearestRow(active, 'data-run', '.run-button');
     });
   });

@@ -187,6 +187,23 @@ test('in the Verlauf under „Aktiv“ the focus of an ended run goes to the nea
   await expect(page.locator('.page-title')).toBeFocused();
 });
 
+test('under „Aktiv“ the focused hint goes to the title once the last active run ended', async ({
+  page,
+}) => {
+  const mock = await openRuns(page);
+  await page.getByRole('button', { name: /^Aktiv/ }).click();
+  const hint = page.locator('.info-button');
+  await hint.focus();
+  await mock.configure({ ended: [9001, 9002] });
+  await page.keyboard.press('F5');
+  await expectOpen(page, [9003]);
+  await expect(hint).toBeFocused();
+  await mock.configure({ ended: [9001, 9002, 9003] });
+  await page.keyboard.press('F5');
+  await expect(hint).toHaveCount(0);
+  await expect(page.locator('.page-title')).toBeFocused();
+});
+
 for (const [where, last, before, change] of [
   // The overview lists ten: a newer push of another one takes the last place.
   ['overview', 'bulk-07-demo', 'bulk-06-demo', { pushed: 'bulk-13-demo' }],
