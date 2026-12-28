@@ -14,6 +14,7 @@ Native browser device-flow code, explicit gh credential import with metadata-onl
 
 - [x] Optional Windows login startup with direct tray launch; interactive acceptance remains in [Windows startup](WINDOWS_AUTOSTART.md).
 - [ ] Global shortcut preferences.
-- [ ] Cancel/re-run actions with explicit target context and operation deduplication.
+- [x] Cancel an open run with a two-click confirmation, sent once per press.
+- [ ] Re-run actions with explicit target context and operation deduplication.
 - [ ] Rich log viewing in addition to GitHub links.
 - [ ] Optional publisher-signed updates (Tauri updater feed) if the project chooses to sign releases.
