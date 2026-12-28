@@ -28,6 +28,8 @@ struct Remote {
     /// The newest page and every discovery-window page link a next page, as a burst of runs
     /// past the budget does.
     endless_created: bool,
+    /// GitHub's time, which its list answers name.
+    date: Option<String>,
 }
 struct Mock(Arc<Mutex<Remote>>);
 impl Transport for Mock {
@@ -55,6 +57,9 @@ impl Transport for Mock {
         }
         let query: BTreeMap<_, _> = uri.query_pairs().into_owned().collect();
         let mut headers = BTreeMap::new();
+        if let Some(date) = &remote.date {
+            headers.insert("Date".to_string(), date.clone());
+        }
         if (remote.endless_active && query.contains_key("status"))
             || (remote.endless_created && !query.contains_key("status"))
         {

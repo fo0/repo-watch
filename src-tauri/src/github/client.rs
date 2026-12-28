@@ -39,6 +39,8 @@ pub(super) struct ClientState<T> {
     backoff_until: BTreeMap<String, u64>,
     rate_limit_failures: BTreeMap<String, u32>,
     answered: BTreeSet<String>,
+    /// Seconds the local clock is ahead of GitHub's, by the last answer that named its time.
+    clock_ahead: i64,
 }
 
 /// All operations, including a complete pagination traversal, share one serialized queue.
@@ -56,6 +58,7 @@ impl<T: Transport> ApiClient<T> {
                 backoff_until: BTreeMap::new(),
                 rate_limit_failures: BTreeMap::new(),
                 answered: BTreeSet::new(),
+                clock_ahead: 0,
             }),
         }
     }
@@ -73,6 +76,14 @@ impl<T: Transport> ApiClient<T> {
             .lock()
             .map(|mut state| std::mem::take(&mut state.answered))
             .unwrap_or_default()
+    }
+
+    /// `now` by GitHub's clock, for what its times are compared with: a local clock that is far
+    /// off must not make a run look old. Without an answer yet, the local time.
+    pub(crate) fn github_time(&self, now: u64) -> u64 {
+        self.state.lock().map_or(now, |state| {
+            now.saturating_add_signed(state.clock_ahead.saturating_neg())
+        })
     }
 
     pub fn execute(&self, request: &ApiRequest, now: u64) -> Result<ApiResponse, ApiError> {
@@ -308,6 +319,10 @@ fn send_once<T: Transport>(
     let status = sent.as_ref().ok().map(|response| response.status);
     crate::app_log::request(request.method.name(), request.url.path(), status, started);
     let response = sent.map_err(ApiError::Transport)?;
+    let date = response.header("date");
+    if let Some(date) = date.and_then(|date| chrono::DateTime::parse_from_rfc2822(date).ok()) {
+        state.clock_ahead = i64::try_from(now).map_or(0, |now| now - date.timestamp());
+    }
     if response.body.len() > MAX_RESPONSE_BYTES {
         return Err(ApiError::InvalidResponse);
     }

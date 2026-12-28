@@ -57,6 +57,27 @@ fn a_run_github_still_queues_a_day_after_its_last_change_is_stuck_and_not_open()
 }
 
 #[test]
+fn a_local_clock_days_ahead_of_github_marks_no_waiting_run_as_stuck() {
+    let github = chrono::DateTime::parse_from_rfc3339("2026-10-31T10:05:00Z").unwrap();
+    let remote = Arc::new(Mutex::new(Remote {
+        active: vec![run(1, "queued")],
+        date: Some(github.to_rfc2822()),
+        ..Remote::default()
+    }));
+    let client = ApiClient::new(Mock(remote.clone()));
+    let ahead = github.timestamp() as u64 + 3 * STUCK_AFTER_SECONDS;
+    let runs = refresh_repo_runs(&client, &repo(), &[], None, ahead).unwrap();
+    assert_eq!(runs[0].status, RunStatus::Queued);
+
+    // A day later by GitHub's own clock it is stuck, also for a clock that runs behind.
+    let later = github + chrono::Duration::days(1);
+    remote.lock().unwrap().date = Some(later.to_rfc2822());
+    let behind = github.timestamp() as u64 - 60;
+    let runs = refresh_repo_runs(&client, &repo(), &runs, None, behind).unwrap();
+    assert_eq!(runs[0].status, RunStatus::Stuck);
+}
+
+#[test]
 fn a_rerun_of_an_old_run_is_queued_not_stuck_and_a_stuck_run_github_finishes_is_updated() {
     let updated = chrono::DateTime::parse_from_rfc3339("2026-10-31T10:01:00Z")
         .unwrap()
