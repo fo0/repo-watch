@@ -8,6 +8,7 @@ import { focusLost, hasDom, landing, neighbourRow, rowToggle } from './focus';
 import { errorMessage } from './format';
 import { hiddenKey } from './hiddenRepos';
 import { m } from './i18n/index.svelte';
+import { fullRepo } from './model';
 import type { Notices } from './notices.svelte';
 import { isActive, runStart } from './runs';
 import type { HiddenRepo, Repo, Run, Snapshot } from './types';
@@ -36,7 +37,8 @@ export interface ActionHost {
  * the run stays „wird abgebrochen“ until a snapshot reports it closed, since
  * GitHub's acceptance is not the run's end. A changed account clears the sets
  * below (`clear`): the snapshot of a request issued before still counts, but
- * its notices belong to the view that is gone.
+ * its notices belong to the view that is gone. Only a refused hide is told
+ * there too, by the repository's name: nothing else shows it.
  */
 export class Actions {
   /** Runs with an accepted or pending cancel request. */
@@ -160,7 +162,15 @@ export class Actions {
       await tick();
       if (focusLost()) (rowToggle(next) ?? landing())?.focus();
     } catch (cause) {
-      if (current()) this.#host.showNotice(errorMessage(cause), 'warning');
+      const message = errorMessage(cause);
+      if (current()) this.#host.showNotice(message, 'warning');
+      // Another account's view: only this notice says that nothing changed.
+      else
+        this.#host.notices.show({
+          key,
+          text: `${fullRepo(repo)}: ${message}`,
+          tone: 'warning',
+        });
     } finally {
       this.#drop('hiding', repo.id);
     }
