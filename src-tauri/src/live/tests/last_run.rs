@@ -95,6 +95,44 @@ fn a_failed_lookup_never_fails_the_metadata_and_stops_the_lookups_of_that_pass()
     assert_eq!(last_run(&snapshot, 13), Some("2026-09-15T08:00:00Z"));
 }
 
+#[test]
+fn a_lookup_without_an_answer_pauses_those_of_its_account_and_every_repository_gets_a_turn() {
+    let mut remote = Remote::new();
+    remote.repos.insert("github-1".into(), vec![1, 2, 3]);
+    remote.repos.insert("github-2".into(), vec![4]);
+    // GitHub answers everything but the last run of the workflow every repository has.
+    remote.workflow_runs_status.insert(9, 0);
+    let mut h = Harness::new("last-run-silent", remote, &["github-1", "github-2"]);
+    h.load(&["github-1:1", "github-1:2", "github-1:3", "github-2:4"]);
+    let asked = |h: &Harness| -> Vec<u64> {
+        (1..=4)
+            .filter(|repo| {
+                let path = format!("/fixture-{repo}/actions/workflows/9/runs");
+                h.remote()
+                    .requests
+                    .iter()
+                    .any(|(_, _, at)| at.contains(&path))
+            })
+            .collect()
+    };
+    // One wait per account and pass, and each pass asks for another repository first.
+    let mut passes = vec![asked(&h)];
+    for _ in 0..3 {
+        advance(METADATA_SECONDS);
+        h.remote().requests.clear();
+        let snapshot = h.live.refresh();
+        assert!(!snapshot.stale, "{:?}", snapshot.message);
+        passes.push(asked(&h));
+    }
+    assert_eq!(passes, [[1, 4], [2, 4], [3, 4], [1, 4]]);
+    // With the answers back, one pass reads them all again.
+    h.remote().workflow_runs_status.clear();
+    advance(METADATA_SECONDS);
+    h.remote().requests.clear();
+    h.live.refresh();
+    assert_eq!(asked(&h), [1, 2, 3, 4]);
+}
+
 fn capped_harness(name: &str) -> Harness {
     let mut remote = Remote::new();
     for id in 100..112 {
