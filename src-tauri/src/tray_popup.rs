@@ -1,7 +1,7 @@
 //! Main-window lifecycle. Hiding never destroys the webview or cancels a form,
 //! dispatch or browser authentication operation.
 use repowatch_core::i18n::tr;
-use repowatch_core::popup::{DismissAction, Dismissal, Rect, TrayGesture};
+use repowatch_core::popup::{stayed_closed, DismissAction, Dismissal, Openings, Rect, TrayGesture};
 use std::{sync::Mutex, time::Duration};
 #[cfg(not(windows))]
 use tauri::PhysicalPosition;
@@ -15,6 +15,7 @@ struct State {
     dismissal: Dismissal,
     anchor: Option<Rect>,
     gesture: TrayGesture,
+    openings: Openings,
     #[cfg(windows)]
     preferred_size: Option<(f64, f64)>,
     #[cfg(windows)]
@@ -134,6 +135,9 @@ fn show_at(app: &tauri::AppHandle, icon: Option<Rect>) -> Result<(), String> {
         window.unminimize().map_err(|e| e.to_string())?;
     }
     position(&window, icon).map_err(|e| e.to_string())?;
+    if let Ok(mut state) = app.state::<Popup>().0.lock() {
+        state.openings.opened();
+    }
     window.show().map_err(|e| e.to_string())?;
     window.set_focus().map_err(|e| e.to_string())?;
     // Also covers an OS-denied focus request (there may be no Focused(false)).
@@ -152,6 +156,18 @@ pub fn maybe_shown(app: &tauri::AppHandle) -> bool {
     app.get_webview_window("main").is_some_and(|window| {
         window.is_visible().unwrap_or(true) && !window.is_minimized().unwrap_or(false)
     })
+}
+
+/// How often the panel opened since the app started; `None` while that cannot be told.
+pub fn openings(app: &tauri::AppHandle) -> Option<u64> {
+    let popup = app.try_state::<Popup>()?;
+    let state = popup.0.lock().ok()?;
+    Some(state.openings.count())
+}
+
+/// Whether nobody opened the panel since `before` (`openings`), nor has it on screen now.
+pub fn closed_since(app: &tauri::AppHandle, before: Option<u64>) -> bool {
+    stayed_closed(before, openings(app), maybe_shown(app))
 }
 
 fn toggle_at(app: &tauri::AppHandle, icon: Option<Rect>) {
