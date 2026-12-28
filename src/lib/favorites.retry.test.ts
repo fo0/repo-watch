@@ -61,5 +61,10 @@ describe('Favorite undo that fails', () => {
     answer();
     await flush();
     expect(saving.offer()).toBeUndefined();
+    // Nothing else says that the favorite is gone for good.
+    expect(saving.panel.error).toBe('');
+    expect(saving.panel.notices.items).toMatchObject([
+      { text: `${saving.pin.label}: Mock: gesperrt`, tone: 'warning' },
+    ]);
   });
 });

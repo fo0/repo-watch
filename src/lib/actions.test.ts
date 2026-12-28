@@ -233,7 +233,7 @@ describe('An answer after an account switch', () => {
     expect(panel.snapshot!.pins).toEqual([]);
   });
 
-  it('keeps a refusal of either out of the new view', async () => {
+  it('names what a refusal is about, as the new view shows neither', async () => {
     const refused = deferred<Snapshot>();
     const { panel } = await setup({
       setRepoHidden: () => refused.promise,
@@ -247,7 +247,11 @@ describe('An answer after an account switch', () => {
     panel.changeAccount('demo-work');
     refused.reject(new Error('Nicht gespeichert.'));
     await Promise.all(changes);
-    expect(texts(panel)).toEqual([]);
+    expect(texts(panel)).toEqual([
+      'demo-dev/launch-kit-demo: Nicht gespeichert.',
+      'Windows build: Nicht gespeichert.',
+    ]);
+    expect(panel.notices.items.every(({ action }) => !action)).toBe(true);
     expect(panel.error).toBe('');
   });
 

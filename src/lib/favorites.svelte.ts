@@ -110,6 +110,7 @@ export class Favorites {
         this.saved(pin);
         panel.showNotice(m().favorites.notices.saved(pin.label));
       },
+      pin,
     );
   };
 
@@ -134,6 +135,7 @@ export class Favorites {
         pin
           ? this.#offerUndo(pin)
           : this.#panel.showNotice(m().favorites.notices.removed),
+      pin,
     );
     if (!(owned || row) || done === null) return;
     await tick();
@@ -251,6 +253,7 @@ export class Favorites {
         this.saved(pin);
         panel.showNotice(m().favorites.notices.restored(pin.label));
       },
+      pin,
       () => this.#offer(key, removed),
     );
     if (done !== null) await this.#focusAfterUndo(key, pin.id);
@@ -269,11 +272,13 @@ export class Favorites {
 
   /**
    * A mutation always accepts its own answer; it reports only in the view of
-   * the account it was made in.
+   * the account it was made in. A failure is told in any view, as nothing else
+   * shows it: elsewhere by a notice that names the favorite.
    */
   #change = (
     run: () => Promise<Snapshot>,
     report: () => void,
+    pin: Pin | undefined,
     failed?: () => void,
   ) =>
     this.#mutate(async () => {
@@ -283,9 +288,16 @@ export class Favorites {
         panel.accept(await run());
         if (panel.accountId === account) report();
       } catch (cause) {
-        if (panel.accountId !== account) return;
-        panel.error = errorMessage(cause);
-        failed?.();
+        const message = errorMessage(cause);
+        if (panel.accountId === account) {
+          panel.error = message;
+          failed?.();
+        } else if (pin)
+          panel.notices.show({
+            key: `${UNDO_PREFIX}${pin.id}`,
+            text: `${pin.label}: ${message}`,
+            tone: 'warning',
+          });
       }
     });
 }

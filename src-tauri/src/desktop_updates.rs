@@ -225,7 +225,7 @@ pub fn panel_shown(app: tauri::AppHandle) -> bool {
 /// Downloads and verifies the checked update, starts its installer and exits RepoWatch so
 /// the installer can replace the EXE; the installer relaunches the app. Resolves `false`
 /// when an automatic install (`automatic`) does not start: the setting is off, the version
-/// was tried automatically before, or the panel is on screen when the installer would start.
+/// was tried automatically before, or the panel was opened before the installer would start.
 #[tauri::command]
 pub async fn install_update(
     app: tauri::AppHandle,
@@ -241,34 +241,49 @@ pub async fn install_update(
         .map_err(|_| service_unavailable())?
         .clone()
         .ok_or(tr("Prüfe zuerst auf Updates.", "Check for updates first."))?;
+    let opened = crate::tray_popup::openings(&app);
     if automatic {
+        if !crate::tray_popup::closed_since(&app, opened) {
+            return Ok(false);
+        }
         let auto = crate::desktop::work(app.clone(), |engine| Ok(engine.auto_update())).await?;
         if !auto.allows(&candidate.version()) {
             return Ok(false);
         }
     }
+    let start = Start { automatic, opened };
     match candidate {
-        Candidate::Release(asset) => install_release(&app, asset, on_progress, automatic).await,
-        Candidate::Signed(update) => install_signed(&app, *update, on_progress, automatic).await,
+        Candidate::Release(asset) => install_release(&app, asset, on_progress, start).await,
+        Candidate::Signed(update) => install_signed(&app, *update, on_progress, start).await,
     }
 }
 
-/// The last step before an installer starts. A manual install always goes ahead. An
-/// automatic one waits while the panel is on screen, re-reads the setting and the loop
-/// guard (the user may have turned it off during the download) and records its version
-/// first, so a failed update is never retried automatically; a failed write stops it.
-async fn may_start(
-    app: &tauri::AppHandle,
+/// Who asked for an install, and how often the panel had been opened by then.
+#[derive(Clone, Copy)]
+struct Start {
     automatic: bool,
-    version: String,
-) -> Result<bool, String> {
-    if !automatic {
+    opened: Option<u64>,
+}
+
+/// The last step before an installer starts. A manual install always goes ahead. An
+/// automatic one gives way once the panel was opened during the download, also when it is
+/// hidden again: a dialog may be open in it, and the panel decides anew at its next check
+/// (`isIdle`). It re-reads the setting and the loop guard (the user may have turned it off
+/// meanwhile) and records its version first, so a failed update is never retried
+/// automatically; a failed write stops it.
+async fn may_start(app: &tauri::AppHandle, start: Start, version: String) -> Result<bool, String> {
+    if !start.automatic {
         return Ok(true);
     }
-    if crate::tray_popup::maybe_shown(app) {
+    if !crate::tray_popup::closed_since(app, start.opened) {
         return Ok(false);
     }
+    let popup = app.clone();
     crate::desktop::work(app.clone(), move |engine| {
+        // A refresh may have held the engine for a while.
+        if crate::tray_popup::openings(&popup) != start.opened {
+            return Ok(false);
+        }
         engine.claim_auto_update(&version)
     })
     .await
@@ -278,7 +293,7 @@ async fn install_release(
     app: &tauri::AppHandle,
     asset: Installer,
     on_progress: Channel<DownloadProgress>,
-    automatic: bool,
+    start: Start,
 ) -> Result<bool, String> {
     let total = asset.size;
     let version = asset.version.clone();
@@ -300,13 +315,13 @@ async fn install_release(
     })
     .await
     .map_err(|_| start_failed().to_string())??;
-    if !may_start(app, automatic, version).await? {
+    if !may_start(app, start, version).await? {
         return Ok(false);
     }
     // Per-user NSIS install (`installMode: currentUser`): no elevation needed. An automatic
     // install runs silently and relaunches into the tray (`installer::nsis_args`).
     Command::new(path)
-        .args(installer::nsis_args(automatic))
+        .args(installer::nsis_args(start.automatic))
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
@@ -323,7 +338,7 @@ async fn install_signed(
     app: &tauri::AppHandle,
     update: Update,
     on_progress: Channel<DownloadProgress>,
-    automatic: bool,
+    start: Start,
 ) -> Result<bool, String> {
     let mut downloaded = 0;
     let mut last_event = Instant::now();
@@ -355,7 +370,7 @@ async fn install_signed(
         })?;
     // download() verifies the complete package before returning installable bytes.
     let _ = on_progress.send(DownloadProgress::stage("installing"));
-    if !may_start(app, automatic, update.version.clone()).await? {
+    if !may_start(app, start, update.version.clone()).await? {
         return Ok(false);
     }
     // On Windows the plugin starts the installer and exits the process itself.

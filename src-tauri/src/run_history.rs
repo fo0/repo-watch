@@ -26,7 +26,8 @@ pub(crate) const STUCK_AFTER_SECONDS: u64 = 24 * 60 * 60;
 
 /// Marks a run GitHub still calls queued long after its last change as stuck. The age counts
 /// from `updated_at`, not creation: a re-run keeps its old `created_at`, and a run approved
-/// after days of waiting is queued only now. Waiting runs (environment approval,
+/// after days of waiting is queued only now; `now` is GitHub's time (`github_time`), so a
+/// local clock that is off marks nothing. Waiting runs (environment approval,
 /// concurrency) may legitimately wait for days and stay open.
 pub(crate) fn settle(mut run: Run, now: u64) -> Run {
     let age = chrono::DateTime::parse_from_rfc3339(&run.updated_at)
@@ -184,6 +185,8 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
     now: u64,
 ) -> Result<Vec<Run>, ScopeError> {
     let path = ["repos", &repo.owner, &repo.name, "actions", "runs"];
+    // The age of a run counts by GitHub's clock, which each answer names.
+    let answered_at = || client.github_time(now);
     let mut fresh = BTreeMap::new();
     // Separate active traversals keep long-running jobs outside the recent page visible.
     for status in ["queued", "in_progress", "waiting", "pending", "requested"] {
@@ -192,7 +195,7 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
             url(&path, &[("per_page", "100"), ("status", status)])?,
             now,
         )? {
-            for run in parse_list(&repo.id, &body, now)? {
+            for run in parse_list(&repo.id, &body, answered_at())? {
                 fresh.entry(run.id).or_insert(run);
             }
         }
@@ -208,7 +211,7 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
     )?;
     let mut listed = vec![];
     for body in &newest.bodies {
-        listed.extend(parse_list(&repo.id, body, now)?);
+        listed.extend(parse_list(&repo.id, body, answered_at())?);
     }
     if let Some(since) = since {
         // More runs than the newest page holds may have been created since the last poll: page
@@ -231,7 +234,7 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
                 now,
             )?;
             for body in window.bodies {
-                listed.extend(parse_list(&repo.id, &body, now)?);
+                listed.extend(parse_list(&repo.id, &body, answered_at())?);
             }
         }
     }
@@ -271,7 +274,7 @@ pub(crate) fn refresh_repo_runs<T: Transport>(
         }
         let value: Value = serde_json::from_slice(&response.body)
             .map_err(|_| tr("Run-Antwort ungültig.", "Invalid run response."))?;
-        let updated = settle(run_from_wire(&repo.id, &value)?, now);
+        let updated = settle(run_from_wire(&repo.id, &value)?, answered_at());
         if updated.id != run.id || updated.workflow_id != run.workflow_id {
             return Err(tr(
                 "Run-Antwort passt nicht zur Anfrage.",
@@ -436,7 +439,7 @@ pub(crate) fn follow_dispatched<T: Transport>(
             Ok(response) if resource_gone(response.status) => false,
             Ok(response) => match tracker.parse(&response) {
                 Ok(run) => {
-                    let run = settle(run, now);
+                    let run = settle(run, client.github_time(now));
                     let open = run.status.is_open();
                     runs.push(run);
                     open

@@ -180,6 +180,16 @@ describe('Actions.setHidden', () => {
       { text: 'Einstellung konnte nicht gespeichert werden.', tone: 'warning' },
     ]);
     expect(refused.actions.hiding.size).toBe(0);
+    // In another account's view the refusal names the repository.
+    const pending = refused.actions.setHidden(tools(refused), true);
+    refused.changeAccount('demo-personal');
+    await pending;
+    expect(refused.notices.items).toMatchObject([
+      {
+        text: 'example-org/runner-tools-demo: Einstellung konnte nicht gespeichert werden.',
+        tone: 'warning',
+      },
+    ]);
     const panel = await setup();
     await panel.actions.setHidden(tools(panel), true);
     panel.changeAccount('demo-personal');

@@ -1,10 +1,11 @@
 //! The latest run of workflows the run history does not show. The history keeps only the
 //! newest completed runs per repository, so a rarely run workflow, such as a release, falls
 //! out of it; one lookup per such workflow names when it last ran.
-use super::{schedule::METADATA_SECONDS, url, LiveStore};
+use super::{refresh::UNREACHABLE, schedule::METADATA_SECONDS, url, LiveStore};
 use crate::{
     github::{run_started_at, ApiError, Transport},
     models::*,
+    run_history::ScopeError,
 };
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -19,8 +20,15 @@ impl<T: Transport> LiveStore<T> {
     /// turns, the window moving on by `MAX_RUN_LOOKUPS` with each metadata read, so every
     /// workflow gets a value however many there are. Best effort: a failed lookup never
     /// fails the metadata scope. It sends no further lookup for this repository in this
-    /// pass, and the workflows it leaves out keep their last known value.
-    pub(super) fn fill_last_runs(&self, repo: &Repo, workflows: &mut [Workflow], now: u64) {
+    /// pass, and the workflows it leaves out keep their last known value. Returns whether a
+    /// lookup got no answer in time; with `paused`, after one of the account, it sends none.
+    pub(super) fn fill_last_runs(
+        &self,
+        repo: &Repo,
+        workflows: &mut [Workflow],
+        paused: bool,
+        now: u64,
+    ) -> bool {
         let known: BTreeSet<u64> = self
             .data
             .runs
@@ -52,7 +60,8 @@ impl<T: Transport> LiveStore<T> {
         }
         order.extend(others);
         let mut lookups = 0;
-        let mut failed = false;
+        let mut failed = paused;
+        let mut unanswered = false;
         for index in order {
             let workflow = &mut workflows[index];
             let last = previous.get(&workflow.id).map(|at| (*at).to_owned());
@@ -61,12 +70,14 @@ impl<T: Transport> LiveStore<T> {
             } else {
                 lookups += 1;
                 self.latest_run_at(repo, workflow.id, now)
-                    .unwrap_or_else(|_| {
+                    .unwrap_or_else(|error| {
                         failed = true;
+                        unanswered = ScopeError::from(error) == UNREACHABLE;
                         last
                     })
             };
         }
+        unanswered
     }
     /// The start of the workflow's newest run: one cached page of one entry.
     fn latest_run_at(

@@ -20,7 +20,7 @@ use crate::{
 use std::collections::{BTreeMap, BTreeSet};
 
 /// No answer in time. It may be the network or this one request, so it holds no account.
-const UNREACHABLE: ScopeError = ScopeError::Transient(Cause::Unreachable);
+pub(super) const UNREACHABLE: ScopeError = ScopeError::Transient(Cause::Unreachable);
 
 /// The suffix naming how many further items a notice leaves out.
 pub(super) fn more_count(count: usize) -> String {
@@ -91,7 +91,13 @@ impl<T: Transport> LiveStore<T> {
     /// A repository's branches, tags and workflows. Its listings are the scope: one that fails
     /// is the error. A single file that could not be read this time keeps what is known of
     /// its workflow (not startable if nothing is) and only asks for an early retry.
-    fn repo_metadata(&self, repo: &Repo, now: u64) -> Result<Metadata, ScopeError> {
+    /// `lookups_paused` leaves out the last runs of its workflows (`fill_last_runs`).
+    fn repo_metadata(
+        &self,
+        repo: &Repo,
+        lookups_paused: bool,
+        now: u64,
+    ) -> Result<Metadata, ScopeError> {
         let base = ["repos", repo.owner.as_str(), repo.name.as_str()];
         let mut listing = RefListing::default();
         for (kind, names) in [
@@ -160,11 +166,12 @@ impl<T: Transport> LiveStore<T> {
                 .remove(&workflow.id)
                 .unwrap_or_else(|| vec![repo.default_branch.clone()]);
         }
-        self.fill_last_runs(repo, &mut workflows, now);
+        let unanswered = self.fill_last_runs(repo, &mut workflows, lookups_paused, now);
         Ok(Metadata {
             workflows,
             unusable,
             incomplete,
+            unanswered,
         })
     }
     /// Every account and repository refreshes on its own: a failing scope keeps its last
@@ -225,7 +232,8 @@ impl<T: Transport> LiveStore<T> {
             if self.schedule.metadata_due(&repo.id, now)
                 && !issues.unreachable.contains(&repo.account_id)
             {
-                match self.repo_metadata(repo, now) {
+                let lookups_paused = issues.lookups_paused.contains(&repo.account_id);
+                match self.repo_metadata(repo, lookups_paused, now) {
                     Ok(read) => {
                         for line in self.file_log.lines(repo, read.unusable) {
                             crate::app_log::info(&line);
@@ -233,6 +241,14 @@ impl<T: Transport> LiveStore<T> {
                         self.schedule.metadata_read(&repo.id, None, now);
                         if read.incomplete {
                             self.schedule.metadata_soon(&repo.id, now);
+                        }
+                        // The same for the lookups alone: the account's other repositories do
+                        // without theirs in this pass and come first in the next one.
+                        if !lookups_paused {
+                            self.schedule.lookups_sent(&repo.id, !read.unanswered);
+                            if read.unanswered {
+                                issues.lookups_paused.insert(repo.account_id.clone());
+                            }
                         }
                         self.data.workflows.retain(|w| w.repo_id != repo.id);
                         self.data.workflows.extend(read.workflows);
@@ -447,6 +463,8 @@ struct Metadata {
     unusable: BTreeMap<String, String>,
     /// A file or the environments could not be read this time.
     incomplete: bool,
+    /// The lookup of a workflow's last run got no answer in time.
+    unanswered: bool,
 }
 
 /// Per-refresh bookkeeping: failing scopes, the accounts that sit this refresh out and those
@@ -456,6 +474,8 @@ struct RefreshIssues {
     blocked: BTreeSet<String>,
     /// Accounts with a request that got no answer: no further metadata in this refresh.
     unreachable: BTreeSet<String>,
+    /// Accounts where the lookup of a last run got no answer: no further one in this refresh.
+    lookups_paused: BTreeSet<String>,
     failures: Vec<Failure>,
     answered: BTreeSet<String>,
 }

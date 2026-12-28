@@ -105,6 +105,28 @@ pub enum DismissAction {
     Hide,
 }
 
+/// Counts how often the panel opened, for work that waits out a long step in the background
+/// (an automatic update downloads) and must not end what the user began meanwhile: a dialog
+/// or a start can only come from an opened panel, and hiding it again does not end them.
+#[derive(Default)]
+pub struct Openings(u64);
+
+impl Openings {
+    pub fn opened(&mut self) {
+        self.0 = self.0.wrapping_add(1);
+    }
+
+    pub fn count(&self) -> u64 {
+        self.0
+    }
+}
+
+/// Whether the panel stayed closed since `before` was counted. A count that cannot be read
+/// counts as opened, like a window that cannot say whether it is `shown`.
+pub fn stayed_closed(before: Option<u64>, now: Option<u64>, shown: bool) -> bool {
+    !shown && before.is_some() && before == now
+}
+
 #[derive(Default)]
 pub struct TrayGesture {
     ignore_release: bool,
@@ -262,6 +284,22 @@ mod tests {
         let newer_blur = dismissal.invalidate();
         assert!(!dismissal.is_current(blur));
         assert!(dismissal.is_current(newer_blur));
+    }
+
+    #[test]
+    fn a_panel_opened_and_hidden_again_during_a_download_is_noticed() {
+        let mut openings = Openings::default();
+        openings.opened(); // an earlier visit, over before the download
+        let before = Some(openings.count());
+        assert!(stayed_closed(before, Some(openings.count()), false));
+        openings.opened(); // a dialog opens now and stays open once the panel is hidden
+        assert!(!stayed_closed(before, Some(openings.count()), true));
+        assert!(!stayed_closed(before, Some(openings.count()), false));
+        // The next try counts from here; what cannot be read never lets it start.
+        let before = Some(openings.count());
+        assert!(stayed_closed(before, Some(openings.count()), false));
+        assert!(!stayed_closed(before, None, false));
+        assert!(!stayed_closed(None, None, false));
     }
 
     #[test]

@@ -26,9 +26,11 @@ pub(super) struct Schedule {
     partial: BTreeSet<String>,
     /// The turn of the last failed metadata read of a repository, until one succeeds.
     unread: BTreeMap<String, u64>,
+    /// The same for the lookups of its workflows' last runs, when one got no answer.
+    unanswered: BTreeMap<String, u64>,
     /// The same for its run polls.
     unpolled: BTreeMap<String, u64>,
-    /// Counts the failures of both. Not the time: that ties within a pass, and a clock set
+    /// Counts the failures of all. Not the time: that ties within a pass, and a clock set
     /// back would put the latest failure first.
     turn: u64,
     held: BTreeMap<String, (u64, ScopeError)>,
@@ -49,6 +51,7 @@ impl Schedule {
             failed: BTreeMap::new(),
             partial: BTreeSet::new(),
             unread: BTreeMap::new(),
+            unanswered: BTreeMap::new(),
             unpolled: BTreeMap::new(),
             turn: 0,
             held: BTreeMap::new(),
@@ -128,6 +131,15 @@ impl Schedule {
         self.metadata
             .insert(repo.to_owned(), now.saturating_add(delay));
     }
+    /// The repository's last-run lookups were sent. One left out of a pass keeps its turn.
+    pub(super) fn lookups_sent(&mut self, repo: &str, answered: bool) {
+        if answered {
+            self.unanswered.remove(repo);
+        } else {
+            self.turn += 1;
+            self.unanswered.insert(repo.to_owned(), self.turn);
+        }
+    }
     /// What keeps the repository's metadata from being current while its retry waits; an
     /// unauthorized account reports its hold instead.
     pub(super) fn metadata_failed(&self, repo: &str) -> Option<&ScopeError> {
@@ -135,11 +147,12 @@ impl Schedule {
             .get(repo)
             .filter(|error| matches!(error, ScopeError::Transient(_)))
     }
-    /// Orders metadata reads: a repository whose last read failed comes after the others, the
-    /// latest failure last. One that never answers ends a pass (`RefreshIssues`), so
-    /// it must not stand before those it would keep from being read.
+    /// Orders metadata reads: a repository whose last read or lookup failed comes after the
+    /// others, the latest failure last. One that never answers ends a pass (`RefreshIssues`),
+    /// or its lookups, so it must not stand before those it would keep from being read.
     pub(super) fn metadata_turn(&self, repo: &str) -> Option<u64> {
-        self.unread.get(repo).copied()
+        let turn = |of: &BTreeMap<String, u64>| of.get(repo).copied();
+        turn(&self.unread).max(turn(&self.unanswered))
     }
     /// Orders run polls by the same rule.
     pub(super) fn runs_turn(&self, repo: &str) -> Option<u64> {
@@ -181,6 +194,7 @@ impl Schedule {
         self.failed.remove(repo);
         self.partial.remove(repo);
         self.unread.remove(repo);
+        self.unanswered.remove(repo);
         self.unpolled.remove(repo);
     }
     pub(super) fn hold(&mut self, account: &str, error: ScopeError, now: u64) {

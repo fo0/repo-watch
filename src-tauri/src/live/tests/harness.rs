@@ -116,7 +116,7 @@ pub(super) struct Remote {
     /// Older runs per repository that only a workflow's run listing still shows: the
     /// repository's run list no longer reaches them.
     pub(super) archived: BTreeMap<u64, Vec<Value>>,
-    /// Status a workflow's run listing answers with, by workflow ID.
+    /// Status a workflow's run listing answers with, by workflow ID; 0: it times out.
     pub(super) workflow_runs_status: BTreeMap<u64, u16>,
     /// Every request as `(account, method, path?query)`.
     pub(super) requests: Vec<(String, Method, String)>,
@@ -215,7 +215,7 @@ impl Remote {
             ["actions", "workflows", id, "runs"] => {
                 let id: u64 = id.parse().unwrap();
                 if let Some(status) = self.workflow_runs_status.get(&id) {
-                    return json(*status, serde_json::json!({}));
+                    return failing(*status);
                 }
                 let mut listed: Vec<_> = [&self.runs, &self.archived]
                     .into_iter()
