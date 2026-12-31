@@ -212,3 +212,56 @@ test('removing the last favorite row with the keyboard focuses the section’s m
     }),
   ).toBeFocused();
 });
+
+test('Ctrl+Z takes the newest removal back, one per press, but not from a text field or behind a dialog', async ({
+  page,
+}) => {
+  const dialog = await openLaunch(page);
+  await dialog.getByText('Als Favorit speichern', { exact: true }).click();
+  await dialog.getByLabel('Name des Favoriten').fill('Quick build');
+  await dialog
+    .getByRole('button', { name: 'Favorit speichern', exact: true })
+    .click();
+  await dialog.getByRole('button', { name: 'Abbrechen', exact: true }).click();
+  await openPage(page, 'overview');
+  const cards = page.locator('.pin-row');
+  // An undo takes its offer away at once, before the favorite is back.
+  const offers = page.getByRole('button', { name: 'Rückgängig', exact: true });
+  for (const label of ['Windows build', 'Quick build']) {
+    await page
+      .getByRole('button', {
+        name: `launch-kit-demo · ${label} aus Favoriten entfernen`,
+      })
+      .focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('status').filter(removed(label))).toBeVisible();
+  }
+  await expect(cards).toHaveCount(0);
+
+  const search = page.getByLabel('Übersicht durchsuchen');
+  await search.focus();
+  await page.keyboard.press('Control+z');
+  await expect(offers).toHaveCount(2);
+  await page.keyboard.press('Control+Comma');
+  const settings = page.getByRole('dialog', { name: 'Einstellungen' });
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Control+z');
+  await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
+  await expect(offers).toHaveCount(2);
+
+  const maximize = maximizeButton(page, 'favorites');
+  await maximize.focus();
+  await page.keyboard.down('Control');
+  await page.keyboard.down('z');
+  await expect(cards).toHaveCount(1);
+  await page.keyboard.down('z'); // held: a repeat
+  await page.keyboard.up('z');
+  await expect(offers).toHaveCount(1);
+  await expect(templateCard(page, 'Quick build')).toBeVisible();
+  await page.keyboard.press('z');
+  await page.keyboard.up('Control');
+  await expect(templateCard(page, 'Windows build')).toBeVisible();
+  // The place in the panel stays the user's.
+  await expect(maximize).toBeFocused();
+});

@@ -105,6 +105,7 @@ export const shell: typeof German = {
     '↓ / ↑ – Next / previous result',
     'F5 or Ctrl+R – Refresh',
     'Ctrl+1, 2, 3 – Maximize Repositories, History, Favorites; again to go back',
+    'Ctrl+Z – Bring back a removed favorite or hidden repository',
     'Ctrl+, – Settings',
     'Esc – Clear or leave search, close menu or dialog, back to overview',
   ],

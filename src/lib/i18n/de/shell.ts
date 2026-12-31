@@ -112,6 +112,7 @@ export const shell = {
     '↓ / ↑ – nächster / vorheriger Treffer',
     'F5 oder Strg+R – Aktualisieren',
     'Strg+1, 2, 3 – Repositories, Verlauf, Favoriten maximieren; nochmal zurück',
+    'Strg+Z – Entfernten Favoriten oder ausgeblendetes Repository zurückholen',
     'Strg+, – Einstellungen',
     'Esc – Suche leeren oder verlassen, Menü oder Dialog schließen, zurück zur Übersicht',
   ],
