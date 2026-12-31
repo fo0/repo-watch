@@ -2,7 +2,8 @@
   import Icon from './Icon.svelte';
   import { avatarLetter } from './format';
   import { m } from './i18n/index.svelte';
-  import { menu, openingFocus, type MenuFocus } from './menu';
+  import { menu } from './menu';
+  import { MenuButton } from './menuButton.svelte';
   import { place } from './menuPlace';
   import type { Account, Snapshot } from './types';
 
@@ -38,9 +39,7 @@
   } = $props();
 
   const id = $props.id();
-  let open = $state(false);
-  let initial = $state<MenuFocus>('first');
-  let trigger = $state<HTMLButtonElement>();
+  const button = new MenuButton();
 
   const active = $derived(accounts.find((account) => account.id === accountId));
   // Natively '' means no deliberate choice yet; only the demo has an aggregate.
@@ -76,39 +75,20 @@
 
   // A settings change that starts meanwhile closes the menu.
   $effect(() => {
-    if (disabled) open = false;
+    if (disabled) button.close();
   });
 
   /** Moves focus to the menu button, e.g. after a demo connection. */
   export function focus() {
-    trigger?.focus();
+    button.trigger?.focus();
   }
   /** Opens the menu on its first entry, e.g. from „Konto wählen“. */
   export function openMenu() {
-    if (!disabled) show('first');
+    if (!disabled) button.show();
   }
 
-  function show(focus: MenuFocus) {
-    initial = focus;
-    open = true;
-  }
-  function close() {
-    open = false;
-  }
-  function onTriggerKey(event: KeyboardEvent) {
-    const focus = openingFocus(event.key);
-    if (!focus) return;
-    event.preventDefault();
-    show(focus);
-  }
-  /** Closes first, so a dialog opened next records the button as its opener. */
-  function run(action: () => void) {
-    trigger?.focus();
-    open = false;
-    action();
-  }
   function choose(id: string) {
-    run(() => {
+    button.run(() => {
       if (id !== accountId) onChange(id);
     });
   }
@@ -139,21 +119,21 @@
     aria-label={m().accounts.menu.active}
   >
     <button
-      bind:this={trigger}
+      bind:this={button.trigger}
       type="button"
       class="account-trigger"
-      class:open
+      class:open={button.open}
       aria-haspopup="menu"
-      aria-expanded={open}
-      aria-controls={open ? `${id}-menu` : undefined}
+      aria-expanded={button.open}
+      aria-controls={button.open ? `${id}-menu` : undefined}
       aria-label={m().accounts.menu.switchTo(
         active || !native ? m().accounts.menu.named(label) : label,
       )}
       aria-describedby={reason ? `${id}-reason` : undefined}
       title={reason ? `${label}\n${reason}` : label}
       {disabled}
-      onclick={() => (open ? (open = false) : show('first'))}
-      onkeydown={onTriggerKey}
+      onclick={button.toggle}
+      onkeydown={button.onKey}
     >
       <span class="avatar" class:current={!!letter} aria-hidden="true">
         {#if letter}{letter}{:else}<Icon
@@ -169,7 +149,7 @@
         {reason}
       </span>{/if}
   </div>
-  {#if open}
+  {#if button.open}
     <!-- tabindex="-1": a press on the label, separator or padding focuses the
          menu itself instead of the page, so focusout does not close it. -->
     <div
@@ -178,8 +158,8 @@
       role="menu"
       tabindex="-1"
       aria-label={m().accounts.menu.switch}
-      use:place={{ trigger, pointer: null, onClose: close }}
-      use:menu={{ trigger, initial, onClose: close }}
+      use:place={button.options}
+      use:menu={button.options}
     >
       <!-- Natively without a connected account there is nothing to choose. -->
       {#if !native || accounts.length}
@@ -203,7 +183,7 @@
         class="menu-item"
         role="menuitem"
         tabindex="-1"
-        onclick={() => run(onConnect)}
+        onclick={() => button.run(onConnect)}
       >
         <Icon name="userPlus" size={16} />{m().accounts.menu.connect}
       </button>
@@ -212,7 +192,7 @@
         class="menu-item"
         role="menuitem"
         tabindex="-1"
-        onclick={() => run(onManage)}
+        onclick={() => button.run(onManage)}
       >
         <Icon name="settings" size={16} />{m().accounts.menu.manage}
       </button>
