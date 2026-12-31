@@ -3,8 +3,9 @@
   import { copyLink, openRunLink } from './RunLink.svelte';
   import type { NoticeTone } from './StatusBanners.svelte';
   import { m } from './i18n/index.svelte';
-  import { menu, openingFocus, type MenuFocus } from './menu';
-  import { place, type Point } from './menuPlace';
+  import { menu } from './menu';
+  import { MenuButton } from './menuButton.svelte';
+  import { place } from './menuPlace';
   import { fullRepo } from './model';
   import { safeGitHubUrl, safeRepoUrl } from './safeGitHubUrl';
   import type { Repo, Run } from './types';
@@ -32,11 +33,7 @@
   } = $props();
 
   const id = $props.id();
-  let open = $state(false);
-  let initial = $state<MenuFocus>('first');
-  /** Where a right click opened the menu; null: under the button. */
-  let pointer = $state<Point | null>(null);
-  let trigger = $state<HTMLButtonElement>();
+  const button = new MenuButton();
 
   const name = $derived(fullRepo(repo));
   const runUrl = $derived(latest ? safeGitHubUrl(latest.htmlUrl) : null);
@@ -47,32 +44,10 @@
     if (repoUrl) void copyLink(repoUrl, onNotice, m().repos.menu.copyFailed);
   }
 
-  function show(focus: MenuFocus, at: Point | null = null) {
-    initial = focus;
-    pointer = at;
-    open = true;
-  }
-  /** Closes first, so focus is on the button when the action runs. */
-  function run(action: () => void) {
-    trigger?.focus();
-    open = false;
-    action();
-  }
-  function onTriggerKey(event: KeyboardEvent) {
-    const focus = openingFocus(event.key);
-    if (!focus) return;
-    event.preventDefault();
-    show(focus);
-  }
-
-  function close() {
-    open = false;
-  }
-
   // A right click on the repository's row opens the same menu at the pointer,
   // but on a run state that opens its run: there the run's own menu opens.
   $effect(() => {
-    const row = trigger?.closest<HTMLElement>('[data-repo-id]');
+    const row = button.trigger?.closest<HTMLElement>('[data-repo-id]');
     if (!row) return;
     const onContext = (event: MouseEvent) => {
       const target = event.target instanceof Element ? event.target : null;
@@ -80,9 +55,9 @@
       event.preventDefault();
       // Inside the open menu a right click changes nothing.
       if (target?.closest('[role="menu"]')) return;
-      trigger?.focus();
+      button.trigger?.focus();
       // The context-menu key reports no pointer: open under the button.
-      show(
+      button.show(
         'first',
         event.button === 2 ? { x: event.clientX, y: event.clientY } : null,
       );
@@ -94,21 +69,21 @@
 
 <div class="repo-menu">
   <button
-    bind:this={trigger}
+    bind:this={button.trigger}
     type="button"
     class="icon-button repo-menu-button"
-    class:open
+    class:open={button.open}
     aria-haspopup="menu"
-    aria-expanded={open}
-    aria-controls={open ? `${id}-menu` : undefined}
+    aria-expanded={button.open}
+    aria-controls={button.open ? `${id}-menu` : undefined}
     aria-label={m().repos.menu.actionsFor(name)}
     title={m().repos.menu.actionsTitle}
-    onclick={() => (open ? (open = false) : show('first'))}
-    onkeydown={onTriggerKey}
+    onclick={button.toggle}
+    onkeydown={button.onKey}
   >
     <Icon name="more" size={16} />
   </button>
-  {#if open}
+  {#if button.open}
     <!-- tabindex="-1": a press on the padding focuses the menu
          itself, so focusout does not close it. -->
     <div
@@ -117,8 +92,8 @@
       role="menu"
       tabindex="-1"
       aria-label={m().repos.menu.actionsFor(name)}
-      use:place={{ trigger, pointer, onClose: close }}
-      use:menu={{ trigger, initial, onClose: close }}
+      use:place={button.options}
+      use:menu={button.options}
     >
       {#if latest}{#if runUrl}<a
             class="menu-item"
@@ -128,10 +103,10 @@
             target="_blank"
             rel="noopener noreferrer"
             onclick={(event) =>
-              run(() => openRunLink(event, runUrl, native, linkError))}
+              button.run(() => openRunLink(event, runUrl, native, linkError))}
             onauxclick={(event) => {
               if (event.button === 1)
-                run(() => openRunLink(event, runUrl, native, linkError));
+                button.run(() => openRunLink(event, runUrl, native, linkError));
             }}
           >
             <Icon name="external" size={16} />{m().repos.menu.openLastRun}
@@ -158,7 +133,7 @@
           : demo
             ? m().repos.demoRepoNoLink
             : m().repos.repoNoLink}
-        onclick={() => run(copy)}
+        onclick={() => button.run(copy)}
       >
         <Icon name="copy" size={16} />{m().repos.menu.copyLink}
       </button>
@@ -168,7 +143,7 @@
         role="menuitem"
         tabindex="-1"
         title={hidden ? m().repos.menu.showTitle : m().repos.menu.hideTitle}
-        onclick={() => run(() => onHide(!hidden))}
+        onclick={() => button.run(() => onHide(!hidden))}
       >
         <Icon name={hidden ? 'eye' : 'eyeOff'} size={16} />{hidden
           ? m().repos.menu.show

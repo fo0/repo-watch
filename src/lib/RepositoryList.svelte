@@ -73,7 +73,10 @@
 
 {#snippet dot()}<span class="meta-dot" aria-hidden="true">·</span>{/snippet}
 
-{#snippet tag({ permission }: Repo)}<span class="repository-tag">
+{#snippet tag({ permission }: Repo)}<span
+    class="repository-tag"
+    data-permission={permission}
+  >
     {permission === 'read' ? m().repos.list.readOnly : m().repos.list.noAccess}
   </span>{/snippet}
 

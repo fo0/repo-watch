@@ -412,6 +412,7 @@ test('the search hint lists the keyboard shortcuts', async ({ page }) => {
     'Tippen, / oder Strg+F – Suche',
     'F5 oder Strg+R',
     'Strg+1, 2, 3',
+    'Strg+Z',
     'Strg+,',
     'Esc',
   ])

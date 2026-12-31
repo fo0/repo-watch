@@ -44,7 +44,10 @@ test('„Ausblenden“ removes a repository and its runs at once and offers „R
   await expect(repoRow(page, HIDDEN)).toHaveCount(0);
   await expect(repoRow(page, NEXT)).toBeVisible();
   const hidden = notice(page, 'runner-tools-demo ausgeblendet');
-  await hidden.getByRole('button', { name: 'Rückgängig', exact: true }).click();
+  await expect(
+    hidden.getByRole('button', { name: 'Rückgängig', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Control+z');
   await expect(repoRow(page, HIDDEN)).toBeVisible();
   await expect(repoRow(page, NEXT)).toHaveCount(0);
   await expect(notice(page, 'runner-tools-demo eingeblendet')).toBeVisible();

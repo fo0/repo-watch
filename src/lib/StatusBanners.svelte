@@ -13,6 +13,7 @@
   } from './focus';
   import { m } from './i18n/index.svelte';
   import type { Notice } from './notices.svelte';
+  import { isTypingTarget } from './shortcuts';
   import type { Snapshot, UpdateInfo } from './types';
   import type { Page } from './view.svelte';
 
@@ -55,6 +56,31 @@
     if (banner?.contains(document.activeElement))
       focusAfterNotice(neighbourNotice(banner));
     dismissedUpdate = version;
+  }
+
+  /** A notice about another account than the one shown offers no action. */
+  const here = (notice: Notice) =>
+    !notice.accountId || showsAccount(notice.accountId);
+  /**
+   * Ctrl+Z presses the newest „Rückgängig“ on offer, which by Tab is out of
+   * reach within its 8 s on a long list. One per press, not one per repeat; a
+   * text field keeps the key for its own text.
+   */
+  function undoNewest(event: KeyboardEvent) {
+    const { ctrlKey, metaKey, altKey, shiftKey, repeat, target } = event;
+    if (!(ctrlKey || metaKey) || altKey || shiftKey) return;
+    if (event.key.toLowerCase() !== 'z' || repeat || paused) return;
+    if (event.defaultPrevented || isTypingTarget(target)) return;
+    const offer = notices
+      .filter((item) => item.action?.label === m().common.undo && here(item))
+      .at(-1);
+    if (!offer) return;
+    event.preventDefault();
+    dock
+      ?.querySelector<HTMLElement>(
+        `[data-notice="${CSS.escape(offer.key)}"] .text-button`,
+      )
+      ?.click();
   }
 
   let dock = $state<HTMLElement>();
@@ -120,6 +146,8 @@
   });
 </script>
 
+<svelte:window onkeydown={undoNewest} />
+
 <!-- Between the list and the footer: a banner that comes or goes moves no row
      and shows wherever the list is scrolled to. -->
 <div class="notice-dock" bind:this={dock}>
@@ -154,9 +182,8 @@
       </span>
     </div>{/if}
   {#each notices as notice (notice.id)}
-    {@const here = !notice.accountId || showsAccount(notice.accountId)}
-    {@const runId = here ? notice.runId : undefined}
-    {@const action = here ? notice.action : undefined}
+    {@const runId = here(notice) ? notice.runId : undefined}
+    {@const action = here(notice) ? notice.action : undefined}
     <NoticeBanner
       key={notice.key}
       text={notice.text}
