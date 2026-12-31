@@ -130,11 +130,13 @@
   gap: 6px;
   white-space: nowrap;
 }
-/* Next to a named run there is no room for „Nur Lesen“ in a narrow window:
-   it goes to assistive tech, and the expanded card says it at each workflow
-   that has a manual start. */
+/* Next to a named run, or before the time of the last one, there is no room
+   for „Nur Lesen“ in a narrow window: it goes to assistive tech, and the
+   expanded card says it at each workflow that has a manual start. „Kein
+   Zugriff“ stays: what the row shows is not current then. */
 @media (max-width: 460px) {
-  .repository-status:has(.repository-open) ~ .repository-tag {
+  .repository-status:has(.repository-open) ~ .repository-tag,
+  .repository-tag[data-permission='read']:has(~ .repository-last) {
     position: absolute;
     width: 1px;
     height: 1px;

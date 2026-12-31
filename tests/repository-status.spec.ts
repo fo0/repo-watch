@@ -198,6 +198,32 @@ for (const width of [480, 360])
     await expect(time(page).locator('time')).toHaveText('vor 6 Min.');
   });
 
+for (const width of [480, 460, 420, 360])
+  test(`a read-only repository says when it last ran at ${width}px`, async ({
+    page,
+  }) => {
+    await openRepoRuns(page, {
+      flows: FLOWS,
+      // The longest status there is.
+      runs: [run(9001, BUILD, 95, 93, { conclusion: 'failure' })],
+      permission: 'read',
+      width,
+    });
+    await expect(status(page)).toHaveText('Fehlgeschlagen');
+    // Without room the time drops out onto a clipped second line.
+    const [line, last] = [
+      (await time(page).boundingBox())!,
+      (await time(page).locator('time').boundingBox())!,
+    ];
+    expect(last.y + last.height).toBeLessThanOrEqual(line.y + line.height + 1);
+    // „Nur Lesen“ makes room for it and stays in the row's name.
+    await expect(card(page).locator('.repository-tag')).toHaveCSS(
+      'clip-path',
+      width > 460 ? 'none' : 'inset(50%)',
+    );
+    await expect(toggle(page)).toHaveAccessibleName(/ Nur Lesen .*vor 2 Min\./);
+  });
+
 /** Half of its usual time, beyond it, unknown, waiting: newest first. */
 const CELLS = [
   run(9004, CHECKS, 3, 2, open('waiting')),
