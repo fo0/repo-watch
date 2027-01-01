@@ -1,7 +1,7 @@
 /*
- * Panel stylesheet entry. Order matters: later files override earlier ones
- * (the sheet grew by appending patches), so keep the numeric prefixes in order.
- * Tokens come first: every later file reads them.
+ * Panel stylesheet entry. Order matters: later files override earlier ones, so
+ * keep the numeric prefixes in order. Tokens come first: every later file reads
+ * them. A change to a rule goes into that rule, not into a later file.
  */
 @import './00-tokens.css';
 @import './00-base.css';
@@ -12,9 +12,9 @@
 @import './05-modal-settings.css';
 @import './06-form-fields.css';
 @import './07-connect-misc.css';
-@import './08-overrides-responsive.css';
+@import './08-responsive.css';
 @import './09-auth.css';
-@import './10-panel-additions.css';
+@import './10-active-account.css';
 @import './11-repository-browser.css';
 @import './12-settings-startup-updates.css';
 @import './13-connected-auth.css';

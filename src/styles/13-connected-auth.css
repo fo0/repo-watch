@@ -8,6 +8,7 @@
 }
 .connected-auth-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 9px;
   min-height: 46px;
@@ -51,13 +52,4 @@
   border-radius: 999px;
   font-size: var(--font-size-meta);
   color: var(--text-2);
-}
-.active-account-settings .add-account {
-  margin-top: 2px;
-}
-/* Without demo controls below, the section needs no closing rule. */
-.active-account-settings:last-child {
-  padding-bottom: 0;
-  margin-bottom: 0;
-  border-bottom: 0;
 }

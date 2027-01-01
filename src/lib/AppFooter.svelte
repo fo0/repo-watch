@@ -1,7 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { minuteClock } from './clock';
-  import { clockTime, dateTime, relativeTime, sameDay } from './format';
+  import { dayAge } from './format';
   import { m } from './i18n/index.svelte';
   import type { Snapshot } from './types';
 
@@ -35,21 +35,11 @@
    * Data from another day, e.g. after a night offline: it reads how old it is,
    * since a bare „09:42“ would pass for today; the exact time is in the tooltip.
    */
-  const old = $derived(
-    updatedAt !== undefined && !sameDay(updatedAt, $minuteClock),
+  const read = $derived(
+    updatedAt === undefined ? undefined : dayAge(updatedAt, $minuteClock),
   );
-  const stamp = $derived(
-    updatedAt === undefined
-      ? ''
-      : text.stamp(
-          old ? relativeTime(updatedAt, $minuteClock) : clockTime(updatedAt),
-        ),
-  );
-  const exact = $derived(
-    old && updatedAt !== undefined
-      ? ` · ${text.stamp(dateTime(updatedAt))}`
-      : '',
-  );
+  const stamp = $derived(read ? text.stamp(read.text) : '');
+  const exact = $derived(read?.exact ? ` · ${text.stamp(read.exact)}` : '');
   /** Named after its text; the dot takes its colour from the same state. */
   const status = $derived(
     connectivity === 'offline' || connectivity === 'forbidden'

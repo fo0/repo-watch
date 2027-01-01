@@ -3,7 +3,7 @@
   import { onMount } from 'svelte';
   import type { AutoUpdateChoice } from './autoUpdateChoice.svelte';
   import { minuteClock } from './clock';
-  import { clockTime, dateTime, relativeTime, sameDay } from './format';
+  import { dayAge } from './format';
   import { m } from './i18n/index.svelte';
   import type { DownloadProgress, UpdateInfo } from './types';
   import { changelogSummary, releaseDate, type UpdatePhase } from './updates';
@@ -87,15 +87,11 @@
       <strong>{m().updates.version(currentVersion)}</strong>
       <!-- From another day it says how old it is, like the footer's time: a
            bare „09:42“ would pass for today. -->
-      {#if native && checkedAt !== null}{@const today = sameDay(
+      {#if native && checkedAt !== null}{@const checked = dayAge(
           checkedAt,
           $minuteClock,
-        )}<span title={today ? undefined : dateTime(checkedAt)}>
-          {m().updates.lastChecked(
-            today
-              ? clockTime(checkedAt)
-              : relativeTime(checkedAt, $minuteClock),
-          )}
+        )}<span title={checked.exact}>
+          {m().updates.lastChecked(checked.text)}
         </span>{/if}
     </div>
     <!-- The icon spins while the check runs, like the app bar's refresh.

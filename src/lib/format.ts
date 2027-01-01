@@ -62,7 +62,7 @@ const DAY = 24 * HOUR;
 const dayStart = (time: number) => new Date(time).setHours(0, 0, 0, 0);
 
 /** Whether `value` is on the local calendar day of `now`. */
-export const sameDay = (value: string | number | Date, now: number) =>
+const sameDay = (value: string | number | Date, now: number) =>
   dayStart(new Date(value).getTime()) === dayStart(now);
 
 /**
@@ -71,6 +71,16 @@ export const sameDay = (value: string | number | Date, now: number) =>
  */
 export function dayTime(value: string | number | Date, now: number) {
   return sameDay(value, now) ? clockTime(value) : dateTime(value);
+}
+
+/**
+ * When something was last read, for a line that stays on screen: the clock
+ * time on the day of `now`, otherwise how old it is, with `exact` for a tooltip.
+ */
+export function dayAge(value: string | number, now: number) {
+  return sameDay(value, now)
+    ? { text: clockTime(value) }
+    : { text: relativeTime(value, now), exact: dateTime(value) };
 }
 
 /**
