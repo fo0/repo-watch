@@ -230,6 +230,7 @@
           repo={group.repo}
           latest={group.latest}
           hidden={group.hidden}
+          showRuns={access.showRepo(group.repo)}
           native={panel.native}
           demo={panel.demo}
           {onNotice}

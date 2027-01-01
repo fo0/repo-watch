@@ -61,6 +61,7 @@
       isCancelling: panel.actions.isCancelling,
       cancel: (run) => void panel.actions.cancelRun(run),
       showRun: (id) => void view.showRun(id),
+      searchRuns: (value) => void view.searchRuns(value),
     }),
   );
   /** Runs a filter chip would list, under the same cap and search. */

@@ -1,6 +1,7 @@
 // What a row that shows a run may do with it: one object for every list.
-import { historyRuns } from './runs';
-import type { Run, Snapshot } from './types';
+import { fullRepo } from './model';
+import { historyRuns, visibleRuns } from './runs';
+import type { Repo, Run, Snapshot } from './types';
 import { usualDurations, type UsualDuration } from './usualDuration';
 
 export interface RunAccess {
@@ -16,6 +17,11 @@ export interface RunAccess {
    * not list it (a hidden repository, a run beyond the kept history).
    */
   show: (run: Run) => (() => void) | null;
+  /**
+   * Opens the Verlauf searched for the repository; null when the Verlauf lists
+   * no run of it (none yet, a hidden repository).
+   */
+  showRepo: (repo: Repo) => (() => void) | null;
 }
 
 /** How a run is named in the page: `data-run`, repository and run id. */
@@ -28,11 +34,17 @@ export function runAccess(
   accountId: string,
   actions: Pick<RunAccess, 'canCancel' | 'isCancelling' | 'cancel'> & {
     showRun: (runId: number) => void;
+    searchRuns: (query: string) => void;
   },
 ): RunAccess {
-  const { canCancel, isCancelling, cancel, showRun } = actions;
+  const { canCancel, isCancelling, cancel, showRun, searchRuns } = actions;
   const listed = new Set(
     data ? historyRuns(data, accountId, '', 'all').map(runKey) : [],
+  );
+  const repos = new Set(
+    data
+      ? visibleRuns(data, accountId, '', 'all').map((run) => run.repoId)
+      : [],
   );
   return {
     usual: usualDurations(data?.runs ?? []),
@@ -40,5 +52,7 @@ export function runAccess(
     isCancelling,
     cancel,
     show: (run) => (listed.has(runKey(run)) ? () => showRun(run.id) : null),
+    showRepo: (repo) =>
+      repos.has(repo.id) ? () => searchRuns(fullRepo(repo)) : null,
   };
 }

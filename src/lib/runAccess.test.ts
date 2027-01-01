@@ -8,13 +8,17 @@ const ACCOUNT = 'demo-personal';
 const setUp = (patch: Partial<Snapshot> = {}, data = true) => {
   const snapshot = { ...(structuredClone(fixture) as Snapshot), ...patch };
   const showRun = vi.fn();
+  const searchRuns = vi.fn();
   const access = runAccess(data ? snapshot : null, ACCOUNT, {
     canCancel: () => true,
     isCancelling: () => false,
     cancel: () => {},
     showRun,
+    searchRuns,
   });
-  return { access, showRun, run: snapshot.runs[0]! };
+  const run = snapshot.runs[0]!;
+  const repo = snapshot.repos.find(({ id }) => id === run.repoId)!;
+  return { access, showRun, searchRuns, run, repo };
 };
 
 describe('runAccess', () => {
@@ -41,5 +45,22 @@ describe('runAccess', () => {
     });
     expect(hidden.access.show(run)).toBeNull();
     expect(setUp({}, false).access.show(run)).toBeNull();
+  });
+
+  it('searches the Verlauf for a repository that has a run there', () => {
+    const { access, searchRuns, repo } = setUp();
+    access.showRepo(repo)!();
+    expect(searchRuns).toHaveBeenCalledExactlyOnceWith(
+      'demo-dev/launch-kit-demo',
+    );
+  });
+
+  it('offers no search for a repository the Verlauf lists nothing of', () => {
+    const { repo } = setUp();
+    const { owner, name, accountId, id: repoId } = repo;
+    const hiddenRepos = [{ accountId, repoId, owner, name }];
+    expect(setUp({ hiddenRepos }).access.showRepo(repo)).toBeNull();
+    expect(setUp({}, false).access.showRepo(repo)).toBeNull();
+    expect(setUp().access.showRepo({ ...repo, id: 'without-runs' })).toBeNull();
   });
 });

@@ -19,6 +19,7 @@
   import { Panel } from './lib/panel.svelte';
   import { visibleRuns } from './lib/runs';
   import { createShortcuts } from './lib/shortcuts';
+  import { scheduleShownRefresh } from './lib/shownRefresh';
   import type { Snapshot } from './lib/types';
   import { scheduleUpdateChecks } from './lib/updateSchedule';
   import { Updater } from './lib/updater.svelte';
@@ -90,7 +91,9 @@
       if (native) updater.checkAtStartup();
     });
     const stopChecks = native ? scheduleUpdateChecks(updater) : undefined;
+    const stopShown = native ? scheduleShownRefresh(panel, bridge) : undefined;
     return () => {
+      stopShown?.();
       stopChecks?.();
       stop();
     };

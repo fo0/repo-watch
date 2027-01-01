@@ -14,6 +14,7 @@
     repo,
     latest,
     hidden,
+    showRuns,
     native,
     demo,
     onNotice,
@@ -24,6 +25,8 @@
     latest: Run | undefined;
     /** Hidden from the lists; only a search shows it. */
     hidden: boolean;
+    /** Opens the Verlauf with this repository's runs; null without any. */
+    showRuns: (() => void) | null;
     native: boolean;
     demo: boolean;
     /** Panel banner for link results. */
@@ -78,6 +81,7 @@
     aria-controls={button.open ? `${id}-menu` : undefined}
     aria-label={m().repos.menu.actionsFor(name)}
     title={m().repos.menu.actionsTitle}
+    data-focus-key={`menu:${repo.id}`}
     onclick={button.toggle}
     onkeydown={button.onKey}
   >
@@ -121,7 +125,15 @@
               : m().repos.menu.runNoLink}
           >
             <Icon name="external" size={16} />{m().repos.menu.openLastRun}
-          </button>{/if}{/if}
+          </button>{/if}{/if}{#if showRuns}<button
+          type="button"
+          class="menu-item"
+          role="menuitem"
+          tabindex="-1"
+          onclick={() => button.run(showRuns)}
+        >
+          <Icon name="activity" size={16} />{m().common.showInHistory}
+        </button>{/if}
       <button
         type="button"
         class="menu-item"
