@@ -112,7 +112,6 @@
   }
   function connectedNative(value: Snapshot) {
     const known = new Set(panel.snapshot?.accounts.map((item) => item.id));
-    panel.viewEpoch.invalidate();
     panel.accept(value);
     // An explicit connection selects that entry; the service lists it last.
     const account = value.accounts.at(-1);

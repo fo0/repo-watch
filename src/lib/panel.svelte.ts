@@ -59,7 +59,7 @@ export class Panel {
   /** Run cancellation and repositories loaded from the search. */
   readonly actions: Actions;
   readonly notices = new Notices();
-  readonly viewEpoch = new RequestEpoch();
+  readonly #viewEpoch = new RequestEpoch();
   #bridge: PanelDeps['bridge'];
   #observe: PanelDeps['observe'];
   #accountReady = false;
@@ -174,7 +174,7 @@ export class Panel {
 
   /** Loads the first snapshot and follows pushed ones; returns the cleanup. */
   load(onLoaded?: () => void) {
-    const ticket = this.viewEpoch.next();
+    const ticket = this.#viewEpoch.next();
     let disposed = false;
     this.#bridge
       .snapshot()
@@ -184,7 +184,7 @@ export class Panel {
         onLoaded?.();
       })
       .catch((cause) => {
-        if (this.viewEpoch.current(ticket)) this.error = errorMessage(cause);
+        if (this.#viewEpoch.current(ticket)) this.error = errorMessage(cause);
       });
     let unsubscribe: (() => void) | undefined;
     void this.#observe((value) => {
@@ -225,7 +225,7 @@ export class Panel {
    * their view is gone; the refresh button is free again.
    */
   supersedeReads() {
-    this.viewEpoch.invalidate();
+    this.#viewEpoch.invalidate();
     this.refreshing = false;
   }
 
@@ -235,22 +235,22 @@ export class Panel {
    */
   async refresh(): Promise<Snapshot | null> {
     if (this.refreshing) return null;
-    const ticket = this.viewEpoch.next();
+    const ticket = this.#viewEpoch.next();
     this.refreshing = true;
     this.error = '';
     this.notices.clear(PANEL_NOTICE);
     try {
       const value = await this.#bridge.refreshSnapshot();
-      const current = this.viewEpoch.current(ticket);
+      const current = this.#viewEpoch.current(ticket);
       this.accept(value);
       if (!current) return null;
       if (!value.stale) this.showNotice(m().shell.refreshed(this.demo));
       return value;
     } catch (cause) {
-      if (this.viewEpoch.current(ticket)) this.error = errorMessage(cause);
+      if (this.#viewEpoch.current(ticket)) this.error = errorMessage(cause);
       return null;
     } finally {
-      if (this.viewEpoch.current(ticket)) this.refreshing = false;
+      if (this.#viewEpoch.current(ticket)) this.refreshing = false;
     }
   }
 
