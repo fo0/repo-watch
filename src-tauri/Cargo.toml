@@ -27,7 +27,7 @@ native-credentials = ["dep:keyring"]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml_ng = "0.10"
-rusqlite = { version = "0.43", features = ["bundled"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
 chrono = { version = "0.4", features = ["clock", "serde"] }
 keyring = { version = "4.2", default-features = false, features = ["v1"], optional = true }
 tauri = { version = "2.13", features = ["tray-icon", "image-png"], optional = true }
