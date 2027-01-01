@@ -61,7 +61,8 @@ function focusBack(
  * Which page the panel body shows, the search and the Verlauf filter. A page
  * remembers the element that opened it, so going back returns focus there.
  * The query stays across page switches; only a new account or „Im Verlauf
- * anzeigen“ clears it.
+ * anzeigen“ of a run clears it, and that of a repository lends its own to the
+ * Verlauf.
  */
 export class PanelView {
   page = $state<Page>('overview');
@@ -73,6 +74,8 @@ export class PanelView {
   placeKept = false;
   #openerKey: string | null = null;
   #openerSeen = false;
+  /** The query „Im Verlauf anzeigen“ of a repository set, and the one before. */
+  #lent: { query: string; before: string } | null = null;
   #panel: RunReveal;
 
   constructor(panel: RunReveal) {
@@ -86,6 +89,7 @@ export class PanelView {
   ) => {
     if (this.page !== page) {
       this.#remember(opener);
+      this.#leaveLent();
       this.page = page;
     }
     if (!hasDom()) return;
@@ -124,6 +128,7 @@ export class PanelView {
       this.#openerKey,
       this.#openerSeen,
     ];
+    this.#leaveLent();
     this.page = 'overview';
     this.#remember(null);
     if (hasDom())
@@ -138,6 +143,7 @@ export class PanelView {
    * closing dialog returns it.
    */
   home = () => {
+    this.#leaveLent();
     this.page = 'overview';
     this.#remember(null);
   };
@@ -160,6 +166,28 @@ export class PanelView {
     focusRevealedRun();
   };
 
+  /**
+   * „Im Verlauf anzeigen“ of a repository: the unfiltered Verlauf searched for
+   * its name. The search that stood before comes back when the page is left,
+   * unless the user changed this one.
+   */
+  searchRuns = (query: string) => {
+    const before = this.query;
+    this.filter = 'all';
+    this.#panel.expandedRun = null;
+    const opened = this.open('runs');
+    this.query = query;
+    this.#lent = { query, before };
+    return opened;
+  };
+
+  /** Gives back the search „Im Verlauf anzeigen“ of a repository replaced. */
+  #leaveLent() {
+    if (this.#lent && this.query === this.#lent.query)
+      this.query = this.#lent.before;
+    this.#lent = null;
+  }
+
   /** Stores the opener: the given one, else the focused element. */
   #remember(opener: HTMLElement | null | undefined) {
     const dom = hasDom();
@@ -170,6 +198,7 @@ export class PanelView {
 
   /** A changed account starts with an empty search. */
   reset = () => {
+    this.#lent = null;
     this.query = '';
   };
 }

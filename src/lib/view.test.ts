@@ -118,6 +118,41 @@ describe('PanelView', () => {
     expect(view.page).toBe('overview');
   });
 
+  it('lends the Verlauf a search for a repository and takes it back', async () => {
+    const { panel, view } = setup();
+    view.query = 'kit';
+    view.filter = 'failed';
+    panel.expandedRun = 9001;
+    await view.searchRuns('demo-dev/website-demo');
+    expect(view.page).toBe('runs');
+    expect(view.query).toBe('demo-dev/website-demo');
+    expect(view.filter).toBe('all');
+    expect(panel.expandedRun).toBeNull();
+    view.back();
+    expect(view.query).toBe('kit');
+    // Another page is a way out too, and so is the overview without focus.
+    await view.searchRuns('demo-dev/website-demo');
+    await view.open('favorites');
+    expect(view.query).toBe('kit');
+    view.back();
+    await view.searchRuns('demo-dev/website-demo');
+    view.home();
+    expect(view.query).toBe('kit');
+  });
+
+  it('keeps a search the user changed in the Verlauf', async () => {
+    const { view } = setup();
+    view.query = 'kit';
+    await view.searchRuns('demo-dev/website-demo');
+    view.query = 'site';
+    view.back();
+    expect(view.query).toBe('site');
+    await view.searchRuns('demo-dev/website-demo');
+    view.reset();
+    view.back();
+    expect(view.query).toBe('');
+  });
+
   it('clears only the search when the account changes', async () => {
     const { view } = setup();
     await view.open('repos');

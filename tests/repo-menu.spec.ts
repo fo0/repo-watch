@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './support/test';
-import { expectPage, openPage } from './support/demo';
+import { backButton, expectPage, openPage } from './support/demo';
 import { menuButton, notice, openNative, repoRow } from './support/nativeRepos';
 import { readCalls } from './support/tauriMock';
 
@@ -37,13 +37,15 @@ test.describe('native repository menu', () => {
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
     await expect(item('Letzten Run auf GitHub öffnen')).toBeFocused();
     await page.keyboard.press('ArrowDown');
+    await expect(item('Im Verlauf anzeigen')).toBeFocused();
+    await page.keyboard.press('ArrowDown');
     await expect(item('Link kopieren')).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(item('Ausblenden')).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await expect(item('Letzten Run auf GitHub öffnen')).toBeFocused();
-    // The menu opens, copies and hides; the tray picks its repositories itself.
-    await expect(menu.getByRole('menuitem')).toHaveCount(3);
+    // The menu opens, shows, copies and hides; the tray picks its repositories itself.
+    await expect(menu.getByRole('menuitem')).toHaveCount(4);
     // Escape closes the menu only, not the page or the search.
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
@@ -78,6 +80,34 @@ test.describe('native repository menu', () => {
       'https://github.com/demo-dev/website-demo',
     ]);
   });
+});
+
+test('„Im Verlauf anzeigen“ lists the runs of the repository and gives the search back', async ({
+  page,
+}) => {
+  await openNative(page, { more: 1 });
+  const search = page.locator('.search-field input');
+  await search.fill('demo-dev');
+  const name = 'demo-dev/website-demo';
+  const trigger = menuButton(page, name);
+  const entry = page.getByRole('menuitem', { name: 'Im Verlauf anzeigen' });
+  await trigger.click();
+  await entry.click();
+  await expectPage(page, 'runs');
+  await expect(search).toHaveValue(name);
+  const repos = page.locator('.run-repo');
+  await expect(repos.first()).toBeVisible();
+  for (const repo of await repos.all())
+    await expect(repo).toHaveAttribute('title', name);
+  // Back: the search from before and the button the menu was opened from.
+  await backButton(page, 'runs').click();
+  await expectPage(page, 'overview');
+  await expect(search).toHaveValue('demo-dev');
+  await expect(trigger).toBeFocused();
+  // A repository without a run has nothing to show there.
+  await menuButton(page, 'demo-dev/bulk-00-demo').click();
+  await expect(page.getByRole('menuitem')).toHaveCount(2);
+  await expect(entry).toHaveCount(0);
 });
 
 test('a menu whose button scrolls away closes and leaves focus on the button', async ({
