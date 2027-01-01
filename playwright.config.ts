@@ -9,6 +9,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 1 : 0,
+  // The CI runner has nothing else to do; locally half the cores stay free (default).
+  workers: process.env.CI ? '100%' : '50%',
   // CI keeps annotations plus an HTML report (playwright-report/) that links
   // the retained traces in test-results/ for upload as workflow artifacts.
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
