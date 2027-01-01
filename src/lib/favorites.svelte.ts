@@ -3,7 +3,7 @@ import type { Bridge } from './demo';
 import { focusLost, hasDom, landing, neighbourRow, rowToggle } from './focus';
 import { errorMessage } from './format';
 import { m } from './i18n/index.svelte';
-import { validateDispatch } from './model';
+import { targetKey, validateDispatch } from './model';
 import type { Panel } from './panel.svelte';
 import { favoriteDraft, findFavorite, pinRequest } from './pins';
 import type { DispatchRequest, Pin, Snapshot, Workflow } from './types';
@@ -25,10 +25,7 @@ const UNDO_PREFIX = 'pin:';
 export function samePin(a: Pin, b: Pin) {
   const keys = Object.keys(a.inputs);
   return (
-    a.accountId === b.accountId &&
-    a.repoId === b.repoId &&
-    a.workflowId === b.workflowId &&
-    a.ref === b.ref &&
+    targetKey(a) === targetKey(b) &&
     keys.length === Object.keys(b.inputs).length &&
     keys.every((key) => key in b.inputs && a.inputs[key] === b.inputs[key])
   );
