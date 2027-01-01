@@ -11,7 +11,8 @@ import type {
   Workflow,
 } from './types';
 
-export const fullRepo = (repo: Repo) => `${repo.owner}/${repo.name}`;
+export const fullRepo = (repo: Pick<Repo, 'owner' | 'name'>) =>
+  `${repo.owner}/${repo.name}`;
 
 /** Identity of a dispatch target; inputs and request ID are deliberately not part of it. */
 export function targetKey(value: DispatchTarget): string {

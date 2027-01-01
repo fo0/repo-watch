@@ -3,6 +3,7 @@
   import type { HiddenChoice } from './hiddenChoice.svelte';
   import { hiddenKey, sortedHidden } from './hiddenRepos';
   import { m } from './i18n/index.svelte';
+  import { fullRepo } from './model';
   import type { Snapshot } from './types';
 
   // „Einblenden“ only stages a row; the dialog's „Speichern“ shows it again.
@@ -22,12 +23,13 @@
   {#if entries.length}<ul class="hidden-list setting-wide">
       {#each entries as entry (hiddenKey(entry.accountId, entry.repoId))}
         {@const staged = choice.has(entry)}
+        {@const name = fullRepo(entry)}
         <!-- `owner/` dimmed as in the repository rows, so a fork and its
              upstream stay apart; the owner gives way first. -->
         <li class="hidden-row" class:staged>
           <span
             class="hidden-name"
-            title={`${entry.owner}/${entry.name} · ${login(entry.accountId)}`}
+            title={`${name} · ${login(entry.accountId)}`}
           >
             <span class="repository-owner">{entry.owner}/</span><span
               class="repository-short"
@@ -38,10 +40,8 @@
             type="button"
             class="secondary-button compact"
             aria-pressed={staged}
-            aria-label={m().settings.hidden.showRepo(
-              `${entry.owner}/${entry.name}`,
-            )}
-            title={`${entry.owner}/${entry.name}`}
+            aria-label={m().settings.hidden.showRepo(name)}
+            title={name}
             onclick={() => choice.toggle(entry)}
           >
             {#if staged}<Icon name="check" size={12} />{/if}{m().settings.hidden
