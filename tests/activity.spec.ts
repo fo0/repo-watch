@@ -39,6 +39,11 @@ test('live runs show relative times that tick with one shared minute clock', asy
   await expect(
     running.getByRole('button', { name: /· Läuft · gestartet vor 4 Min\.$/ }),
   ).toBeVisible();
+  await expect(
+    finished.getByRole('button', {
+      name: /· Erfolgreich · 5:00 min · beendet vor 2 Std\.$/,
+    }),
+  ).toBeVisible();
   await expect(finished.locator('time')).toHaveText('vor 2 Std.');
   await expect(finished.locator('.run-duration')).toHaveText('5:00 min');
 });
@@ -193,7 +198,7 @@ test('a row leads with the repository without its owner, which stays in its titl
   );
   await expect(run.locator('.branch-chip')).toHaveText('main');
   await expect(run.getByRole('button')).toHaveAccessibleName(
-    /^example-org\/runner-tools-demo · Runner health #8403 · Wartet · /,
+    /^example-org\/runner-tools-demo · Runner health #8403 · main · Wartet · /,
   );
 });
 

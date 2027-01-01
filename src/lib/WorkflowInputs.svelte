@@ -66,6 +66,8 @@
   }
 </script>
 
+<!-- A closed select cuts a long value: its wrapper's tooltip gives it whole, as
+     in DispatchTargetFields. -->
 {#if inputs.length}<div
     class="workflow-inputs"
     role="group"
@@ -91,6 +93,7 @@
               </small>{/if}
           </span>{#if input.type === 'choice' || input.type === 'environment'}<span
               class="select-box"
+              title={text(input) || undefined}
             >
               <select
                 aria-label={input.label}

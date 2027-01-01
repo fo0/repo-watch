@@ -67,6 +67,9 @@ test('an environment input the service could not list shows its note and offers 
   const target = dialog.getByRole('combobox', { name: 'Ziel' });
   await expect(target.locator('option')).toHaveText(['production']);
   await target.selectOption('production');
+  // A closed select cuts a long value; an unset one has nothing to show.
+  await expect(target.locator('..')).toHaveAttribute('title', 'production');
+  await expect(select.locator('..')).not.toHaveAttribute('title');
   await expect(target).toHaveAccessibleDescription(NOTE);
   await expect(
     dialog.getByRole('button', { name: 'Workflow starten' }),

@@ -73,6 +73,21 @@
   const moment = $derived(runMoment(run, now, demo));
   const elapsed = $derived(runDuration(run, now, !demo));
   const end = $derived(expectedEnd(run, usual, now, !demo));
+  /** A completed run keeps how long it took; an open one counts up instead. */
+  const took = $derived(!open && tone !== 'stuck');
+  /** The name replaces what the row shows, so it says all of it. */
+  const name = $derived(
+    [
+      runLabel(run, repo),
+      run.branch,
+      statusLabel(run),
+      took && elapsed,
+      moment.spoken,
+      hint,
+    ]
+      .filter(Boolean)
+      .join(' · '),
+  );
   /** „Run abbrechen“ asks once more before it cancels. */
   const confirm = new ArmedConfirm<true>();
   onDestroy(confirm.disarm);
@@ -82,7 +97,7 @@
   <button
     class="run-button"
     aria-expanded={expanded}
-    aria-label={`${runLabel(run, repo)} · ${statusLabel(run)} · ${moment.spoken}${hint ? ` · ${hint}` : ''}`}
+    aria-label={name}
     onclick={() => onToggle()}
   >
     <!-- A running run turns a spinner, or shows the still icon when reduced
@@ -105,7 +120,7 @@
           {run.name}<span class="run-number">#{run.id}</span>
         </span><span class="branch-chip" title={run.branch}>
           <Icon name="branch" size={11} /><span>{run.branch}</span>
-        </span>{#if !open && tone !== 'stuck'}<span class="run-took">
+        </span>{#if took}<span class="run-took">
             <span class="meta-dot" aria-hidden="true">·</span><span
               class="run-duration"
             >
