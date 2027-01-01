@@ -207,6 +207,8 @@ test('a failed install keeps the update and offers „Erneut versuchen“', asyn
 test('a current version reads „Aktuell.“ and offers no installation', async ({
   page,
 }) => {
+  await page.clock.install({ time: new Date(2026, 10, 1, 23, 58, 10) });
+  await page.reload();
   await mock.configure({ current: true });
   await page
     .getByRole('button', { name: 'Einstellungen', exact: true })
@@ -215,7 +217,12 @@ test('a current version reads „Aktuell.“ and offers no installation', async 
   const panel = page.getByRole('region', { name: 'App-Update' });
   await panel.getByRole('button', { name: 'Nach Updates suchen' }).click();
   await expect(panel.getByRole('status')).toHaveText('Aktuell.');
-  await expect(panel.getByText(/^Zuletzt geprüft \d\d:\d\d$/)).toBeVisible();
+  const checked = panel.getByText(/^Zuletzt geprüft/);
+  await expect(checked).toHaveText('Zuletzt geprüft 23:58');
+  // A bare time from yesterday would read as today's.
+  await page.clock.runFor(3 * 60_000);
+  await expect(checked).toHaveText(/^Zuletzt geprüft vor [23] Min\.$/);
+  await expect(checked).toHaveAttribute('title', '01.11.2026, 23:58');
   await expect(panel.getByRole('button', { name: 'Installieren' })).toHaveCount(
     0,
   );
