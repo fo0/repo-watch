@@ -317,8 +317,8 @@ impl<T: Transport> LiveStore<T> {
                     self.tracked.insert(
                         id,
                         crate::github::RunTracker {
-                            account_id: repo.account_id.clone(),
-                            repo_id: repo.id.clone(),
+                            account_id: repo.account_id,
+                            repo_id: repo.id,
                             workflow_id: request.workflow_id,
                             confirmation: crate::github::DispatchConfirmation {
                                 workflow_run_id: id,
