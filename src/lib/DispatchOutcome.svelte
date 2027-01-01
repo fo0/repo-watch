@@ -2,6 +2,7 @@
   import Icon from './Icon.svelte';
   import ReleaseLock from './ReleaseLock.svelte';
   import RunLink from './RunLink.svelte';
+  import { holdFocus } from './focus';
   import { m } from './i18n/index.svelte';
   import { safeGitHubUrl } from './safeGitHubUrl';
   import type { DispatchOutcome, Run, UncertainStart } from './types';
@@ -66,6 +67,23 @@
     target?.scrollIntoView({ block: 'nearest' });
     target?.focus({ preventScroll: true });
   }
+
+  // The hint about an open run goes with that run, or for a lock or an error,
+  // while its button may have focus: focus then stays in the dialog, on no
+  // control, so a pressed key does nothing else.
+  let restoreFocus = () => {};
+  $effect.pre(() => {
+    void [openRun, uncertain, error];
+    restoreFocus = holdFocus((active) => {
+      if (!active.matches('[data-open-run]')) return undefined;
+      const dialog = active.closest<HTMLElement>('[role="dialog"]');
+      return () => dialog;
+    });
+  });
+  $effect(() => {
+    void [openRun, uncertain, error];
+    restoreFocus();
+  });
 </script>
 
 {#if error}<div
@@ -170,6 +188,7 @@
     </span><button
       type="button"
       class="text-button"
+      data-open-run
       onclick={() => onShowRun(runId)}
     >
       {m().dispatch.outcome.showInHistory}<Icon name="arrow" size={13} />

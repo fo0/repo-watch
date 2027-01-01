@@ -1,5 +1,7 @@
 import { expect, test } from './support/test';
 import { expectPage, openDemoActivity, openLaunch } from './support/demo';
+import { openNative } from './support/nativeRepos';
+import { pushSnapshot } from './support/tauriMock';
 
 test.beforeEach(async ({ page }) => {
   await openDemoActivity(page);
@@ -51,4 +53,27 @@ test('the start dialog preselects the ref of the last start of a workflow', asyn
   await expect(dialog.getByLabel('Branch oder Tag')).toHaveValue('main');
   await workflow.selectOption('101');
   await expect(dialog.getByLabel('Branch oder Tag')).toHaveValue('v0.1.0');
+});
+
+test('focus stays in the start dialog when the run its hint names ends', async ({
+  page,
+}) => {
+  const mock = await openNative(page);
+  const dialog = await openLaunch(page);
+  const running = dialog.getByRole('status').filter({
+    hasText: 'Läuft bereits',
+  });
+  const show = running.getByRole('button', { name: 'Im Verlauf anzeigen' });
+  await show.focus();
+  // A refresh that changes nothing leaves the button and its focus alone.
+  await pushSnapshot(page);
+  await expect(show).toBeFocused();
+  await mock.configure({ completed: 8401 });
+  await pushSnapshot(page);
+  await expect(running).toHaveCount(0);
+  await expect(dialog).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(
+    dialog.getByRole('button', { name: 'Dialog schließen' }),
+  ).toBeFocused();
 });
