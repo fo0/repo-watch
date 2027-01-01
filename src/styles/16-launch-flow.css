@@ -1,4 +1,4 @@
-/* Start flow and favorites: release confirmation, notices, row markers. */
+/* Start flow and favorites: release confirmation, row markers. */
 
 /* A locked start on a repository or workflow row, like on favorites. */
 .row-warning {
@@ -54,18 +54,4 @@
 .dispatch-body > .alert:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-}
-
-@media (max-width: 400px) {
-  /* Narrow panels: the text keeps the first row, the action wraps below. */
-  .notice-banner {
-    flex-wrap: wrap;
-  }
-  .notice-banner > span {
-    flex: 1 1 calc(100% - 80px);
-  }
-  .notice-banner > .text-button {
-    order: 1;
-    margin: 0 0 5px 23px;
-  }
 }

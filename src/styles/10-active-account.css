@@ -1,13 +1,3 @@
-.notice-banner {
-  align-items: center;
-}
-.notice-banner > svg {
-  margin-top: 0;
-}
-.notice-banner > .icon-button {
-  align-self: center;
-}
-
 .active-account-settings {
   padding-bottom: 16px;
   margin-bottom: 18px;
@@ -25,4 +15,13 @@
 }
 .active-account-settings .account-selection-notice {
   color: var(--wait);
+}
+.active-account-settings .add-account {
+  margin-top: 2px;
+}
+/* Without demo controls below, the section needs no closing rule. */
+.active-account-settings:last-child {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: 0;
 }

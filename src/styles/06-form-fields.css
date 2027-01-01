@@ -133,6 +133,7 @@
 }
 .boolean-field {
   /* The row is taller than its text; the text keeps the distance of a field. */
+  min-height: 34px;
   margin: -6px 0 8px;
   padding: 6px 0;
 }
@@ -225,6 +226,10 @@ input:focus-visible + .switch {
 }
 .save-pin-body > .field-help {
   margin: 11px 0;
+}
+.copy-template {
+  display: flex;
+  margin-top: 11px;
 }
 .outcome {
   display: flex;
