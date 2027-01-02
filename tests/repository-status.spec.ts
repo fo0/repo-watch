@@ -31,22 +31,50 @@ for (const text of [
   {
     locale: 'de-DE',
     running: ['Desktop build · 6 min', 'Desktop build · Läuft · 6 min'],
-    tooltip: 'Desktop build #9001 · Läuft seit 6 min',
+    tooltip: 'Desktop build #9001 · Läuft seit 6 min · main',
     waiting: 'Checks · Wartet',
     queued: 'Checks · Eingereiht',
-    several: ['2 aktiv', 'vor 3 Min.'],
-    done: ['Erfolgreich', 'vor 3 Min.', 'Beendet: 01.11.2026, 11:59'],
-    failed: ['Fehlgeschlagen', 'vor 4 Min.', 'Beendet: 01.11.2026, 11:58'],
+    several: [
+      '2 aktiv',
+      'vor 3 Min.',
+      'Checks #9003 · Wartet seit 11 min · develop\nDesktop build #9004 · Eingereiht seit 3 min · main',
+    ],
+    done: [
+      'Erfolgreich',
+      'vor 3 Min.',
+      'Beendet: 01.11.2026, 11:59',
+      'Desktop build #9001 · Erfolgreich · main',
+    ],
+    failed: [
+      'Fehlgeschlagen',
+      'vor 4 Min.',
+      'Beendet: 01.11.2026, 11:58',
+      'Desktop build #9001 · Fehlgeschlagen · develop',
+    ],
   },
   {
     locale: 'en-US',
     running: ['Desktop build · 6 min', 'Desktop build · Running · 6 min'],
-    tooltip: 'Desktop build #9001 · Running for 6 min',
+    tooltip: 'Desktop build #9001 · Running for 6 min · main',
     waiting: 'Checks · Waiting',
     queued: 'Checks · Queued',
-    several: ['2 active', '3 min ago'],
-    done: ['Succeeded', '3 min ago', 'Finished: 11/01/2026, 11:59 AM'],
-    failed: ['Failed', '4 min ago', 'Finished: 11/01/2026, 11:58 AM'],
+    several: [
+      '2 active',
+      '3 min ago',
+      'Checks #9003 · Waiting for 11 min · develop\nDesktop build #9004 · Queued for 3 min · main',
+    ],
+    done: [
+      'Succeeded',
+      '3 min ago',
+      'Finished: 11/01/2026, 11:59 AM',
+      'Desktop build #9001 · Succeeded · main',
+    ],
+    failed: [
+      'Failed',
+      '4 min ago',
+      'Finished: 11/01/2026, 11:58 AM',
+      'Desktop build #9001 · Failed · develop',
+    ],
   },
 ] as const)
   test.describe(text.locale, () => {
@@ -103,13 +131,17 @@ for (const text of [
       await expect(status(page)).toHaveText(text.several[0]);
       await expect(status(page)).toHaveAttribute('data-tone', 'wait');
       await expect(time(page).locator('time')).toHaveText(text.several[1]);
+      await expect(status(page)).toHaveAttribute('title', text.several[2]);
       // Status and time are those of the run that ended last, also when
       // another one started after it.
-      for (const [runs, [word, ended, tooltip]] of [
+      for (const [runs, [word, ended, tooltip, detail]] of [
         [[run(9001, BUILD, 5, 4)], text.done],
         [
           [
-            run(9001, BUILD, 95, 93, { conclusion: 'failure' }),
+            run(9001, BUILD, 95, 93, {
+              conclusion: 'failure',
+              branch: 'develop',
+            }),
             run(9002, CHECKS, 60, 12),
           ],
           text.failed,
@@ -121,6 +153,11 @@ for (const text of [
         await expect(time(page).locator('time')).toHaveAttribute(
           'title',
           tooltip,
+        );
+        // The line does not name the run: its tooltip and the row's name do.
+        await expect(status(page)).toHaveAttribute('title', detail);
+        await expect(toggle(page)).toHaveAccessibleName(
+          new RegExp(` Desktop build ${word} `),
         );
       }
     });
@@ -191,6 +228,8 @@ for (const width of [480, 360])
       width,
     });
     await expect(status(page)).toHaveText('Läuft');
+    await expect(status(page)).not.toHaveAttribute('title');
+    await expect(toggle(page)).not.toHaveAccessibleName(/Desktop build/);
     await expect(card(page).locator('.repository-open')).toHaveCount(0);
     const tag = card(page).locator('.repository-tag');
     await expect(tag).toHaveText('Kein Zugriff');
