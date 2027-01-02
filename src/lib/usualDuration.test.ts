@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { Run } from './types';
-import { expectedEnd, runProgress, usualDurations } from './usualDuration';
+import {
+  expectedEnd,
+  overtime,
+  runProgress,
+  usualDurations,
+} from './usualDuration';
 
 // Synthetic runs only.
 const MINUTE = 60_000;
@@ -145,5 +150,49 @@ describe('expected end', () => {
     expect(end(6, 12, { ...running, status: 'waiting' })).toBeNull();
     expect(end(6, null)).toBeNull();
     expect(end(6, 12, { ...running, createdAt: 'kein Datum' })).toBeNull();
+  });
+});
+
+describe('overtime', () => {
+  const running = run(0, 0, { status: 'in_progress', conclusion: null });
+  const over = (elapsed: number, usual: number | null, open = running) => {
+    const time = overtime(
+      open,
+      usual && usual * MINUTE,
+      START + elapsed * MINUTE,
+      true,
+    );
+    return time === null ? null : time / MINUTE;
+  };
+
+  it('is the difference of the minutes shown, from one on', () => {
+    expect(over(20, 12)).toBe(8);
+    expect(over(13, 12)).toBe(1);
+    // „16 min“ against „12 min“ reads as 4, though 3:40 min have passed.
+    expect(over(16.33, 12.66)).toBe(4);
+    expect(over(12.9, 12.1)).toBeNull();
+  });
+
+  it('never stands beside an expected end', () => {
+    for (let elapsed = 0; elapsed < 30; elapsed += 0.25) {
+      const now = START + elapsed * MINUTE;
+      const usual = 12.6 * MINUTE;
+      const both = [expectedEnd, overtime].map((of) =>
+        of(running, usual, now, true),
+      );
+      expect(both).toContain(null);
+    }
+  });
+
+  it('counts from the latest attempt', () => {
+    const rerun = { ...running, startedAt: iso(START + 5 * MINUTE) };
+    expect(over(20, 12, rerun)).toBe(3);
+  });
+
+  it('is unknown before the run runs, without a usual time or a start', () => {
+    expect(over(20, 12, { ...running, status: 'queued' })).toBeNull();
+    expect(over(20, 12, { ...running, status: 'waiting' })).toBeNull();
+    expect(over(20, null)).toBeNull();
+    expect(over(20, 12, { ...running, createdAt: 'kein Datum' })).toBeNull();
   });
 });

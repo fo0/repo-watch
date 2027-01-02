@@ -1,4 +1,5 @@
 // How long a workflow usually runs, from the runs the panel already holds.
+import { MINUTE } from './clock';
 import { runElapsed } from './format';
 import { byStart, runStart, runTime } from './runs';
 import type { Run } from './types';
@@ -81,4 +82,21 @@ export function expectedEnd(
   const progress = runProgress(run, usual, now, live);
   if (run.status !== 'in_progress' || !usual || progress === null) return null;
   return progress < 1 ? Date.parse(runStart(run)) + usual : null;
+}
+
+/**
+ * How far a running run is beyond the usual time of its workflow (ms), in the
+ * whole minutes both are shown in, so the three times add up; null until that
+ * is one, before the run runs and while either is unknown.
+ */
+export function overtime(
+  run: Run,
+  usual: number | null,
+  now: number,
+  live: boolean,
+): number | null {
+  if (run.status !== 'in_progress' || !usual) return null;
+  const minutes = (time: number) => Math.floor(time / MINUTE);
+  const over = minutes(runElapsed(run, now, live)) - minutes(usual);
+  return over > 0 ? over * MINUTE : null;
 }

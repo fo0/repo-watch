@@ -47,8 +47,9 @@ export const runs = {
     showAll: 'Alle anzeigen',
   },
   /**
-   * How long a workflow usually runs: tooltip, end of a row's name, fact; and
-   * when a running one should end by it: tooltip, fact.
+   * How long a workflow usually runs: tooltip, end of a row's name, fact;
+   * when a running one should end by it: tooltip, fact; and by how much it
+   * exceeds it: tooltip, fact.
    */
   usual: {
     title: (time: string) => `Meist ${time}`,
@@ -56,6 +57,8 @@ export const runs = {
     fact: 'Übliche Dauer',
     end: (time: string) => `Fertig gegen ${time}`,
     endFact: 'Fertig gegen',
+    over: (time: string) => `${time} länger als üblich`,
+    overFact: 'Länger als üblich',
   },
   cancel: {
     run: 'Run abbrechen',

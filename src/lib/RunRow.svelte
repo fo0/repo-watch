@@ -18,7 +18,7 @@
   import { safeGitHubUrl } from './safeGitHubUrl';
   import type { NoticeTone } from './StatusBanners.svelte';
   import type { Run } from './types';
-  import { expectedEnd } from './usualDuration';
+  import { expectedEnd, overtime } from './usualDuration';
 
   let {
     run,
@@ -73,6 +73,7 @@
   const moment = $derived(runMoment(run, now, demo));
   const elapsed = $derived(runDuration(run, now, !demo));
   const end = $derived(expectedEnd(run, usual, now, !demo));
+  const over = $derived(overtime(run, usual, now, !demo));
   /** A completed run keeps how long it took; an open one counts up instead. */
   const took = $derived(!open && tone !== 'stuck');
   /** The name replaces what the row shows, so it says all of it. */
@@ -164,6 +165,10 @@
         </div>{/if}{#if end}<div class="run-fact">
           <span>{m().runs.usual.endFact}</span><strong>
             {dayTime(end, now)}{demo ? m().common.demoTime : ''}
+          </strong>
+        </div>{/if}{#if over}<div class="run-fact">
+          <span>{m().runs.usual.overFact}</span><strong>
+            {runningTime(over)}
           </strong>
         </div>{/if}
       <!-- The actions of a run appear with its details, never on the row. -->

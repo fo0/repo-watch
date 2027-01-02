@@ -7,7 +7,7 @@
   import type { LastRun } from './repoActivity';
   import { runKey, type RunAccess } from './runAccess';
   import { runLabel, runTone, statusLabel, TONE_ICON } from './runs';
-  import { expectedEnd } from './usualDuration';
+  import { expectedEnd, overtime } from './usualDuration';
 
   let {
     last,
@@ -41,13 +41,14 @@
   const moment = $derived(lastRunMoment(last, $minuteClock, demo));
   /**
    * While the run is open: how long already, and once it runs its usual time
-   * and when it should end by it.
+   * and when it should end by it, or by how much it exceeds it.
    */
   const open = $derived.by(() => {
     if (!run || !last.active) return null;
     const running = run.status === 'in_progress';
     const usual = running ? access.usual(run) : null;
     const end = expectedEnd(run, usual, $minuteClock, !demo);
+    const over = overtime(run, usual, $minuteClock, !demo);
     return {
       running,
       elapsed: runDuration(run, $minuteClock, !demo),
@@ -55,6 +56,7 @@
       end:
         end &&
         `${dayTime(end, $minuteClock)}${demo ? m().common.demoTime : ''}`,
+      over: over && runningTime(over),
     };
   });
   const text = $derived(
@@ -93,6 +95,7 @@
           `${statusLabel(run)} ${row.since(open.elapsed)}`,
           open.usual && usual.title(open.usual),
           open.end && usual.end(open.end),
+          open.over && usual.over(open.over),
         ]
           .filter(Boolean)
           .join(' · ')

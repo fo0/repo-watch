@@ -383,6 +383,7 @@ for (const text of [
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Läuft · 11 min',
     history: 'Im Verlauf anzeigen',
     facts: [/^Übliche Dauer\s*12 min$/, /^Fertig gegen\s*12:06$/],
+    late: [/^Übliche Dauer\s*4 min$/, /^Länger als üblich\s*5 min$/],
     ended: 'Beendet: 01.11.2026, 10:00 · Fehlgeschlagen',
     cells: [
       'Nightly #8001 · Fehlgeschlagen · vor 2 Std.',
@@ -399,6 +400,7 @@ for (const text of [
     plain: 'demo-dev/launch-kit-demo · Release #9003 · Running · 11 min',
     history: 'Show in history',
     facts: [/^Usual duration\s*12 min$/, /^Done around\s*12:06\sPM$/],
+    late: [/^Usual duration\s*4 min$/, /^Longer than usual\s*5 min$/],
     ended: 'Finished: 11/01/2026, 10:00 AM · Failed',
     cells: [
       'Nightly #8001 · Failed · 2 h ago',
@@ -413,7 +415,7 @@ for (const text of [
     test('a running favorite names its usual time and expected end in tooltip and details', async ({
       page,
     }) => {
-      await openPanel(page, [RUNNING, UNKNOWN, QUEUED, ...history], {
+      await openPanel(page, [RUNNING, LATE, UNKNOWN, QUEUED, ...history], {
         pins: [BUILD, RELEASE, CHECKS],
       });
       const state = (id: number) => live(page, id).locator('.run-state-mark');
@@ -442,6 +444,15 @@ for (const text of [
           .click();
         await expect(facts(id)).toHaveCount(3);
       }
+      // Beyond its usual time the run says by how much instead of an end.
+      await page
+        .locator('article.run')
+        .filter({ hasText: '#9002' })
+        .locator('.run-button')
+        .click();
+      await expect(facts(9002)).toHaveCount(5);
+      for (const [index, fact] of text.late.entries())
+        await expect(facts(9002).nth(3 + index)).toHaveText(fact);
     });
 
     test('every filled strip cell names its run, the gaps included; the strip stays one image', async ({
