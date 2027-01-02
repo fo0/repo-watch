@@ -94,7 +94,7 @@ for (const text of [
         9004,
         '20 min',
         'Docs #9004 · develop · Läuft · 20 min · meist 12 min',
-        'develop · Läuft seit 20 min · Meist 12 min',
+        'develop · Läuft seit 20 min · Meist 12 min · 8 min länger als üblich',
       ],
       [
         WAIT,
@@ -137,7 +137,7 @@ for (const text of [
         9004,
         '20 min',
         'Docs #9004 · develop · Running · 20 min · usually 12 min',
-        'develop · Running for 20 min · Usually 12 min',
+        'develop · Running for 20 min · Usually 12 min · 8 min longer than usual',
       ],
       [
         WAIT,

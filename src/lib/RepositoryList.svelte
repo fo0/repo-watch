@@ -15,7 +15,8 @@
   import { workflowTarget } from './pins';
   import type { repositoryActivity } from './repoActivity';
   import type { RunAccess } from './runAccess';
-  import { TONE_ICON } from './runs';
+  import { isActive, TONE_ICON } from './runs';
+  import { statusDetail } from './statusDetail';
   import type { Repo } from './types';
 
   let {
@@ -103,6 +104,13 @@
     <!-- Without access nothing tells whether a known open run still runs. -->
     {@const openRun =
       group.repo.permission === 'denied' ? undefined : status?.open}
+    <!-- With nothing open the status is that of the last run: the tooltip says
+         which one, and assistive tech gets its workflow beside the word. -->
+    {@const ended = !group.runs.some(isActive)}
+    {@const detail =
+      ended || group.repo.permission !== 'denied'
+        ? statusDetail(group.runs, group.latest, $minuteClock, !panel.demo)
+        : undefined}
     <!-- An older cache does not say whether a repository without access was
          ever read, so nothing known of it counts as not read. -->
     {@const read =
@@ -176,7 +184,7 @@
                      that it does, so the word is for assistive tech. --><span
                       class="repository-status"
                       data-tone={status.tone}
-                      title={`${run.name} #${run.id} · ${status.label} ${m().runs.row.since(elapsed)}`}
+                      title={detail}
                     >
                       <Icon name={TONE_ICON[status.tone]} size={12} /><span>
                         {run.name}
@@ -185,12 +193,14 @@
                             {status.label} ·
                           </span>{elapsed}{:else}{status.label}{/if}
                       </span>
-                    </span>{:else if status}{#if read && !group.last}{@render dot()}{/if}<span
+                    </span>{:else if status}{#if read && !group.last}{@render dot()}{/if}{#if ended && group.latest}<span
+                        class="sr-only"
+                      >
+                        {group.latest.name}
+                      </span>{/if}<span
                       class="repository-status"
                       data-tone={status.tone}
-                      title={status.tone === 'stuck'
-                        ? m().runs.row.stuckHint
-                        : undefined}
+                      title={detail}
                     >
                       <Icon name={TONE_ICON[status.tone]} size={12} /><span>
                         {status.label}

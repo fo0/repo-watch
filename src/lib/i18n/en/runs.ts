@@ -48,6 +48,8 @@ export const runs: typeof German = {
     fact: 'Usual duration',
     end: (time: string) => `Done around ${time}`,
     endFact: 'Done around',
+    over: (time: string) => `${time} longer than usual`,
+    overFact: 'Longer than usual',
   },
   cancel: {
     run: 'Cancel run',

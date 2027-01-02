@@ -24,10 +24,10 @@ export const byStart = (a: Run, b: Run) =>
 /** Of several open runs one in progress speaks first, a queued one last. */
 const LEADING: readonly Run['status'][] = ['in_progress', 'waiting', 'queued'];
 /**
- * The open run that speaks for several: by status as in `LEADING`, then the
- * newest, of two that started together the higher number.
+ * The open runs in the order they speak for a row: by status as in `LEADING`,
+ * then the newest, of two that started together the higher number.
  */
-export const leadingRun = (runs: readonly Run[]): Run | undefined =>
+export const openRuns = (runs: readonly Run[]): Run[] =>
   runs
     .filter(isActive)
     .sort(
@@ -35,7 +35,10 @@ export const leadingRun = (runs: readonly Run[]): Run | undefined =>
         LEADING.indexOf(a.status) - LEADING.indexOf(b.status) ||
         byStart(a, b) ||
         b.id - a.id,
-    )[0];
+    );
+/** The open run that speaks for several. */
+export const leadingRun = (runs: readonly Run[]): Run | undefined =>
+  openRuns(runs)[0];
 
 /** Keep every open run visible, with a bounded chronological completed history. */
 export function historyRuns(
